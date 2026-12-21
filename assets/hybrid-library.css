@@ -1,0 +1,23 @@
+/* FDE Hybrid Study Library – free link-based resources */
+.hybrid-hero{background:linear-gradient(112deg,#112348 0%,#2a50ab 62%,#108f9a 100%);padding:30px;border-radius:20px;color:#fff;margin-bottom:19px;box-shadow:0 12px 34px rgba(36,67,140,.2)}
+.hybrid-hero h2{font-size:31px;color:#fff;margin:6px 0}.hybrid-hero p{color:#d9e8ff;max-width:750px;margin-bottom:0}
+.hybrid-kicker{font-size:11px;letter-spacing:1.7px;font-weight:800;color:#b9d2ff}
+.hybrid-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}
+.hybrid-stat,.hybrid-panel,.hybrid-card{background:var(--surface,#fff);border:1px solid var(--line,#e1e8f1);border-radius:14px;padding:18px;box-shadow:var(--shadow,0 10px 20px rgba(0,0,0,.03))}
+.hybrid-stat strong{font-size:27px;display:block;font-weight:850;color:var(--ink,#17243b)}.hybrid-stat small{font-size:12px;color:var(--muted,#64748b)}
+.hybrid-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:17px 0}
+.hybrid-toolbar input,.hybrid-toolbar select{min-width:150px;flex:1;background:var(--surface,#fff);color:var(--ink,#17243b);border:1px solid var(--line,#e1e8f1);border-radius:11px;padding:11px 12px}
+.hybrid-btn{border-radius:10px;padding:10px 14px;background:#4165e0;color:#fff;font-weight:700;font-size:13px}.hybrid-btn.secondary{background:var(--surface2,#eff3f9);color:var(--ink,#17243b);border:1px solid var(--line,#dae3f0)}
+.hybrid-help{background:var(--surface,#fff);padding:15px 19px;border:1px solid var(--line,#e0e8f1);border-radius:13px;font-size:13px;color:var(--muted,#64748b)}
+.hybrid-help strong{color:var(--ink,#17243b)}.hybrid-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:15px;margin:16px 0}
+.hybrid-card{display:flex;flex-direction:column;gap:9px;min-width:0;overflow-wrap:anywhere}.hybrid-card h3{font-size:16px;margin:0}.hybrid-pill{font-size:11px;background:var(--surface2,#eef2fa);color:var(--ink,#17243b);border-radius:99px;padding:4px 10px}
+.hybrid-card-top{display:flex;gap:10px;align-items:center}.hybrid-icon{font-size:23px;background:var(--surface2,#eef3fa);border-radius:12px;display:grid;place-items:center;min-width:46px;min-height:46px}
+.hybrid-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.hybrid-card-actions button,.hybrid-card-actions a{font-size:12px;padding:8px 11px;text-decoration:none;border-radius:9px;background:#4165e0;color:white;cursor:pointer;border:0}
+.hybrid-card-actions .secondary{background:var(--surface2,#eef3fa);color:var(--ink,#17243b);border:1px solid var(--line,#dae2f0)}
+.hybrid-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.hybrid-form label{border:0;display:grid;gap:5px;padding:0;align-items:stretch;font-size:12px;font-weight:700;color:var(--muted,#64748b)}
+.hybrid-form input,.hybrid-form select,.hybrid-form textarea{width:100%;max-width:none;color:var(--ink,#17243b);background:var(--surface,#fff)}.hybrid-form .full{grid-column:1/-1}
+.hybrid-preview-overlay{position:fixed;inset:0;z-index:200;background:rgba(11,19,39,.8);padding:24px;display:grid;place-items:center;backdrop-filter:blur(3px)}
+.hybrid-preview-dialog{background:var(--surface,#fff);color:var(--ink,#17243b);border-radius:18px;padding:20px;width:min(960px,100%);max-height:90vh;overflow:auto}.hybrid-preview-dialog iframe{width:100%;height:min(65vh,650px);border:0;background:#fff;border-radius:10px}.hybrid-preview-dialog img{display:block;max-width:100%;max-height:68vh;object-fit:contain;margin:auto}
+.hybrid-empty{border:1px dashed var(--line,#ccd5e8);border-radius:15px;background:var(--surface,#fff);padding:46px 20px;text-align:center;color:var(--muted,#64748b)}.hybrid-notice{font-size:13px;padding:10px 13px;background:#e9f7f2;color:#146c4b;border-radius:9px;margin:10px 0}.hybrid-notice.error{background:#fff0f1;color:#aa3444}
+.hybrid-tag{font-size:11px;color:var(--muted,#64748b)}.hybrid-privacy{font-size:12px;color:var(--muted,#64748b);line-height:1.6}
+@media(max-width:750px){.hybrid-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hybrid-form{grid-template-columns:1fr}.hybrid-hero{padding:22px}.hybrid-hero h2{font-size:25px}.hybrid-toolbar input{min-width:100%}.hybrid-list{grid-template-columns:1fr}.hybrid-preview-overlay{padding:8px}.hybrid-preview-dialog{padding:12px}}
