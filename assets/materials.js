@@ -166,7 +166,8 @@ function lookup(id){return ui.items.find(x=>x.id===id)}
 async function openFile(id,download=false) {
   const item=lookup(id);if(!item)return;
   // Open a new tab synchronously, before awaiting the storage request, to avoid popup blockers.
-  const tab=download?null:window.open("about:blank","_blank","noopener");
+  const tab=download?null:window.open("about:blank","_blank");
+  if(tab) tab.opener=null;
   try{
     const url=await getDownloadURL(ref(storage,item.storagePath));
     if(download){const a=document.createElement("a");a.href=url;a.download=item.name;a.target="_blank";a.rel="noopener noreferrer";document.body.appendChild(a);a.click();a.remove();}
