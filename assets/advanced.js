@@ -138,6 +138,6 @@
     document.title=page+' | FDE Mission 2027';
   }
   window.render=function(){originalRender();enhance()};
-  window.go=function(i){originalGo(i);enhance();closeMenu()};
+  window.go=function(i){originalGo(i);closeMenu()};
   enhance();
 })();
