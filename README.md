@@ -43,3 +43,9 @@ No Firebase configuration, cloud storage backend, login, or storage billing is r
 See [HYBRID_LIBRARY_GUIDE.md](HYBRID_LIBRARY_GUIDE.md) for setup and privacy instructions.
 
 The older `firebase/` rules and `assets/materials.js` remain for reference but are not active in the current website.
+
+## Private Study Materials — Supabase integration
+
+The **Study Materials** page now supports private Supabase email/password login and direct PDF/image/video uploads, previews, downloads, deletion, and subject/search filters. The **Free Link Library** continues to provide Google Drive/YouTube/GitHub links without cloud configuration.
+
+Supabase must be configured before uploads function. Follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md): create a free Supabase project; fill the public URL/key in `assets/supabase-config.js`; run `supabase/setup.sql` in its SQL Editor; and create your own login account. Never commit service role keys or passwords. Free-plan limits apply.
