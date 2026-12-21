@@ -32,10 +32,14 @@ Progress is kept in your current browser's localStorage and is not synchronized 
 ## Note
 Course PDFs are embedded in the HTML and generated as downloads when clicked, so no separate PDF files are required for basic functionality.
 
-## Study Materials (Firebase)
+## Study Materials — Free hybrid library (current)
 
-The **Study Materials** page supports authenticated PDF, image and video uploads to Firebase Cloud Storage, with per-account file metadata in Firestore.
+The website's **Study Materials** page uses Google Drive links for PDFs, YouTube embeds for videos, and GitHub raw links for images. It includes categories, subjects, search, preview, editable notes and JSON import/export.
 
-**Setup required before uploading:** Follow [FIREBASE_SETUP.md](FIREBASE_SETUP.md). Configure the public Firebase Web App settings in `assets/firebase-config.js`, enable Email/Password Authentication, create Firestore and Storage, and publish `firebase/firestore.rules` and `firebase/storage.rules`.
+No Firebase configuration, cloud storage backend, login, or storage billing is required for this page. The original files remain hosted at their respective services.
 
-Uploads remain disabled until configured. Storage may require the Blaze billing plan. Authentication and user-specific Storage/Firestore rules keep each user’s ordinary files private; generated download URLs should not be shared.
+**Important:** Resource links and notes are saved to your current browser's localStorage only. They are not synchronized across devices. Use **Export JSON** and **Import JSON** to back up or transfer your links.
+
+See [HYBRID_LIBRARY_GUIDE.md](HYBRID_LIBRARY_GUIDE.md) for setup and privacy instructions.
+
+The older `firebase/` rules and `assets/materials.js` remain for reference but are not active in the current website.
