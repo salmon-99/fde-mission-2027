@@ -1,0 +1,91 @@
+# Supabase Free Study Materials Setup — FDE Mission 2027
+
+Your GitHub Pages website now has two sidebar pages:
+- **Study Materials**: Supabase authenticated private file uploads, previews, downloads and deletion.
+- **Free Link Library**: Existing Google Drive / YouTube / GitHub resource-link manager, backed by browser localStorage. No Supabase required for this page.
+
+The Supabase code is installed but **cannot connect until you provide a project URL and public key, and apply the SQL setup**.
+
+## 1. Create a free Supabase project
+
+1. Go to https://supabase.com/dashboard and sign in.
+2. Click **New project**. Choose your organization, name it `fde-mission-2027`, choose a secure database password (keep it private), and select an appropriate region.
+3. Choose the **Free** plan if offered. Confirm the storage limits and policies in your dashboard; there is no unlimited free storage.
+
+## 2. Copy the browser configuration
+
+Inside Supabase Dashboard:
+- Find **Project URL** (a URL such as `https://your-project-ref.supabase.co`).
+- Find your **publishable key** (typically starting `sb_publishable_`) or the public legacy `anon` key, under Project Settings / API Keys.
+
+Edit `assets/supabase-config.js` in the GitHub repository and replace the placeholders:
+
+```javascript
+window.FDE_SUPABASE = {
+  url: "https://YOUR-PROJECT-REF.supabase.co",
+  publishableKey: "YOUR_SUPABASE_PUBLISHABLE_KEY"
+};
+```
+
+The publishable/anon key is designed for frontend use. **Never put a `service_role` key, secret key, database password, or access token in GitHub code or chat.** Database and Storage Row Level Security (RLS) must enforce privacy.
+
+## 3. Create the private database table and bucket
+
+1. Supabase Dashboard → **SQL Editor** → **New query**.
+2. Open the repository file [supabase/setup.sql](supabase/setup.sql), copy its entire contents into SQL Editor, and click **Run**.
+3. Confirm that **Database → Tables → public.study_materials** exists.
+4. Confirm **Storage → Buckets → fde-study-materials** exists, with **Public** disabled.
+
+The SQL creates the database, indexes, a private Storage bucket, and policies so authenticated users can only read/insert/delete rows and objects under their own UUID folder.
+
+If you see an error when running the SQL, do not disable RLS to work around it. Share the exact error (without secrets).
+
+## 4. Enable login for your personal account
+
+1. Supabase Dashboard → **Authentication → Providers → Email** → enable email/password login.
+2. In Authentication URL configuration, add your live site as an allowed redirect:
+   `https://salmon-99.github.io/fde-mission-2027/`
+3. Visit your live site → **Study Materials** → **Create account**.
+4. Register with your own email and password; check your inbox if email confirmation is enabled.
+5. **After your account is created**, for a one-person website, disable **Allow new users to sign up** in Supabase Authentication settings. Existing account logins should remain enabled.
+
+Do not share your password with ChatGPT. Authentication is handled entirely by Supabase.
+
+## 5. Test an upload
+
+1. Refresh https://salmon-99.github.io/fde-mission-2027/ and select **Study Materials**.
+2. Sign in.
+3. Select a PDF/JPG/PNG/WEBP/MP4/WEBM file **under 50 MB**.
+4. Enter a title and a subject, then click **Upload to Supabase**.
+5. The uploaded file appears in your private list. Try **View**, **Download**, and **Delete**.
+
+The upload button shows a busy state; Supabase's standard JavaScript upload API used here does **not** expose true upload percentage tracking. Files are private and preview URLs expire after approximately 90 seconds.
+
+## 6. Important limits and behavior
+
+- Free storage is **not unlimited**. Check current file storage, bandwidth, project inactivity policies and file limits in your Supabase dashboard.
+- This implementation imposes a 50 MB per-file cap.
+- Large videos can exhaust storage and bandwidth quickly. Use YouTube on the **Free Link Library** page for large lessons.
+- Private Storage signed URLs are valid temporarily; anyone with a signed URL can access a file until that URL expires.
+- Browser-stored preparation progress and the Google Drive link library remain unchanged.
+- You can publish the same static website on GitHub Pages and/or Firebase Hosting; your Supabase backend works with either once authentication redirect URLs are configured.
+
+## 7. Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| “Connect your Supabase project” | Set project URL and public key in `assets/supabase-config.js`. |
+| Authentication fails | Email provider settings, email verification, correct project URL/key. |
+| Signup succeeds but sign-in fails | Confirm email first if required. |
+| No such table / REST 404 | Run `supabase/setup.sql` in the correct project. |
+| Row-level security error | Confirm SQL policies and that you're signed in. |
+| Bucket not found | Run SQL; check Storage → Buckets. |
+| Upload size or MIME error | PDF/JPG/PNG/WEBP/MP4/WEBM under 50 MB. |
+| Free plan limit reached | Check Supabase project billing/usage; reduce large files. |
+| Website old version | Confirm latest GitHub Actions job succeeded and hard-refresh. |
+
+## Architecture
+
+Browser hosted on GitHub Pages → Supabase Auth → private Storage bucket + PostgreSQL table (RLS enabled).
+
+No custom Node.js or Spring Boot server is needed for this feature. Other parts of the FDE website continue to work independently.
