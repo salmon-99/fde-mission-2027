@@ -55,3 +55,13 @@ Supabase must be configured before uploads function. Follow [SUPABASE_SETUP.md](
 The **Local AI Assistant** page connects directly from the browser to Ollama running on the user's PC at `127.0.0.1:11434`. It supports model selection, FDE practice prompts, a local chat interface, optional browser-only chat history and stopping requests. No cloud AI API key is required. The AI works only when the computer running Ollama is switched on and the website is opened on that same computer, subject to browser localhost/CORS permissions.
 
 See [LOCAL_AI_SETUP.md](LOCAL_AI_SETUP.md) for Windows installation, model download, allowed-origin configuration and security notes. The assistant does not automatically access private Supabase materials.
+
+## Full-site Supabase login (current)
+
+All website pages now display a Supabase email/password login gate before the normal navigation is visible, including Dashboard, Roadmap, DSA Tracker, Courses, Study Materials, Free Link Library, and Local AI Assistant. The login remembers the Supabase session, verifies it with Supabase, supports password reset, and adds a **Sign out** button. No public sign-up option appears on this page: create and confirm your own account in Supabase Authentication → Users before logging in.
+
+The browser config is set in `assets/supabase-config.js`. Confirm Email authentication is enabled, and add the website's exact URL to Supabase Authentication → URL Configuration allowed redirects.
+
+**Security limitation:** GitHub Pages is static public hosting. This is a client-side login gate that restricts the rendered interface, **not** a server-side access barrier to GitHub Pages HTML/JS, bundled PDFs or other public repository files. Don't put confidential content in the static website source. Supabase database/files must use RLS/private Storage policies for actual security.
+
+Existing planner/roadmap/DSA progress remains browser-local; signing in does **not** automatically sync those values across devices. Local AI still requires Ollama running on your PC.
