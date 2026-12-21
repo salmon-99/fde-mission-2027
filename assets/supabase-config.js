@@ -1,7 +1,6 @@
-// Supabase public client configuration from Project Settings → API.
-// The project URL and publishable/anon key are intended for the browser.
-// NEVER put the service_role key or any secret API key here.
+// Public Supabase client configuration for FDE Mission 2027.
+// Only the publishable key is used here. Never add secret or service_role keys.
 window.FDE_SUPABASE = {
-  url: "REPLACE_WITH_SUPABASE_PROJECT_URL",
-  publishableKey: "REPLACE_WITH_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+  url: "https://sxppqyjqdypxecnllqlb.supabase.co",
+  publishableKey: "sb_publishable_Tk31Keyu6-4dOStRLYpEDg_zIv9TlY7"
 };
