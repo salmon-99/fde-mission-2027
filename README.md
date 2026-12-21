@@ -49,3 +49,9 @@ The older `firebase/` rules and `assets/materials.js` remain for reference but a
 The **Study Materials** page now supports private Supabase email/password login and direct PDF/image/video uploads, previews, downloads, deletion, and subject/search filters. The **Free Link Library** continues to provide Google Drive/YouTube/GitHub links without cloud configuration.
 
 Supabase must be configured before uploads function. Follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md): create a free Supabase project; fill the public URL/key in `assets/supabase-config.js`; run `supabase/setup.sql` in its SQL Editor; and create your own login account. Never commit service role keys or passwords. Free-plan limits apply.
+
+## Local AI Assistant (Ollama)
+
+The **Local AI Assistant** page connects directly from the browser to Ollama running on the user's PC at `127.0.0.1:11434`. It supports model selection, FDE practice prompts, a local chat interface, optional browser-only chat history and stopping requests. No cloud AI API key is required. The AI works only when the computer running Ollama is switched on and the website is opened on that same computer, subject to browser localhost/CORS permissions.
+
+See [LOCAL_AI_SETUP.md](LOCAL_AI_SETUP.md) for Windows installation, model download, allowed-origin configuration and security notes. The assistant does not automatically access private Supabase materials.
