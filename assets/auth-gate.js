@@ -61,6 +61,17 @@ function paint(){
     <div class="fde-auth-badge">🔒 Private workspace · Supabase Authentication</div>
   </section>`;
   gate.querySelector("#fde-auth-form")?.addEventListener("submit",submit);
+  gate.querySelector(".fde-password-toggle")?.addEventListener("click",e=>{
+    const input=gate.querySelector("#fde-password-input");
+    if(!input)return;
+    const showing=input.type==="password";
+    input.type=showing?"text":"password";
+    e.currentTarget.textContent=showing?"Hide":"Show";
+    e.currentTarget.setAttribute("aria-label",showing?"Hide password":"Show password");
+    e.currentTarget.setAttribute("aria-pressed",String(showing));
+    e.currentTarget.title=showing?"Hide password":"Show password";
+    input.focus();
+  });
   gate.querySelector("#fde-auth-switch")?.addEventListener("click",()=>{mode=mode==="signin"?"reset":"signin";message="";isError=false;paint()});
 }
 async function submit(e){
