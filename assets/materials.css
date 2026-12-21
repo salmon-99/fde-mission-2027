@@ -1,0 +1,48 @@
+/* Study Materials: private authenticated file library */
+#fde-materials-root{min-height:320px}
+.mat-hero{background:linear-gradient(120deg,#10244b,#365bc6 65%,#168d9b);border-radius:20px;color:#fff;padding:28px;margin-bottom:20px;position:relative;overflow:hidden}
+.mat-hero h2{font-size:30px;color:#fff;margin:7px 0}.mat-hero p{color:#d9e6ff;max-width:720px}.mat-eyebrow{letter-spacing:2px;text-transform:uppercase;font-size:11px;font-weight:800;opacity:.8}
+.mat-layout{display:grid;grid-template-columns:minmax(250px,.8fr) minmax(0,1.4fr);gap:18px;align-items:start}
+.mat-panel{background:var(--surface,#fff);border:1px solid var(--line,#e0e6ef);border-radius:16px;padding:22px;margin-bottom:16px}
+.mat-panel h3{margin:0 0 14px;font-size:17px}
+.mat-form{display:grid;gap:12px}
+.mat-form label{border:0;display:grid;gap:5px;font-size:12px;color:var(--muted,#66748b);font-weight:700;padding:0}
+.mat-form input,.mat-form select{width:100%;max-width:none;font-size:14px;color:var(--ink,#17243b);background:var(--surface,#fff)}
+.mat-form button,.mat-btn{background:#3d60e2;color:#fff;border-radius:10px;font-size:13px;font-weight:700;padding:10px 14px}
+.mat-btn:disabled{opacity:.6;cursor:not-allowed}
+.mat-btn.ghost{background:var(--surface2,#f5f7fb);color:var(--ink,#17243b);border:1px solid var(--line,#e0e6ef)}
+.mat-btn.danger{background:#bf3445;color:white}
+.mat-flex{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.mat-hint{font-size:12px;color:var(--muted,#65738d);line-height:1.5}
+.mat-alert{padding:11px 13px;border-radius:10px;margin:0 0 12px;font-size:13px;border:1px solid #b7d9fd;background:#eaf3ff;color:#214570}
+.mat-alert.error{background:#fff0f0;color:#a62e36;border-color:#f4bdc2}
+.mat-alert.success{background:#e8f9f0;color:#1b6b4d;border-color:#b8e6cb}
+.mat-upload{border:2px dashed #a1b7e6;border-radius:14px;padding:24px 16px;text-align:center;background:var(--surface2,#f7f9ff);cursor:pointer;display:grid;gap:8px}
+.mat-upload input{max-width:100%;margin:auto}
+.mat-upload strong{font-size:15px}
+.mat-categories{display:flex;flex-wrap:wrap;gap:6px}
+.mat-categories button{font-size:12px;border:1px solid var(--line,#ddd);background:var(--surface2,#f7f9fe);color:var(--ink,#17243b);padding:8px 11px}
+.mat-categories button.active{background:#3d60e2;color:white;border-color:#3d60e2}
+.mat-items{display:grid;gap:10px;margin-top:14px}
+.mat-item{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line,#e4e9f1);border-radius:12px;padding:13px;background:var(--surface,#fff)}
+.mat-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:11px;background:var(--surface2,#edf3ff);font-size:23px}
+.mat-item strong{display:block;overflow-wrap:anywhere;font-size:13px}
+.mat-item small{color:var(--muted,#63728c);font-size:11px}
+.mat-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mat-actions button{padding:7px 9px;font-size:12px}
+.mat-bar{height:9px;background:var(--line,#dae1ef);border-radius:20px;overflow:hidden}
+.mat-bar span{display:block;background:linear-gradient(90deg,#4c6bff,#16afae);height:100%;transition:width .2s}
+.mat-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}
+.mat-stat{background:var(--surface2,#f7f9ff);border:1px solid var(--line,#ddd);padding:13px;border-radius:12px}
+.mat-stat b{font-size:22px;display:block;color:var(--ink,#17243b)}.mat-stat small{color:var(--muted,#64748b)}
+.mat-auth{max-width:480px;margin:0 auto}
+.mat-config{max-width:900px;margin:0 auto}
+.mat-config code{overflow-wrap:anywhere}
+.mat-preview{width:100%;max-height:70vh;border:0;border-radius:10px;background:#07122d}
+.mat-preview-img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:10px}
+.mat-empty{text-align:center;padding:45px 18px;color:var(--muted,#64748b)}
+.mat-progress{margin-top:10px}
+.mat-top{margin-bottom:12px}
+.mat-mini{display:flex;gap:6px;align-items:center;color:var(--muted,#64748b);font-size:12px}
+@media(max-width:1100px){.mat-layout{grid-template-columns:1fr}}
+@media(max-width:650px){.mat-item{grid-template-columns:40px minmax(0,1fr)}.mat-actions{grid-column:1/-1}.mat-hero{padding:22px}.mat-hero h2{font-size:24px}.mat-panel{padding:15px}.mat-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mat-stat{padding:9px}.mat-stat b{font-size:18px}}
