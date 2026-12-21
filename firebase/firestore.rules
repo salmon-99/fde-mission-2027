@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{userId}/materials/{materialId} {
+      allow get, list: if signedInAs(userId);
+      allow create: if signedInAs(userId)
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'name', 'subject', 'category', 'contentType',
+          'size', 'storagePath', 'createdAt'
+        ])
+        && request.resource.data.ownerId == userId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 140
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() <= 80
+        && request.resource.data.category in ['PDF', 'Image', 'Video']
+        && request.resource.data.contentType in [
+          'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+          'video/mp4', 'video/webm'
+        ]
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 50 * 1024 * 1024
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches('users/' + userId + '/materials/.*')
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedInAs(userId);
+    }
+  }
+}
