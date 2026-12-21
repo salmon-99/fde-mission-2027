@@ -52,9 +52,9 @@ function paint(){
     ${message?`<div role="alert" class="fde-auth-notice ${isError?"error":""}">${escapeText(message)}</div>`:""}
     ${missing?`<div class="fde-auth-notice error">Supabase browser configuration is missing. Check the public project URL and publishable key in assets/supabase-config.js.</div>`:
       `<form id="fde-auth-form">
-        ${mode==="update"?`<label>New password<input name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="New password"></label>`:
+        ${mode==="update"?`<label>New password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="New password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:
         `<label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-        ${mode==="signin"?`<label>Password<input name="password" type="password" autocomplete="current-password" required placeholder="Your password"></label>`:""}`}
+        ${mode==="signin"?`<label>Password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="current-password" required placeholder="Your password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:""}`}
         <button id="fde-auth-submit" type="submit" class="fde-auth-submit" ${pending?"disabled":""}>${pending?"Working…":mode==="reset"?"Send password reset email":mode==="update"?"Set new password":"Sign in to my website"}</button>
        </form>
        <button id="fde-auth-switch" type="button" class="fde-auth-switch">${mode==="signin"?"Forgot password?":"← Back to sign in"}</button>`}
