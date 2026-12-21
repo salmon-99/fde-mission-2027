@@ -1,7 +1,7 @@
 /* FDE Mission 2027 | Enhanced experience */
 (function(){
   'use strict';
-  const icons={'Dashboard':'◈','22-week roadmap':'◷','Complete syllabus':'▤','DSA tracker':'⌘','Daily planner':'▦','150-day timetable':'▣','Projects':'▥','Interview prep':'◎','Job applications':'▰','Resources':'◇','Settings':'⚙','System Design':'⬡','Doing Projects':'◉','Courses':'▧','Study Materials':'☁','Free Link Library':'◇','Links':'↗'};
+  const icons={'Dashboard':'◈','22-week roadmap':'◷','Complete syllabus':'▤','DSA tracker':'⌘','Daily planner':'▦','150-day timetable':'▣','Projects':'▥','Interview prep':'◎','Job applications':'▰','Resources':'◇','Settings':'⚙','System Design':'⬡','Doing Projects':'◉','Courses':'▧','Study Materials':'☁','Free Link Library':'◇','Local AI Assistant':'✦','Links':'↗'};
   const prefsKey='fde27_ui';
   let prefs={};
   try{prefs=JSON.parse(localStorage.getItem(prefsKey))||{}}catch(e){}
