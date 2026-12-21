@@ -93,7 +93,7 @@ async function verify(){
   const id=++sequence;
   try{
     const {data,error}=await auth.auth.getUser();
-    if(id!==sequence)return;
+    if(id!==sequence||mode==="update")return;
     if(error||!data?.user){block();return;}
     allow(data.user);
   }catch(ex){
@@ -106,7 +106,7 @@ if(auth){
   auth.auth.onAuthStateChange((event)=>{
     if(event==="SIGNED_OUT"){sequence++;block();}
     else if(event==="PASSWORD_RECOVERY"){mode="update";sequence++;block();message="Enter a new password for your Supabase account.";paint();}
-    else if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED")setTimeout(verify,0);
+    else if((event==="SIGNED_IN"||event==="TOKEN_REFRESHED")&&mode!=="update")setTimeout(verify,0);
   });
   verify();
 }else notice("Your Supabase project settings are missing.",true);
