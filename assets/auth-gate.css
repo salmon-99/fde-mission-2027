@@ -16,3 +16,10 @@ html.fde-authenticated #fde-auth-gate{display:none!important}
 .fde-logout{background:#fff!important;color:#bb314c!important;border:1px solid #ead0d7!important;display:flex;align-items:center;gap:7px}
 .fde-auth-identity{font-size:12px;color:var(--muted,#64748b);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:650px){.fde-auth-card{padding:22px}.fde-auth-identity{max-width:120px}#fde-auth-gate{padding:15px}}
+
+/* Accessible password visibility control */
+.fde-auth-card .fde-password-field{display:flex;position:relative;align-items:center;width:100%}
+.fde-auth-card .fde-password-field input{width:100%;padding-right:74px}
+.fde-auth-card .fde-password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#385bcb;padding:8px 10px;font-size:12px;font-weight:800;cursor:pointer;border-radius:8px}
+.fde-auth-card .fde-password-toggle:hover{background:#edf2ff}
+.fde-auth-card .fde-password-toggle:focus-visible{outline:2px solid #385bcb;outline-offset:1px}
