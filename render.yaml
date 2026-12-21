@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: fde-mission-2027
+    runtime: static
+    buildCommand: echo ready
+    staticPublishPath: .
