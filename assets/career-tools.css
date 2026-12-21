@@ -1,0 +1,30 @@
+.fde-career-hero{margin-bottom:1rem}
+.fde-career-card{min-width:0}
+.fde-career-controls{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:.75rem 0}
+.fde-career-controls button:disabled{opacity:.55;cursor:not-allowed}
+.fde-career-link{font-weight:650;text-underline-offset:.18em}
+.fde-career-progress{font-weight:700}
+.fde-career-list{list-style:none;padding:0;margin:0}
+.fde-career-problem{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.85rem 0;border-bottom:1px solid rgba(127,127,127,.3)}
+.fde-career-problem[hidden]{display:none}
+.fde-career-check{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+.fde-resume-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:1rem;align-items:start}
+.fde-resume-editor{display:grid;gap:.75rem}
+.fde-resume-editor>label{display:grid;gap:.35rem}
+.fde-resume-editor input,.fde-resume-editor textarea{width:100%;box-sizing:border-box}
+.fde-resume-paper{background:#fff;color:#172033;border:1px solid #d8e1eb;border-radius:.65rem;padding:clamp(.9rem,3vw,1.75rem);font-family:Arial,sans-serif;overflow-wrap:anywhere}
+.fde-resume-paper h2{font-size:1.65rem;margin:0 0 .25rem;color:#172033}
+.fde-resume-paper h3{font-size:1rem;margin:1rem 0 .3rem;border-bottom:1px solid #a4afbb;padding-bottom:.18rem;color:#172033}
+.fde-resume-paper p{color:#172033;margin:.25rem 0;white-space:pre-wrap;line-height:1.45}
+.fde-resume-headline{font-weight:700}
+.fde-resume-meta{font-size:.9rem}
+#fde-resume-print{display:none}
+@media(max-width:780px){.fde-resume-grid{grid-template-columns:1fr}}
+@media print {
+  @page{margin:15mm}
+  body:has(> #fde-resume-print){display:block!important;margin:0!important;padding:0!important;background:white!important}
+  body:has(> #fde-resume-print)>:not(#fde-resume-print){display:none!important}
+  #fde-resume-print{display:block!important;box-sizing:border-box;background:white;color:#111;border:0;border-radius:0;padding:0;margin:0;width:100%;font-size:10.5pt}
+  #fde-resume-print h3{break-after:avoid}
+  #fde-resume-print p{orphans:2;widows:2}
+}

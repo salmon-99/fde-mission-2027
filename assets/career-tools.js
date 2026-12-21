@@ -1,0 +1,201 @@
+(() => {
+  "use strict";
+  const packs = {
+    LeetCode: {
+      link: "https://leetcode.com/studyplan/leetcode-75/",
+      label: "Open LeetCode 75",
+      problems: [
+        ["Merge Strings Alternately","Arrays & Strings","Easy","https://leetcode.com/problems/merge-strings-alternately/"],
+        ["Move Zeroes","Two Pointers","Easy","https://leetcode.com/problems/move-zeroes/"],
+        ["Maximum Average Subarray I","Sliding Window","Easy","https://leetcode.com/problems/maximum-average-subarray-i/"],
+        ["Find Pivot Index","Prefix Sum","Easy","https://leetcode.com/problems/find-pivot-index/"],
+        ["Product of Array Except Self","Arrays & Strings","Medium","https://leetcode.com/problems/product-of-array-except-self/"],
+        ["Decode String","Stack","Medium","https://leetcode.com/problems/decode-string/"],
+        ["Reverse Linked List","Linked List","Easy","https://leetcode.com/problems/reverse-linked-list/"],
+        ["Longest Common Subsequence","Dynamic Programming","Medium","https://leetcode.com/problems/longest-common-subsequence/"]
+      ]
+    },
+    GeeksforGeeks: {
+      link: "https://www.geeksforgeeks.org/explore",
+      label: "Open GFG Practice",
+      problems: [
+        ["Two Sum – Pair with Given Sum","Arrays & Strings","https://www.geeksforgeeks.org/problems/key-pair5616/1"],
+        ["Kadane’s Algorithm","Dynamic Programming","https://www.geeksforgeeks.org/problems/kadanes-algorithm-1587115620/1"],
+        ["Reverse a Linked List","Linked List","https://www.geeksforgeeks.org/problems/reverse-a-linked-list/1"],
+        ["BFS of Graph","Graphs","https://www.geeksforgeeks.org/problems/bfs-traversal-of-graph/1"],
+        ["Parenthesis Checker","Stack","https://www.geeksforgeeks.org/problems/parenthesis-checker2744/1"],
+        ["0/1 Knapsack","Dynamic Programming","https://www.geeksforgeeks.org/problems/0-1-knapsack-problem0945/1"]
+      ].map(([name, topic, url]) => [name, topic, "", url])
+    }
+  };
+  const fields = [
+    ["name","Full name","",100], ["headline","Target role","e.g. Java Full Stack Developer",120],
+    ["email","Email","",150], ["phone","Phone","",55], ["location","City","",100],
+    ["links","Portfolio / LinkedIn","Paste URLs, one per line",350],
+    ["summary","Professional summary","Two to three lines tailored to the role",1200],
+    ["skills","Technical skills","e.g. Java, Spring Boot, React, MySQL",850],
+    ["projects","Projects","Project name, stack, and what you built",2500],
+    ["experience","Experience / internships","Role, organization, dates, and impact",2500],
+    ["education","Education","Degree, university, and graduation year",1400],
+    ["certifications","Certifications","Name, issuer, and year",1000]
+  ];
+  const multi = new Set(["links","summary","skills","projects","experience","education","certifications"]);
+  const resumeKey = "fde27.resume.v1";
+  const practiceKey = "fde27.practice.v1";
+  const buffer = Object.create(null);
+  function read(key) {
+    if (buffer[key]) return buffer[key];
+    try {
+      const data = JSON.parse(localStorage.getItem(key) || "{}");
+      return buffer[key] = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    } catch { return buffer[key] = {}; }
+  }
+  function save(key, data) {
+    buffer[key] = data;
+    try { localStorage.setItem(key, JSON.stringify(data)); return true; }
+    catch { return false; }
+  }
+  function el(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+  function link(url, label) {
+    const a = el("a", label, "fde-career-link");
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  }
+  function header(root, label, title, description) {
+    const hero = el("div", "", "hero fde-career-hero");
+    hero.append(el("div", label), el("h1", title), el("p", description));
+    root.append(hero);
+  }
+  function practice(root, platform) {
+    const pack = packs[platform];
+    const data = read(practiceKey);
+    const topics = [...new Set(pack.problems.map(problem => problem[1]))];
+    header(root, "CODING PRACTICE", platform, "Open each problem on the platform and mark it solved here. Progress is stored in this browser, not linked to your platform account.");
+    const card = el("section", "", "card fde-career-card");
+    const controls = el("div", "", "fde-career-controls");
+    const progress = el("p", "", "fde-career-progress");
+    progress.setAttribute("aria-live", "polite");
+    const filterLabel = el("label", "Topic ");
+    const filter = el("select");
+    for (const topic of ["All topics", ...topics]) {
+      const option = el("option", topic); option.value = topic; filter.append(option);
+    }
+    filterLabel.append(filter);
+    const unsolvedLabel = el("label", "", "fde-career-check");
+    const unsolved = el("input"); unsolved.type = "checkbox";
+    unsolvedLabel.append(unsolved, document.createTextNode(" Unsolved only"));
+    controls.append(filterLabel, unsolvedLabel, link(pack.link, pack.label));
+    const notice = el("p");
+    notice.setAttribute("role", "status");
+    const list = el("ul", "", "fde-career-list");
+    function draw() {
+      progress.textContent = pack.problems.filter((_, i) => data[platform + ":" + i] === true).length + " / " + pack.problems.length + " solved";
+      let shown = 0;
+      pack.problems.forEach(([name, topic, difficulty, url], i) => {
+        const key = platform + ":" + i;
+        const item = list.children[i];
+        item.hidden = (filter.value !== "All topics" && filter.value !== topic) || (unsolved.checked && data[key] === true);
+        if (!item.hidden) shown++;
+      });
+      empty.hidden = !!shown;
+    }
+    const empty = el("p", "No problems match this filter.");
+    pack.problems.forEach(([name, topic, difficulty, url], i) => {
+      const key = platform + ":" + i;
+      const row = el("li", "", "fde-career-problem");
+      const info = el("div");
+      info.append(link(url, name), el("div", [topic, difficulty].filter(Boolean).join(" · "), "muted"));
+      const label = el("label", "", "fde-career-check");
+      const box = el("input"); box.type = "checkbox"; box.checked = data[key] === true;
+      box.setAttribute("aria-label", "Mark " + name + " solved");
+      label.append(box, document.createTextNode(" Solved"));
+      box.addEventListener("change", () => {
+        if (box.checked) data[key] = true;
+        else delete data[key];
+        notice.textContent = save(practiceKey, data) ? "" : "Browser storage is unavailable. Your update may not persist.";
+        draw();
+        if (row.hidden) unsolved.focus();
+      });
+      row.append(info, label);
+      list.append(row);
+    });
+    filter.addEventListener("change", draw); unsolved.addEventListener("change", draw);
+    draw();
+    card.append(progress, controls, list, empty, notice);
+    root.append(card);
+  }
+  function resume(root) {
+    header(root, "CAREER TOOLKIT", "Resume Builder", "Build a single-column resume with live preview. Your draft stays in this browser; don’t enter personal details on a shared device.");
+    const draft = read(resumeKey);
+    const grid = el("div", "", "fde-resume-grid");
+    const form = el("form", "", "card fde-career-card fde-resume-editor");
+    form.addEventListener("submit", event => event.preventDefault());
+    const print = el("button", "Print / Save as PDF"); print.type = "button";
+    const clear = el("button", "Clear draft", "danger"); clear.type = "button";
+    const bar = el("div", "", "fde-career-controls"); bar.append(print, clear);
+    const status = el("p", "", "muted");
+    status.setAttribute("role", "status");
+    const card = el("section", "", "card fde-career-card");
+    card.append(el("h2", "Live preview"));
+    const preview = el("article", "", "fde-resume-paper");
+    preview.setAttribute("aria-label", "Resume preview");
+    const inputs = new Map();
+    function value(key) { return typeof draft[key] === "string" ? draft[key].trim() : ""; }
+    function draw() {
+      preview.replaceChildren(el("h2", value("name") || "Your name"));
+      if (value("headline")) preview.append(el("p", value("headline"), "fde-resume-headline"));
+      const contact = ["email","phone","location"].map(value).filter(Boolean).join(" · ");
+      if (contact) preview.append(el("p", contact, "fde-resume-meta"));
+      if (value("links")) preview.append(el("p", value("links"), "fde-resume-meta"));
+      for (const [key, title] of fields.slice(6)) {
+        if (!value(key)) continue;
+        const section = el("section"); section.append(el("h3", title), el("p", value(key))); preview.append(section);
+      }
+      print.disabled = !value("name");
+    }
+    for (const [key, title, hint, limit] of fields) {
+      const label = el("label", title);
+      const input = el(multi.has(key) ? "textarea" : "input");
+      if (input.tagName === "TEXTAREA") input.rows = key === "projects" || key === "experience" ? 4 : 2;
+      else input.type = key === "email" ? "email" : key === "phone" ? "tel" : "text";
+      input.name = key; input.maxLength = limit; input.placeholder = hint; input.value = value(key);
+      input.addEventListener("input", () => {
+        draft[key] = input.value;
+        status.textContent = save(resumeKey, draft) ? "Saved on this browser." : "Browser storage is unavailable. Print a copy before leaving.";
+        draw();
+      });
+      inputs.set(key, input);
+      label.append(input); form.append(label);
+    }
+    clear.addEventListener("click", () => {
+      if (!window.confirm("Clear this resume draft from this browser?")) return;
+      for (const [key, input] of inputs) { delete draft[key]; input.value = ""; }
+      status.textContent = save(resumeKey, draft) ? "Draft cleared." : "Draft cleared for this session.";
+      draw();
+    });
+    print.addEventListener("click", () => {
+      if (!value("name")) return;
+      const copy = preview.cloneNode(true);
+      copy.id = "fde-resume-print";
+      document.getElementById(copy.id)?.remove();
+      document.body.append(copy);
+      window.addEventListener("afterprint", () => copy.remove(), {once:true});
+      window.print();
+    });
+    form.append(bar, status); card.append(preview); grid.append(form, card); root.append(grid); draw();
+  }
+  window.FDECareer = {
+    mount(page) {
+      const root = document.getElementById("fde-career-root");
+      if (!root) return;
+      root.replaceChildren();
+      if (Object.prototype.hasOwnProperty.call(packs, page)) practice(root, page);
+      else if (page === "Resume Builder") resume(root);
+    }
+  };
+})();
