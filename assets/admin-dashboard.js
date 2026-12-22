@@ -8,7 +8,7 @@ const PAGE_SIZE=100;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateFmt=(value,options={dateStyle:"medium"})=>{const d=new Date(value);return Number.isNaN(d.valueOf())?"—":new Intl.DateTimeFormat(undefined,options).format(d)};
 function showError(message){state.hidden=false;state.className="admin-state error";state.textContent=message;contentEl.hidden=true}
-function errorText(error){const m=String(error?.message||"Could not load admin data.");return /function .* does not exist|schema cache/i.test(m)?"Admin setup is not applied yet. Run the latest supabase/admin-dashboard.sql in Supabase SQL Editor, then refresh this page.":m}
+function errorText(error){const m=String(error?.message||"Could not load admin data.");if(/admin-create-user|failed to send a request|404/i.test(m))return "User invitations need the admin-create-user Edge Function deployed. Follow the Edge Function steps in SUPABASE_SETUP.md.";return /function .* does not exist|schema cache/i.test(m)?"Admin setup is not applied yet. Run the latest supabase/admin-dashboard.sql in Supabase SQL Editor, then refresh this page.":m}
 function renderUsers(){
  const query=$("user-search").value.trim().toLowerCase(),role=$("user-role-filter").value,status=$("user-status-filter").value;
  const rows=users.filter(u=>(!query||String(u.user_email).toLowerCase().includes(query))&&(role==="all"||u.app_role===role)&&(status==="all"||(status==="enabled"&&u.is_enabled)||(status==="disabled"&&!u.is_enabled)));
