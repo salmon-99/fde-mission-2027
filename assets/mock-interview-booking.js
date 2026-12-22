@@ -75,14 +75,37 @@ function slotCard(item,admin){
      const goal=field("One improvement goal before your next mock","goal","text",300,item.improvement_goal||"");
      goal.querySelector("input").required=false;
      card.append(actionForm([goal],"Save improvement goal",values=>
-       client.rpc("save_mock_interview_goal",{p_slot:item.slot_id,p_goal:values.goal}),false
+       client.rpc("save_mock_interview_goal",{p_slot:item.slot_id,p_goal:values.goal}),true
      ));
    }else card.append(el("p","Feedback is pending."));
  }else if(item.booked)card.append(el("p","Already booked"));
  else if(future)card.append(actionForm([],"Book this slot",()=>client.rpc("book_mock_interview",{p_slot:item.slot_id})));
  return card;
 }
+function retryHistory(){
+ const section=el("section");
+ const attempts=rows.filter(row=>row.mine&&row.communication).reverse();
+ if(!attempts.length)return section;
+ section.append(el("h3","Retry history"));
+ const results=state.mockGoalResults ||= {};
+ for(const item of attempts){
+   const details=el("details");
+   details.open=attempts.indexOf(item)<2;
+   details.append(el("summary",item.topic+" · "+new Date(item.starts_at).toLocaleDateString()));
+   for(const [key,label] of criteria)details.append(el("p",label+" — "+item[key]));
+   if(item.improvement_goal){
+     const label=el("label","Goal achieved · "+item.improvement_goal+" ");
+     const checked=el("input");checked.type="checkbox";
+     checked.checked=results[item.slot_id]===item.improvement_goal;
+     checked.onchange=()=>{results[item.slot_id]=checked.checked?item.improvement_goal:null;save();};
+     label.append(checked);details.append(label);
+   }
+   section.append(details);
+ }
+ return section;
+}
 function mount(){
+ window.FDEDrives?.calendar?.();
  const admin=document.getElementById("mock-booking-admin");
  const student=document.getElementById("mock-booking-student");
  const upcoming=document.getElementById("mock-booking-upcoming");
@@ -93,7 +116,7 @@ function mount(){
  }
  if(student){
    student.replaceChildren(el("h2","Mock Interview Booking"));
-   student.append(...rows.map(row=>slotCard(row,false)));
+   student.append(retryHistory(),...rows.map(row=>slotCard(row,false)));
    if(!rows.length&&!status)student.append(el("p","No interview slots are available yet."));
  }
  if(upcoming){
@@ -114,7 +137,7 @@ async function load(){
  status=error?(error.code==="PGRST202"?"Mock interviews are awaiting database setup.":error.message):"";
  mount();
 }
-window.FDEMockBooking={mount};
+window.FDEMockBooking={mount,calendarData:()=>({status,items:rows.filter(row=>row.mine)})};
 mount();
 if(client)client.auth.onAuthStateChange((_event,session)=>{
  const next=session?.user?.id||null;

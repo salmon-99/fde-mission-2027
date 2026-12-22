@@ -641,6 +641,48 @@
     draw();
   }
 
+  function jobChecklist(root) {
+    header(root, "RESUME BUILDER", "Resume-to-job checklist", "Compare a job description with a saved draft. Check each keyword against your projects and experience.");
+    const card = el("section", "", "card fde-career-card");
+    const version = el("select");
+    for (const name of ["General","Java","MERN","AI"]) version.append(el("option",name));
+    version.value = resumeVersion;
+    const description = el("textarea");
+    description.rows = 6;
+    const additional = el("input");
+    const result = el("section");
+    for (const [title,field] of [["Resume version",version],["Job description",description],["Additional required skills, comma separated",additional]]) {
+      const label = el("label", title+" ");
+      label.append(field);
+      card.append(label,el("br"));
+      field.addEventListener("input",()=>result.replaceChildren());
+    }
+    const compare = el("button","Compare skills");
+    compare.onclick = () => {
+      const draft = read(version.value==="General" ? resumeKey : resumeKey+"."+version.value);
+      const skills = ["Java","Spring Boot","JavaScript","TypeScript","React","Node.js","Express","MongoDB","SQL","MySQL","PostgreSQL","Python","C++","C#","AWS","Docker","Kubernetes","Git","REST","HTML","CSS","TensorFlow","PyTorch","NLP","Machine Learning","DSA","Linux","Azure","Excel"];
+      function contains(text,skill) {
+        const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, match=>"\\"+match);
+        return new RegExp("(^|[^a-z0-9])"+escaped+"(?=$|[^a-z0-9])","i").test(text);
+      }
+      const required = new Set(skills.filter(skill=>contains(description.value,skill)));
+      for (const skill of additional.value.split(",")) if(skill.trim()) required.add(skill.trim());
+      result.replaceChildren();
+      if (!Object.values(draft).some(Boolean)) {result.append(el("p","Save a draft for this version in Resume Builder first."));return;}
+      if (!required.size) result.append(el("p","No recognized skills. Enter the required skills above."));
+      for (const skill of required) {
+        const evidence = contains([draft.projects,draft.experience].join(" "),skill);
+        const mentioned = contains(Object.values(draft).join(" "),skill);
+        const label = el("label","","fde-career-check");
+        const check = el("input"); check.type="checkbox";
+        label.append(check,document.createTextNode(skill+" — "+(evidence?"Mentioned in projects or experience. Check the example.":mentioned?"Mentioned elsewhere. Add a project example.":"Missing from this draft.")));
+        result.append(label,el("br"));
+      }
+    };
+    card.append(compare,result);
+    root.append(card);
+  }
+
   window.FDECareer = {
     mount(page) {
       clearInterval(mockClock);
@@ -650,6 +692,7 @@
       root.replaceChildren();
       if (Object.prototype.hasOwnProperty.call(packs, page)) practice(root, page);
       else if (page === "Resume Builder") resume(root);
+      else if (page === "Job Checklist") jobChecklist(root);
       else if (page === "Daily Practice") dailyPractice(root);
       else if (page === "Company Prep") companyPrep(root);
       else if (page === "Timed Coding Mock") timedMock(root);

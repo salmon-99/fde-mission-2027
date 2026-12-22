@@ -69,7 +69,7 @@ function driveCard(drive, admin = false) {
   const expired = drive.deadline < today();
   row.append(
     element("h3", drive.company + " · " + drive.role),
-    element("p", drive.eligibility),
+    element("p", [drive.eligibility,drive.branches,drive.graduation_year,drive.minimum_cgpa!=null?"CGPA ≥ "+drive.minimum_cgpa:""].filter(Boolean).join(" · ")),
     element("p", "Deadline " + drive.deadline + (expired ? " · Passed" : ""))
   );
   let url;
@@ -116,6 +116,45 @@ function driveCard(drive, admin = false) {
   return row;
 }
 
+function eligibilityFields(form,admin){
+  const profile=admin?{}:state.eligibilityProfile||{};
+  for(const [key,title] of [["branches",admin?"Branches (comma separated)":"Your branch"],["graduation_year","Graduation year"],["minimum_cgpa",admin?"Minimum CGPA":"Your CGPA"]]){
+    const label=element("label",title+" ");
+    const input=element("input");
+    input.name=key;
+    if(key==="branches")input.maxLength=200;
+    else {
+      input.type="number";
+      const year=key==="graduation_year";
+      input.min=year?2000:0;input.max=year?2100:10;input.step=year?1:0.01;
+    }
+    input.value=profile[key]??"";
+    label.append(input);form.append(label);
+  }
+}
+function studentDrives(list){
+  const form=element("form");form.className="row";
+  eligibilityFields(form,false);
+  const submit=element("button","Save and filter");
+  const reset=element("button","Show all");reset.type="button";
+  reset.onclick=()=>{state.eligibilityProfile={};save();mount();};
+  form.append(submit,reset);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    state.eligibilityProfile=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
+    save();mount();
+  };
+  list.append(form,element("p","Only populated criteria are compared. Check the written eligibility requirements before applying."));
+  const profile=state.eligibilityProfile||{};
+  const visible=drives.filter(drive=>{
+    const branches=(drive.branches||"").toLowerCase().split(",").map(value=>value.trim());
+    return (!profile.branches||!drive.branches||branches.includes(profile.branches.toLowerCase())) &&
+      (!profile.graduation_year||!drive.graduation_year||Number(profile.graduation_year)===drive.graduation_year) &&
+      (!profile.minimum_cgpa||drive.minimum_cgpa==null||Number(profile.minimum_cgpa)>=Number(drive.minimum_cgpa));
+  });
+  if(drives.length&&!visible.length)list.append(element("p","No matching drives."));
+  list.append(...visible.map(drive=>driveCard(drive)));
+}
 function adminForm() {
   const form = element("form");
   form.className = "toolbar";
@@ -137,6 +176,7 @@ function adminForm() {
     label.append(input);
     form.append(label);
   }
+  eligibilityFields(form,true);
   const submit = element("button", "Publish drive");
   submit.type = "submit";
   const status = element("p");
@@ -145,11 +185,12 @@ function adminForm() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const values = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
-    if (!Object.values(values).every(Boolean) || !/^https:\/\//i.test(values.application_url)) {
+    if (!fields.every(([key])=>values[key]) || !/^https:\/\//i.test(values.application_url)) {
       status.textContent = "Complete every field and enter an HTTPS application link.";
       return;
     }
     submit.disabled = true;
+    for(const key of ["branches","graduation_year","minimum_cgpa"])if(!values[key])delete values[key];
     const {error} = await client.from("placement_drives").insert(values);
     if (error) { status.textContent = error.message; submit.disabled = false; }
     else await load();
@@ -157,7 +198,72 @@ function adminForm() {
   return form;
 }
 
+function exportCalendar(events){
+  const stamp=date=>date.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z/,"Z");
+  const escapeText=value=>value.replace(/\\/g,"\\\\").replace(/\r\n?|\n/g,"\\n").replace(/[,;]/g,ch=>"\\"+ch);
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//FDE Mission//Placement Calendar//EN"];
+  for(const event of events){
+    lines.push("BEGIN:VEVENT","UID:"+event.id+"@fde-mission","DTSTAMP:"+stamp(new Date()),"SUMMARY:"+escapeText(event.title));
+    if(event.minutes){
+      lines.push("DTSTART:"+stamp(event.start),"DTEND:"+stamp(new Date(event.start.getTime()+60000*event.minutes)));
+    }else lines.push("DTSTART;VALUE=DATE:"+event.date.replaceAll("-",""));
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  const encoder=new TextEncoder();
+  const folded=lines.map(line=>{
+    let output="",size=0;
+    for(const char of line){
+      const length=encoder.encode(char).length;
+      if(size+length>75){output+="\r\n ";size=1;}
+      output+=char;size+=length;
+    }
+    return output;
+  });
+  const url=URL.createObjectURL(new Blob([folded.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"}));
+  const link=element("a");link.href=url;link.download="placement-calendar.ics";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function calendar(){
+  const root=document.getElementById("placement-calendar");
+  if(!root)return;
+  const events=[];
+  for(const drive of drives){
+    const stage=state.driveApplications?.[drive.id];
+    const round=state.driveRounds?.[drive.id];
+    const title=drive.company+" · "+drive.role;
+    if(stage==="Saved"&&drive.deadline>=today())events.push({id:"deadline-"+drive.id,title:"Apply · "+title,date:drive.deadline});
+    if(round?.date>=today())events.push({id:"round-"+drive.id,title:round.type+" · "+title,date:round.date});
+  }
+  const mock=window.FDEMockBooking?.calendarData();
+  for(const item of mock?.items||[]){
+    const start=new Date(item.starts_at);
+    if(start.getTime()>=Date.now())events.push({id:"mock-"+item.slot_id,title:"Mock · "+item.topic,start,minutes:item.duration_minutes});
+  }
+  for(const item of events)if(!item.start)item.start=new Date(item.date+"T00:00:00");
+  events.sort((a,b)=>a.start-b.start);
+  const prior=new Map([...root.querySelectorAll("input")].map(box=>[box.value,box.checked]));
+  root.replaceChildren(element("h2","Placement Calendar"));
+  if(message)root.append(element("p",message));
+  if(mock?.status)root.append(element("p",mock.status));
+  if(!events.length){root.append(element("p",loading?"Loading…":"Save a drive, schedule a round or book a mock to see upcoming events."));return;}
+  let month="";
+  const selected=new Set();
+  const button=element("button","Export selected events (.ics)");
+  for(const event of events){
+    const heading=event.start.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    if(month!==heading){month=heading;root.append(element("h3",month));}
+    const label=element("label");label.style.display="block";
+    const box=element("input");box.type="checkbox";box.value=event.id;box.checked=prior.get(event.id)??true;
+    if(box.checked)selected.add(event);
+    box.onchange=()=>{if(box.checked)selected.add(event);else selected.delete(event);button.disabled=!selected.size;};
+    label.append(box,document.createTextNode(" "+(event.minutes?event.start.toLocaleString():event.start.toLocaleDateString())+" · "+event.title));
+    root.append(label);
+  }
+  button.disabled=!selected.size;button.onclick=()=>exportCalendar([...selected]);root.append(button);
+}
 function mount() {
+  calendar();
   const admin = document.getElementById("drive-admin");
   const list = document.getElementById("drive-student");
   const deadlines = document.getElementById("drive-deadlines");
@@ -168,7 +274,7 @@ function mount() {
   }
   if (list) {
     list.replaceChildren(element("h2", "Placement drives"));
-    list.append(...drives.map(drive => driveCard(drive)));
+    studentDrives(list);
   }
   if (deadlines) {
     deadlines.replaceChildren(element("h2", "Upcoming deadlines"));
@@ -228,7 +334,7 @@ async function load() {
     return;
   }
   const admin = Boolean(document.getElementById("drive-admin"));
-  let query = client.from("placement_drives").select("id,company,role,eligibility,deadline,application_url,published");
+  let query = client.from("placement_drives").select("*");
   if (!admin) query = query.eq("published",true);
   const {data,error} = await query.order("deadline").order("company");
   if (current !== request) return;
@@ -238,7 +344,7 @@ async function load() {
   mount();
 }
 
-window.FDEDrives = {mount};
+window.FDEDrives = {mount,calendar};
 mount();
 if (client) {
   client.auth.onAuthStateChange((_event, session) => {

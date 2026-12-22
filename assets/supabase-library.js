@@ -49,7 +49,7 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 <section class="sb-panel"><h3>${isAdmin?"Review study materials":"Approved resources and my submissions"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
 <select id="sb-filter" aria-label="File type">${["All","PDF","Image","Video"].map(x=>`<option ${x===filter?"selected":""}>${x}</option>`).join("")}</select></div>
-<div id="sb-file-list"></div></section>${isAdmin ? reportPanel() : ""}</div></div>`;
+<div id="sb-collections"></div><div id="sb-file-list"></div></section>${isAdmin ? reportPanel() : ""}</div></div>`;
 }
 function reportPanel(){
  const panel = materialReports.map(report =>
@@ -62,10 +62,68 @@ function reportPanel(){
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
 <div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)} · ${x.approved_at ? "Approved" : "Pending review"}</small></div></div>
-<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && x.approved_at ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
+<div class="sb-actions">${x.approved_at?'<button class="sb-btn alt" data-collect="'+esc(x.id)+'">Collections</button>':""}<button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && x.approved_at ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
+let activeCollection="";
+function collections(){
+ return state.materialCollections ||= [];
+}
+function collectionFilter(){
+ const panel=root.querySelector("#sb-collections");
+ if(!panel)return;
+ const pick=document.createElement("select");
+ pick.setAttribute("aria-label","Filter by collection");
+ pick.add(new Option("All collections",""));
+ for(const group of collections())pick.add(new Option(group.name,group.id));
+ if(!collections().some(group=>group.id===activeCollection))activeCollection="";
+ pick.value=activeCollection;
+ pick.onchange=()=>{activeCollection=pick.value;refreshFiles();};
+ panel.replaceChildren(pick);
+ if(activeCollection){
+   const remove=document.createElement("button");remove.className="sb-btn alt";remove.textContent="Delete collection";
+   remove.onclick=()=>{
+     if(!confirm("Delete this collection? Its files will stay in the library."))return;
+     state.materialCollections=collections().filter(group=>group.id!==activeCollection);
+     activeCollection="";save();refreshFiles();
+   };
+   panel.append(remove);
+ }
+}
+function editCollections(button){
+ const id=button.dataset.collect;
+ const form=document.createElement("form");form.className="sb-form";
+ const groups=collections();
+ for(const group of groups){
+   const label=document.createElement("label");
+   const box=document.createElement("input");box.type="checkbox";box.name="group";box.value=group.id;box.checked=group.files.includes(id);
+   label.append(box,document.createTextNode(group.name));form.append(label);
+ }
+ const name=document.createElement("input");name.placeholder="New collection name";name.maxLength=60;name.setAttribute("aria-label",name.placeholder);
+ const submit=document.createElement("button");submit.className="sb-btn";submit.textContent="Save collections";
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";cancel.onclick=refreshFiles;
+ form.append(name,submit,cancel);
+ form.onsubmit=event=>{
+   event.preventDefault();
+   const chosen=new Set(new FormData(form).getAll("group"));
+   const title=name.value.trim();
+   if(title){
+     let group=groups.find(item=>item.name.toLowerCase()===title.toLowerCase());
+     if(!group){group={id:crypto.randomUUID(),name:title,files:[]};groups.push(group);}
+     chosen.add(group.id);
+   }
+   for(const group of groups){
+     group.files=group.files.filter(file=>file!==id);
+     if(chosen.has(group.id))group.files.push(id);
+   }
+   save();refreshFiles();
+ };
+ button.replaceWith(form);
+}
 function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list)return;
- const subset=rows.filter(x=>(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
+ collectionFilter();
+ const selected=collections().find(group=>group.id===activeCollection);
+ const subset=rows.filter(x=>(!selected||(x.approved_at&&selected.files.includes(x.id)))&&(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
+ list.querySelectorAll("[data-collect]").forEach(button=>button.onclick=()=>editCollections(button));
  list.querySelectorAll("[data-report-material]").forEach(button=>button.onclick=()=>reportMaterial(button));
  list.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>viewFile(b.dataset.view));
  list.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>downloadFile(b.dataset.download));
