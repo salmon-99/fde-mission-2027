@@ -3,7 +3,7 @@ import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{},$=id=>document.getElementById(id);
 const client=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}}):null;
 const state=$("admin-state"),contentEl=$("admin-content");
-let users=[],activity=[],trends=[],growth=[],progressRows=[],securityAlerts=[],inactiveUsers=[],announcements=[],announcementReadCounts={},activityHasMore=false;
+let users=[],activity=[],trends=[],growth=[],progressRows=[],securityAlerts=[],inactiveUsers=[],overdueTasks=[],announcements=[],announcementReadCounts={},activityHasMore=false;
 const PAGE_SIZE=100;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateFmt=(value,options={dateStyle:"medium"})=>{const d=new Date(value);return Number.isNaN(d.valueOf())?"—":new Intl.DateTimeFormat(undefined,options).format(d)};
@@ -107,6 +107,15 @@ function exportActivity(){
  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="fde-user-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function renderOverdue(){
+ $("overdue-rows").innerHTML=overdueTasks.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td>'+Number(row.overdue_items||0)+'</td><td>'+esc(row.oldest_due_date||"—")+'</td></tr>').join("");
+ $("overdue-empty").hidden=overdueTasks.length>0;
+}
+async function loadOverdue(){
+ $("overdue-error").hidden=true;
+ try{const {data,error}=await client.rpc("admin_overdue_daily_tasks",{p_days:Number($("overdue-days").value)});if(error)throw error;overdueTasks=data||[];renderOverdue()}
+ catch(error){$("overdue-error").textContent="Could not load overdue items: "+errorText(error);$("overdue-error").hidden=false}
+}
 function renderAnnouncements(){
  $("announcement-rows").innerHTML=announcements.map(a=>'<article class="announcement-item"><div><h3>'+esc(a.title)+' <span class="access-pill '+(a.is_active?"enabled":"disabled")+'">'+(a.is_active?"Published":"Draft")+'</span><span class="announcement-read-count">'+Number(announcementReadCounts[a.id]||0)+' readers</span></h3><p>'+esc(a.body)+'</p><small>'+esc(dateFmt(a.created_at,{dateStyle:"medium",timeStyle:"short"}))+'</small></div><div class="announcement-controls"><button data-edit-announcement="'+a.id+'">Edit</button><button data-toggle-announcement="'+a.id+'">'+(a.is_active?"Unpublish":"Publish")+'</button><button class="delete" data-delete-announcement="'+a.id+'">Delete</button></div></article>').join("");
  $("announcement-empty").hidden=announcements.length>0;
@@ -142,22 +151,22 @@ async function deleteAnnouncement(event){
 async function loadDashboard(){
  $("refresh-activity").disabled=true;$("refresh-activity").textContent="Loading…";$("activity-error").hidden=true;
  try{
-  const [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR]=await Promise.all([
+  const [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR,overdueR]=await Promise.all([
    client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_user_activity",{p_limit:PAGE_SIZE,p_offset:0}),
    client.rpc("admin_auth_activity_trends",{p_days:30}),client.rpc("admin_user_growth",{p_days:30}),
    client.rpc("admin_user_progress_overview"),client.rpc("admin_security_alerts",{p_days:7}),client.rpc("admin_list_announcements"),
-   client.rpc("admin_announcement_read_counts"),client.rpc("admin_inactive_users",{p_days:Number($("inactive-days").value)})
+   client.rpc("admin_announcement_read_counts"),client.rpc("admin_inactive_users",{p_days:Number($("inactive-days").value)}),client.rpc("admin_overdue_daily_tasks",{p_days:Number($("overdue-days").value)})
   ]);
-  for(const r of [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR])if(r.error)throw r.error;
+  for(const r of [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR,overdueR])if(r.error)throw r.error;
   users=usersR.data||[];activity=activityR.data||[];trends=trendsR.data||[];growth=growthR.data||[];
-  progressRows=progressR.data||[];securityAlerts=securityR.data||[];announcements=announcementsR.data||[];inactiveUsers=inactiveR.data||[];
+  progressRows=progressR.data||[];securityAlerts=securityR.data||[];announcements=announcementsR.data||[];inactiveUsers=inactiveR.data||[];overdueTasks=overdueR.data||[];
   announcementReadCounts=Object.fromEntries((readCountsR.data||[]).map(row=>[row.announcement_id,row.readers]));
   activityHasMore=activity.length===PAGE_SIZE;
   $("user-total").textContent=Number(countR.data||0).toLocaleString();
   const sevenAgo=Date.now()-7*86400000;
   $("active-total").textContent=users.filter(u=>u.last_sign_in_at&&new Date(u.last_sign_in_at).getTime()>=sevenAgo).length.toLocaleString();
   $("weekly-logins").textContent=trends.slice(-7).reduce((sum,x)=>sum+Number(x.logins||0),0).toLocaleString();
-  renderUsers();renderActivity();renderProgress();renderSecurity();renderInactive();renderAnnouncements();
+  renderUsers();renderActivity();renderProgress();renderSecurity();renderInactive();renderOverdue();renderAnnouncements();
   renderChart("activity-chart",trends,"logins","logouts");renderChart("growth-chart",growth,"new_users",null);
   state.hidden=true;contentEl.hidden=false;
  }catch(error){
@@ -186,6 +195,7 @@ $("user-invite-filter").addEventListener("change",renderUsers);
 $("progress-search").addEventListener("input",renderProgress);
 $("close-progress-trend").addEventListener("click",()=>{$("progress-trend-panel").hidden=true});
 $("inactive-days").addEventListener("change",loadInactive);
+$("overdue-days").addEventListener("change",loadOverdue);
 $("activity-type").addEventListener("change",renderActivity);
 $("activity-user-search").addEventListener("input",renderActivity);
 $("activity-range").addEventListener("change",renderActivity);
