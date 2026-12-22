@@ -1,0 +1,53 @@
+-- FDE Mission 2027: admin-only delete access for study materials.
+-- Run in Supabase Dashboard → SQL Editor after the admin account exists.
+-- Regular users keep read/upload access to their own files. The admin email can
+-- read all material rows and delete any material row or private Storage object.
+
+grant select, insert, delete on table public.study_materials to authenticated;
+
+drop policy if exists "Users read their own material rows" on public.study_materials;
+create policy "Users read their own material rows"
+on public.study_materials for select to authenticated
+using (
+  owner_id = (select auth.uid())
+  or lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+);
+
+drop policy if exists "Users insert their own material rows" on public.study_materials;
+create policy "Users insert their own material rows"
+on public.study_materials for insert to authenticated
+with check (owner_id = (select auth.uid()));
+
+drop policy if exists "Users delete their own material rows" on public.study_materials;
+drop policy if exists "Admin deletes material rows" on public.study_materials;
+create policy "Admin deletes material rows"
+on public.study_materials for delete to authenticated
+using (lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com');
+
+drop policy if exists "Users read own study files" on storage.objects;
+create policy "Users read own study files"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'fde-study-materials'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+  )
+);
+
+drop policy if exists "Users upload own study files" on storage.objects;
+create policy "Users upload own study files"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'fde-study-materials'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Users delete own study files" on storage.objects;
+drop policy if exists "Admin deletes study files" on storage.objects;
+create policy "Admin deletes study files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'fde-study-materials'
+  and lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+);
