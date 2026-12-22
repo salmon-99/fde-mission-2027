@@ -120,3 +120,21 @@ Generated quiz attempts are included in cross-device progress sync after applyin
 6. Security alerts flag rapid successful sign-in bursts and unusually high tracked action counts. They are heuristics; failed password attempts are not inferred from client reports and need a trusted server-side auth log integration.
 
 The progress overview only reads completion totals and sync timestamps; personal notes and form contents are not shown. Progress details require each user’s progress to be synced into `user_progress`. Website activity records page visits, button/link clicks, form submissions, toggles and selections, but not typed field values, passwords, notes or form contents. Activity history begins after this SQL is applied; earlier events cannot be reconstructed. Disabled website access is enforced by the site’s Supabase access check but does not delete/disable the person’s Supabase Auth credential.
+
+
+## 12. Add users from the admin page
+
+The **Add a user** form sends an email invitation. The browser never receives the Supabase service-role key. Deploy the protected Edge Function once from a terminal with the Supabase CLI:
+
+```sh
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase functions deploy admin-create-user
+```
+
+Find `YOUR_PROJECT_REF` in the Supabase project dashboard URL. The function uses Supabase's built-in server environment variables and checks the signed-in caller's Admin role before inviting anyone.
+
+In Supabase Dashboard → **Authentication → URL Configuration**, allow this redirect URL:
+`https://salmon-99.github.io/fde-mission-2027/`
+
+Configure Supabase email delivery so invited users can receive the invite and set their password. Do not put a service-role key in `assets/supabase-config.js`, GitHub, or browser code. The function source is [supabase/functions/admin-create-user/index.ts](supabase/functions/admin-create-user/index.ts).
