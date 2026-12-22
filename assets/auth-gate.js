@@ -3,6 +3,7 @@
    This is NOT a substitute for Supabase Storage/Postgres RLS policies.
 */
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{};
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
   typeof cfg.publishableKey==="string" && cfg.publishableKey.length>10 && !cfg.publishableKey.includes("REPLACE_WITH");
@@ -137,6 +138,7 @@ async function verify(){
     }
     if(id!==sequence)return;
     allow(user,isAdmin);
+    startUserActivityTracking(auth);
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
