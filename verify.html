@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Certificate verification · FDE Mission 2027</title>
+<style>body{background:#eff5fa;color:#142b47;text-align:center;font:16px/1.65 system-ui;margin:0;padding:4vw}main{max-width:850px;margin:auto;padding:5vw 3vw;background:white;border:6px double #158578;box-shadow:0 10px 30px #15314715}h1{font:clamp(26px,4vw,52px) Georgia}h2{color:#08675d;font-size:clamp(22px,3vw,40px)}small{overflow-wrap:anywhere}button{background:#135fac;color:white;padding:12px 22px;border:none;border-radius:10px}img{display:block;margin:auto}@media print{button,nav{display:none}body{background:white}main{box-shadow:none}}</style></head><body>
+<main><strong>FDE MISSION 2027</strong><h1>Course completion certificate</h1><p id="status">Checking the certificate record…</p><h2 id="recipient"></h2><p id="course"></p><small id="info"></small><div id="qr"></div><button hidden>Print / Save PDF</button></main><nav><a href="./">Back to portal</a></nav>
+<script src="assets/supabase-config.js"></script><script type="module">
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const cfg=window.FDE_SUPABASE,db=createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const code=new URLSearchParams(location.search).get("code"),show=(id,v)=>document.getElementById(id).textContent=v;
+try{
+ if(!/^[a-f0-9-]{36}$/i.test(code||""))throw Error("Enter a valid certificate link.");
+ const {data,error}=await db.rpc("launch_verify",{code});if(error)throw Error("Verification service unavailable. Try again later.");
+ const item=data?.[0];if(!item)throw Error("Certificate not found.");if(item.revoked)throw Error("This certificate has been revoked.");
+ show("status","Verified · Awarded to");show("recipient",item.recipient);show("course","For completing "+item.course);show("info","Issued "+item.issued+" · "+code);
+ const qr=(await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm")).default,img=new Image();
+ img.src=await qr.toDataURL(new URL("verify.html?code="+code,location.href).href,{width:176});img.alt="Scan to verify this certificate";await img.decode();document.querySelector("#qr").append(img);
+ const btn=document.querySelector("button");btn.hidden=false;btn.onclick=()=>window.print();
+}catch(e){show("status",e.message)}
+</script></body></html>

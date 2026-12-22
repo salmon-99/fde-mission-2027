@@ -1,3 +1,4 @@
+import {strength} from "./launch.js";
 /* FDE Mission 2027: full-site Supabase Auth visibility gate.
    The browser UI requires a verified Supabase account before any page is shown.
    This is NOT a substitute for Supabase Storage/Postgres RLS policies.
@@ -116,6 +117,7 @@ function paint(){
   </section>`;
   gate.querySelector("#fde-register")?.addEventListener("click",()=>{mode="register";message="";paint();});
   gate.querySelector("#fde-auth-form")?.addEventListener("submit",submit);
+  const newPassword=gate.querySelector('input[autocomplete="new-password"]');if(newPassword)strength(newPassword);
   gate.querySelector(".fde-password-toggle")?.addEventListener("click",e=>{
     const input=gate.querySelector("#fde-password-input");
     if(!input)return;
@@ -185,6 +187,35 @@ async function verify(){
     }
     mfaFactor=null;
     if(mode==="update"){block();return;}
+    if(assurance.data.currentLevel!=="aal2"){
+      const required=await auth.rpc("launch_need_mfa");
+      if(id!==sequence)return;
+      if(required.error&&!["PGRST202","42883"].includes(required.error.code))throw required.error;
+      if(required.data===true){
+        block();
+        gate.innerHTML='<section class="fde-auth-card"><h1>Set up two-step verification</h1><p>Your placement office requires an authenticator app.</p><button class="fde-auth-submit">Create setup QR</button><div></div><p role="alert"></p><button class="fde-auth-switch">Sign out</button></section>';
+        const begin=gate.querySelector(".fde-auth-submit"),panel=gate.querySelector("div"),notice=gate.querySelector("[role=alert]");
+        gate.querySelector(".fde-auth-switch").onclick=()=>auth.auth.signOut({scope:"local"});
+        begin.onclick=async()=>{
+          begin.disabled=true;
+          try{
+            const list=await auth.auth.mfa.listFactors();if(list.error)throw list.error;
+            for(const f of list.data.all.filter(f=>f.status==="unverified"&&f.friendly_name==="Placement login"))await auth.auth.mfa.unenroll({factorId:f.id});
+            const setup=await auth.auth.mfa.enroll({factorType:"totp",friendlyName:"Placement login",issuer:"FDE Mission 2027"});if(setup.error)throw setup.error;
+            const img=document.createElement("img"),code=document.createElement("input"),finish=document.createElement("button");
+            img.src=setup.data.totp.qr_code;img.alt="Scan this code in your authenticator";img.width=190;
+            code.placeholder="Six-digit code";code.inputMode="numeric";code.maxLength=6;finish.textContent="Verify and sign in";finish.className="fde-auth-submit";
+            panel.replaceChildren(img,code,finish);begin.hidden=true;
+            finish.onclick=async()=>{
+              finish.disabled=true;
+              try{const done=await auth.auth.mfa.challengeAndVerify({factorId:setup.data.id,code:code.value.trim()});if(done.error)throw done.error;location.reload()}
+              catch(e){notice.textContent=e.message;finish.disabled=false}
+            };
+          }catch(e){notice.textContent=e.message;begin.disabled=false}
+        };
+        return;
+      }
+    }
     if(recordLogin){recordLogin=false;await recordActivity("login");}
     // Check website role and enabled status through a restricted Supabase RPC.
     let isAdmin=String(user.email||"").toLowerCase()===ADMIN_EMAIL;

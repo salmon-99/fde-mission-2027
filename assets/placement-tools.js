@@ -3,6 +3,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
 import {suite,guard,modules} from "./placement-suite.js";
+import {launch,pages48,launchShell,strength} from "./launch.js";
 let hiddenModules=[],stopGuard;
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
@@ -1503,7 +1504,7 @@ function toast(message){
 async function securityCenter(root){
   const api=db.auth;
   const password=field(root,"New password","password");
-  password.autocomplete="new-password";
+  password.autocomplete="new-password";strength(password);
   const confirmPassword=field(root,"Confirm new password","password");
   confirmPassword.autocomplete="new-password";
   root.append(action("Update password",async()=>{
@@ -1728,6 +1729,7 @@ async function dashboardExtras(root){
   chart.append(bars,action("Daily goals",()=>navigate("Daily Goals")));
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
+  if(account)launch(db,account,{navigate,tr}).home(root);
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
   for(const name of modules.filter(n=>!hiddenModules.includes(n)))quick.append(action(name,()=>navigate(name)));
   if(state.placementGoal?.account===account){
@@ -1813,8 +1815,21 @@ for(const line of "Sign out|साइन आउट|సైన్ అవుట్|
 const languages=["en","hi","te","gu"];
 const lang=Math.max(0,languages.indexOf(localStorage.getItem("fde.language")));
 document.documentElement.lang=languages[lang];
+for(const row of [
+ ["Placement Coach","प्लेसमेंट कोच","ప్లేస్‌మెంట్ కోచ్","પ્લેસમેન્ટ કોચ"],
+ ["Coding Profiles","कोडिंग प्रोफ़ाइल","కోడింగ్ ప్రొఫైల్స్","કોડિંગ પ્રોફાઇલ"],
+ ["Competition Hub","प्रतियोगिताएँ","పోటీలు","સ્પર્ધાઓ"],
+ ["Study Planner","अध्ययन योजना","చదువు ప్రణాళిక","અભ્યાસ યોજના"],
+ ["Application Centre","आवेदन केंद्र","దరఖాస్తుల కేంద్రం","અરજી કેન્દ્ર"],
+ ["Reviews and Ideas","समीक्षाएँ और सुझाव","సమీక్షలు మరియు సూచనలు","સમીક્ષાઓ અને સૂચનો"],
+ ["Course Credentials","पाठ्यक्रम प्रमाणपत्र","కోర్సు ధ్రువపత్రాలు","અભ્યાસક્રમ પ્રમાણપત્રો"],
+ ["Security History","सुरक्षा इतिहास","భద్రతా చరిత్ర","સુરક્ષા ઇતિહાસ"],
+ ["Home","होम","హోమ్","હોમ"],["Jobs","नौकरियाँ","ఉద్యోగాలు","નોકરીઓ"],["Coach","कोच","కోచ్","કોચ"],["Plan","योजना","ప్రణాళిక","યોજના"],["Inbox","इनबॉक्स","ఇన్‌బాక్స్","ઇનબોક્સ"],
+ ["Generate","बनाएँ","సృష్టించండి","બનાવો"],["Close","बंद करें","మూసివేయండి","બંધ કરો"]
+])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
+ ["Launch",new RegExp("^("+pages48.join("|")+")$")],
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
  ["Placement suite",new RegExp("^("+modules.join("|")+")$")],
  ["Career tools",/^(AI Practice Studio|Career Toolkit|Code Lab|Career Requests|Weekly Reports)$/],
@@ -1962,7 +1977,8 @@ function mount(){
   const pro=careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
   if(!admin&&hiddenModules.includes(page)){root.append(node("p","This page has been turned off by the placement office."));return;}
-  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]);
+  const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
+  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -1970,7 +1986,7 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
-    for(const [title,renderPanel] of [...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
@@ -2000,6 +2016,8 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
        hiddenModules=config.hidden.filter(name=>modules.includes(name)&&name!=="Session Manager");
        studentNav();if(hiddenModules.includes(page))mount();
      });
+     if(id)launchShell(db,id,admin,tr,navigate).catch(reportError);
+     else document.getElementById("launch-mobile")?.remove();
      if(id)stopWatch=hire.watch(id,title=>{
       if(account!==id)return;
       toast(title);updateShell();

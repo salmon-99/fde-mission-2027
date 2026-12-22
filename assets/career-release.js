@@ -200,10 +200,15 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
  async function problems(root){
   const title=field(root,"Challenge name"),prompt=field(root,"Problem, input and output format","textarea"),starts=field(root,"Start","datetime-local"),ends=field(root,"End","datetime-local"),tests=field(root,"Hidden cases · 1 to 5 JSON objects","textarea");
   tests.value=JSON.stringify([{input:"2 3",output:"5"}]);
+  const repeat=field(root,"Contest schedule","select",["Once","Daily","Weekly"]),times=field(root,"Number of rounds using these tests","number");times.value=1;
   save(root,"Schedule coding contest",async()=>{
    const cases=JSON.parse(tests.value);
    if(!Array.isArray(cases)||!cases.length||cases.length>5||cases.some(c=>typeof c.input!=="string"||typeof c.output!=="string"||c.input.length>5000||c.output.length>5000))throw Error("Use 1–5 input/output string pairs of at most 5,000 characters.");
-   await read(from("problems").insert({title:title.value,prompt:prompt.value,starts:new Date(starts.value).toISOString(),ends:new Date(ends.value).toISOString(),tests:cases}));
+   const date=new Date(starts.value),finish=new Date(ends.value);
+   const gap=repeat.selectedIndex===1?86400000:604800000;
+   const n=repeat.selectedIndex?Number(times.value):1;
+   if(!Number.isInteger(n)||n<1||n>30||!(finish>date)||(n>1&&finish-date>gap))throw Error("Check duration and number of rounds (1–30).");
+   await read(from("problems").insert(Array.from({length:n},(_,i)=>({title:title.value+(n>1?" · "+(i+1):""),prompt:prompt.value,starts:new Date(+date+gap*i).toISOString(),ends:new Date(+finish+gap*i).toISOString(),tests:cases}))));
   });
   for(const p of await list("problems")){
    const section=box(root,p.title+" · "+stamp(p.ends));

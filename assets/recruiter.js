@@ -1,3 +1,4 @@
+import {launch,launchShell} from "./launch.js";
 import {suite,guard} from "./placement-suite.js";
 let stopGuard;
 import {careerRelease,maintenance} from "./career-release.js";
@@ -28,6 +29,8 @@ async function display(){
    const verified=await db.auth.mfa.challengeAndVerify({factorId:factors.data.totp[0].id,code});
    if(verified.error)throw verified.error;
   }
+  if(data.currentLevel!=="aal2"&&data.nextLevel!=="aal2"&&(await db.rpc("launch_need_mfa")).data){location.replace("./");return}
+  launchShell(db,current,true,x=>x,null).catch(()=>{});
   message.textContent=session.user.email;const panel=document.createElement("div");root.append(panel);
   const isAdmin=(await db.rpc("is_fde_admin")).data===true;
   stopMaintenance=maintenance(db,isAdmin);
@@ -42,6 +45,7 @@ async function display(){
   const allowed=await db.from("hiring_access").select("drive").eq("member",current);
   if(!isAdmin&&!allowed.error&&!allowed.data.length){message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Compare candidates, score interviews and prepare offers",plus.candidates);
+  if(isAdmin||allowed.data?.some(a=>a.drive))section("Eligibility, scheduling and feedback",launch(db,current).recruit);
   root.append(panel);
   await app.staff(panel);
   if(panel.isConnected){
