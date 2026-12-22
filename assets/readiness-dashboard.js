@@ -209,7 +209,7 @@ window.openReadinessTrack=function(id){activeReadinessTrackId=id;readinessTab='o
 window.backToReadiness=function(){activeReadinessTrackId=null;page='Placement Readiness';render();};
 window.setReadinessTab=function(tab){readinessTab=tab;render();};
 window.toggleReadinessTopic=function(trackId,index,value){state.readinessChecks=state.readinessChecks||{};state.readinessChecks[trackId+":"+index]=value; if(value)markReadinessActivity();save();render();};
-window.resetReadiness=function(){if(!confirm('Reset placement readiness progress and mock-test history?'))return;delete state.readinessChecks;delete state.readinessTrackDone;delete state.readinessAttempts;delete state.readinessTasks;delete state.readinessNotes;delete state.readinessDays;save();activeReadinessTrackId=null;render();};
+window.resetReadiness=function(){if(!confirm('Reset placement readiness progress and mock-test history?'))return;delete state.readinessChecks;delete state.readinessTrackDone;delete state.readinessAttempts;delete state.readinessMistakes;delete state.readinessTasks;delete state.readinessNotes;delete state.readinessDays;save();activeReadinessTrackId=null;render();};
 window.readinessTrackDetail=function(){
   const t=readinessTrackList().find(function(x){return x.id===activeReadinessTrackId;});
   if(!t)return placementReadiness();
@@ -220,6 +220,11 @@ window.readinessTrackDetail=function(){
   }else if(readinessTab==='practice'){
     const levels=['Easy','Medium','Hard'];
     body='<div class="readiness-panel-heading"><div><h2>Practice Content Checklist</h2><p>'+p.done+' of '+p.total+' topics completed ('+p.pct+'%)</p></div><select onchange="filterReadinessTopics(this.value)"><option value="All">Filter: All Topics</option>'+levels.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div><div class="readiness-meter wide"><span style="width:'+p.pct+'%"></span></div><div class="readiness-topic-groups">'+levels.map(function(level){const list=t.topics.map(function(topic,i){return {topic:topic,index:i};}).filter(function(x){return x.topic.level===level;});return list.length?'<section class="readiness-topic-group" data-level="'+level+'"><h3>'+level+' <small>'+list.length+' topics</small></h3>'+list.map(function(x){const key=t.id+":"+x.index;return '<label class="readiness-topic"><input type="checkbox" '+(state.readinessChecks?.[key]?'checked':'')+' onchange="toggleReadinessTopic(\''+t.id+'\','+x.index+',this.checked)"><span>'+x.topic.name+'<small>'+x.topic.count+' Problems</small></span><span class="readiness-star">'+(x.topic.level==='Easy'?'★':'☆')+'</span></label>';}).join('')+'</section>':'';}).join('')+'</div>';
+  }else if(readinessTab==='mistakes'){
+    const mistakes=Object.values(state.readinessMistakes||{}).filter(item=>item.trackId===t.id);
+    body='<div class="readiness-panel-heading"><div><h2>Mistake Notebook</h2><p>Answer a missed question correctly in a later mock quiz to clear it.</p></div></div>';
+    if(!mistakes.length) body+='<p class="readiness-empty">No questions to review for this track.</p>';
+    else body+='<div class="readiness-quiz">'+mistakes.map(item=>'<fieldset><legend>'+esc(item.question)+'</legend><p>Your answer: '+esc(item.selected)+'</p><p><strong>Correct answer:</strong> '+esc(item.correct)+'</p></fieldset>').join('')+'</div>';
   }else if(readinessTab==='tasks'){
     const tasks=(state.readinessTasks?.[t.id]||[]);
     body='<div class="readiness-panel-heading"><div><h2>Placement Tasks & Assignments</h2><p>'+tasks.filter(function(x){return !x.done;}).length+' pending tasks</p></div></div><div class="readiness-task-list">'+(tasks.length?tasks.map(function(x,i){return '<div class="readiness-task"><label><input type="checkbox" '+(x.done?'checked':'')+' onchange="toggleReadinessTask(\''+t.id+'\','+i+',this.checked)"><span>'+esc(x.name)+'<small>'+esc(x.priority)+' · Due: '+esc(x.due||'No due date')+'</small></span></label><button class="readiness-delete-task" onclick="deleteReadinessTask(\''+t.id+'\','+i+')">⌫</button></div>';}).join(''):'<p class="readiness-empty">No tasks yet. Add your first practice task below.</p>')+'</div><form class="readiness-add-task" onsubmit="addReadinessTask(event,\''+t.id+'\')"><input name="task" required placeholder="Add a placement task..."><input name="due" type="date" aria-label="Due date"><select name="priority"><option>Medium</option><option>High</option><option>Low</option></select><button type="submit">+ Add Task</button></form><button type="button" class="readiness-notify-button" onclick="enableReadinessReminders()">Enable due-date reminders</button><small>Reminders appear while this website is open.</small>';
@@ -227,14 +232,38 @@ window.readinessTrackDetail=function(){
     const attempts=(state.readinessAttempts||[]).filter(function(x){return x.trackId===t.id;});
     body='<div class="readiness-panel-heading"><div><h2>'+t.title+' Mock Quiz</h2><p>'+(t.questions?.length?'3 questions · instant score and review':'Add quiz questions to this track later.')+'</p></div></div>'+(t.questions?.length?'<form class="readiness-quiz" onsubmit="submitReadinessQuiz(event,\''+t.id+'\')">'+t.questions.map(function(q,i){return '<fieldset><legend>'+(i+1)+'. '+q.q+'</legend>'+q.choices.map(function(choice,j){return '<label><input required type="radio" name="q'+i+'" value="'+j+'"><span>'+choice+'</span></label>';}).join('')+'</fieldset>';}).join('')+'<button type="submit">Submit Quiz</button></form>':'<p class="readiness-empty">This custom track has no mock questions yet.</p>')+'<div class="readiness-attempt-list"><b>Previous attempts:</b> '+attempts.length+(attempts.length?attempts.map(function(x){return '<span>'+x.score+'% · '+esc(x.date)+'</span>';}).join(''):'')+'</div>';
   }
-  return '<button class="readiness-back" onclick="backToReadiness()">← Back to Tracks</button><header class="readiness-detail-header"><div><h1>'+t.title+'</h1><p>'+t.badge+' · Career Readiness · 2026 Drive</p><button class="track-edit-button" onclick="editReadinessTrack(\''+t.id+'\')">Edit Track</button></div><div class="readiness-timer"><span>25:00</span><button onclick="startReadinessTimer(this)">Start</button><button class="readiness-reset-small" onclick="resetReadinessTimer()">Reset</button></div></header><nav class="readiness-tabs"><button class="'+(readinessTab==='overview'?'active':'')+'" onclick="setReadinessTab(\'overview\')">◉ Overview</button><button class="'+(readinessTab==='practice'?'active':'')+'" onclick="setReadinessTab(\'practice\')">▣ Practice Content</button><button class="'+(readinessTab==='tasks'?'active':'')+'" onclick="setReadinessTab(\'tasks\')">▤ Pending Tasks</button><button class="'+(readinessTab==='mock'?'active':'')+'" onclick="setReadinessTab(\'mock\')">? Mock Tests</button></nav><section class="readiness-detail-panel">'+body+'</section>';
+  return '<button class="readiness-back" onclick="backToReadiness()">← Back to Tracks</button><header class="readiness-detail-header"><div><h1>'+t.title+'</h1><p>'+t.badge+' · Career Readiness · 2026 Drive</p><button class="track-edit-button" onclick="editReadinessTrack(\''+t.id+'\')">Edit Track</button></div><div class="readiness-timer"><span>25:00</span><button onclick="startReadinessTimer(this)">Start</button><button class="readiness-reset-small" onclick="resetReadinessTimer()">Reset</button></div></header><nav class="readiness-tabs"><button class="'+(readinessTab==='overview'?'active':'')+'" onclick="setReadinessTab(\'overview\')">◉ Overview</button><button class="'+(readinessTab==='practice'?'active':'')+'" onclick="setReadinessTab(\'practice\')">▣ Practice Content</button><button class="'+(readinessTab==='tasks'?'active':'')+'" onclick="setReadinessTab(\'tasks\')">▤ Pending Tasks</button><button class="'+(readinessTab==='mock'?'active':'')+'" onclick="setReadinessTab(\'mock\')">? Mock Tests</button><button class="'+(readinessTab==='mistakes'?'active':'')+'" onclick="setReadinessTab(\'mistakes\')">Mistake Notebook</button></nav><section class="readiness-detail-panel">'+body+'</section>';
 };
 window.toggleReadinessTrackComplete=function(id,value){state.readinessTrackDone=state.readinessTrackDone||{};state.readinessTrackDone[id]=value;markReadinessActivity();save();render();};
 window.setReadinessNote=function(id,value){state.readinessNotes=state.readinessNotes||{};state.readinessNotes[id]=value;save();};
 window.toggleReadinessTask=function(id,index,value){state.readinessTasks=state.readinessTasks||{};if(state.readinessTasks[id]?.[index])state.readinessTasks[id][index].done=value;if(value)markReadinessActivity();save();render();};
 window.deleteReadinessTask=function(id,index){state.readinessTasks[id].splice(index,1);save();render();};
 window.addReadinessTask=function(event,id){event.preventDefault();const form=event.currentTarget;state.readinessTasks=state.readinessTasks||{};state.readinessTasks[id]=state.readinessTasks[id]||[];state.readinessTasks[id].push({name:form.elements.task.value.trim(),due:form.elements.due.value,priority:form.elements.priority.value,done:false});markReadinessActivity();save();render();};
-window.submitReadinessQuiz=function(event,id){event.preventDefault();const track=readinessTrackList().find(function(x){return x.id===id;});const form=event.currentTarget;let correct=0;track.questions.forEach(function(q,i){if(Number(new FormData(form).get('q'+i))===q.answer)correct++;});const score=Math.round(correct/track.questions.length*100);state.readinessAttempts=state.readinessAttempts||[];state.readinessAttempts.push({trackId:id,score:score,date:new Date().toLocaleDateString()});markReadinessActivity();save();alert('Mock test score: '+score+'% ('+correct+'/'+track.questions.length+')');render();};
+window.submitReadinessQuiz=function(event,id){
+  event.preventDefault();
+  const track=readinessTrackList().find(item=>item.id===id);
+  const answers=new FormData(event.currentTarget);
+  const notebook=state.readinessMistakes||={};
+  let correct=0;
+  track.questions.forEach((question,index)=>{
+    const answer=Number(answers.get('q'+index));
+    const key=JSON.stringify([id,question.q]);
+    if(answer===question.answer){
+      correct++;
+      delete notebook[key];
+    }else{
+      notebook[key]={trackId:id,question:question.q,selected:question.choices[answer],correct:question.choices[question.answer]};
+    }
+  });
+  const score=Math.round(correct/track.questions.length*100);
+  state.readinessAttempts||=[];
+  state.readinessAttempts.push({trackId:id,score,date:new Date().toLocaleDateString()});
+  markReadinessActivity();
+  save();
+  alert('Mock test score: '+score+'% ('+correct+'/'+track.questions.length+')');
+  if(correct<track.questions.length) readinessTab='mistakes';
+  render();
+};
 window.filterReadinessTopics=function(level){document.querySelectorAll('.readiness-topic-group').forEach(function(section){section.hidden=level!=='All'&&section.dataset.level!==level;});};
 let readinessTimer=null,readinessSeconds=25*60;
 window.startReadinessTimer=function(button){if(readinessTimer)return;button.disabled=true;readinessTimer=setInterval(function(){readinessSeconds=Math.max(0,readinessSeconds-1);const el=document.querySelector('.readiness-timer span');if(el)el.textContent=Math.floor(readinessSeconds/60)+':'+String(readinessSeconds%60).padStart(2,'0');if(readinessSeconds===0){clearInterval(readinessTimer);readinessTimer=null;button.disabled=false;alert('Practice session complete.');}},1000);};
