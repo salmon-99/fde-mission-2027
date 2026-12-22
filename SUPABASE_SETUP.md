@@ -110,11 +110,12 @@ No custom Node.js or Spring Boot server is needed. Apply `supabase/readiness-pro
 Generated quiz attempts are included in cross-device progress sync after applying `supabase/readiness-progress.sql`. Application records, resume text and interview transcripts stay local to the browser.
 
 
-## 11. Admin user count and sign-in activity
+## 11. Admin dashboard, activity charts, and account controls
 
-1. Sign in using the administrator account `salmonpamidi57@gmail.com`.
-2. Open the **Admin dashboard** link in the website header.
-3. For the total account count and login/logout event log, open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy the full SQL, and run it once in Supabase Dashboard → SQL Editor.
-4. Refresh the admin dashboard. It shows the total Supabase account count and the latest 100 recorded sign-ins/sign-outs. The event log starts after this SQL is installed; it cannot show earlier activity.
+1. Sign in with `salmonpamidi57@gmail.com`. The admin link appears in the header.
+2. Open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy all its contents, and run it in Supabase Dashboard → SQL Editor. It is safe to re-run after future updates.
+3. Refresh the Admin dashboard. It shows the Supabase Auth account total, accounts with a sign-in in the last 7 days, daily sign-ins/sign-outs and new-account charts, and a user directory.
+4. Search users by email, filter by role or website access, and use **Save** to assign Student/Admin roles or disable/enable website access. Admin functions verify the caller on the database side; only an administrator can change another account. The primary administrator cannot be disabled or demoted.
+5. Filter the audit log by event and date range, then use **Export filtered CSV** to download the visible events.
 
-The SQL uses restricted database functions: only the allowlisted administrator email can query user totals and account activity. Each signed-in user can submit only their own login/logout event. No service-role key is placed in the website. Sign-in/logout event records are retained until the corresponding Supabase user is deleted. The user total counts accounts present in Supabase Auth, including accounts that may not have confirmed email.
+This website-access control signs a disabled user out when the site checks the account after login. It does not delete or disable the credential inside Supabase Auth, and GitHub Pages remains static public hosting. The account rows and audit log are secured by Supabase functions; sensitive website data still needs its own database/storage policies. Daily auth activity is recorded from the time this SQL is applied; prior sign-ins cannot be reconstructed. Account growth comes from Supabase Auth account creation dates. “Active in last 7 days” uses Supabase’s last sign-in timestamp.
