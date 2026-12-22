@@ -47,6 +47,8 @@ async function syncNow(){
       if(saveError){if(isMissingTable(saveError)){setupMissing=true;status("Run progress sync SQL","setup");return;}throw saveError;}
       status("Synced across devices","synced");
     }
+    // Store one progress-count snapshot per user/day for the admin trend chart.
+    try{await client.rpc("record_my_progress_snapshot");}catch{}
   }catch(error){
     status(isMissingTable(error)?"Run progress sync SQL":"Sync unavailable; saved on this device",isMissingTable(error)?"setup":"error");
   }finally{busy=false;if(queued){queued=null;syncNow();}}
