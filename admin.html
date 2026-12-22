@@ -60,6 +60,12 @@
         <p class="admin-note">These alerts are heuristic and cover activity recorded by this website. Failed password attempts require trusted Supabase server-side auth logs and are not inferred from browser reports.</p>
       </section>
       <section class="panel">
+        <div class="panel-heading activity-heading"><div><span class="eyebrow">TASK FOLLOW-UP</span><h2>Overdue daily checklist items</h2><p>Uncompleted daily study-plan items from synced user progress.</p></div><label class="compact-filter">Look back<select id="overdue-days"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select></label></div>
+        <div class="table-wrap"><table><thead><tr><th>User</th><th>Overdue items</th><th>Oldest due date</th></tr></thead><tbody id="overdue-rows"></tbody></table></div>
+        <p id="overdue-empty" class="empty-state" hidden>No overdue daily items in this range.</p>
+        <p id="overdue-error" class="error-state" hidden></p>
+      </section>
+      <section class="panel">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">RETENTION</span><h2>Inactive users</h2><p>Accounts without a recent sign-in or progress sync.</p></div><label class="compact-filter">Inactive for<select id="inactive-days"><option value="7">7+ days</option><option value="14" selected>14+ days</option><option value="30">30+ days</option></select></label></div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Last sign-in</th><th>Last progress sync</th><th>Inactive days</th></tr></thead><tbody id="inactive-rows"></tbody></table></div>
         <p id="inactive-empty" class="empty-state" hidden>No inactive accounts for this range.</p>
