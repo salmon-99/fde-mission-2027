@@ -248,6 +248,7 @@ function checkReadinessReminders(){
 }
 setInterval(checkReadinessReminders,60000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)checkReadinessReminders();});
+checkReadinessReminders();
 window.exportReadinessProgress=function(){
   const tracks=readinessTrackList(),summary=readinessSummary();
   const rows=tracks.map(function(track){
