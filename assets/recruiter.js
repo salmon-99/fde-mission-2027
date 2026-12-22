@@ -1,3 +1,5 @@
+import {suite,guard} from "./placement-suite.js";
+let stopGuard;
 import {careerRelease,maintenance} from "./career-release.js";
 let stopMaintenance;
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -15,7 +17,7 @@ const app=hiring(db),form=document.querySelector("form"),root=document.querySele
 let stop,current;
 async function display(){
  const {data:{session}}=await db.auth.getSession();
- stop?.();stopMaintenance?.();root.replaceChildren();current=session?.user.id;form.hidden=!!session;controls.hidden=!session;message.textContent="";
+ stop?.();stopMaintenance?.();stopGuard?.();root.replaceChildren();current=session?.user.id;form.hidden=!!session;controls.hidden=!session;message.textContent="";
  if(!session)return;
  try{
   const {data,error}=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(error)throw error;
@@ -29,6 +31,18 @@ async function display(){
   message.textContent=session.user.email;const panel=document.createElement("div");root.append(panel);
   const isAdmin=(await db.rpc("is_fde_admin")).data===true;
   stopMaintenance=maintenance(db,isAdmin);
+  stopGuard=guard(db,current);
+  const plus=suite(db,current);
+  function section(label,draw){
+   const d=node("details",null,"hire-box"),body=node("div");d.append(node("summary",label),body);root.append(d);
+   d.ontoggle=async()=>{if(!d.open||d.dataset.loaded)return;d.dataset.loaded="1";try{await draw(body)}catch(e){body.textContent=e.message}};
+  }
+  section("Company registration and job postings",plus.company);
+  section("My sessions",plus.sessions);
+  const allowed=await db.from("hiring_access").select("drive").eq("member",current);
+  if(!isAdmin&&!allowed.error&&!allowed.data.length){message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
+  if(isAdmin||allowed.data?.some(a=>a.drive))section("Compare candidates, score interviews and prepare offers",plus.candidates);
+  root.append(panel);
   await app.staff(panel);
   if(panel.isConnected){
    stop=app.watch(current,()=>{});

@@ -2,6 +2,8 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 
 import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
+import {suite,guard,modules} from "./placement-suite.js";
+let hiddenModules=[],stopGuard;
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
 const admin=document.getElementById("placement-analytics");
@@ -1727,6 +1729,7 @@ async function dashboardExtras(root){
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
+  for(const name of modules.filter(n=>!hiddenModules.includes(n)))quick.append(action(name,()=>navigate(name)));
   if(state.placementGoal?.account===account){
     const goal=state.placementGoal,days=Math.ceil((Date.parse(goal.date+"T23:59:59+05:30")-Date.now())/86400000);
     quick.append(node("p",goal.title+" · "+(days>0?days+" days left":"Deadline passed")));
@@ -1813,6 +1816,7 @@ document.documentElement.lang=languages[lang];
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
+ ["Placement suite",new RegExp("^("+modules.join("|")+")$")],
  ["Career tools",/^(AI Practice Studio|Career Toolkit|Code Lab|Career Requests|Weekly Reports)$/],
  ["Campus",/^(Campus Registration|Campus Exams|Hiring Desk|Company Roadmap|Grievances|AI Interview Coach)$/],
  ["Interviews",/Interview|Company Questions/],
@@ -1826,6 +1830,7 @@ function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map();
   for(const name of pages){
+    if(hiddenModules.includes(name))continue;
     const category=categories.find(([,pattern])=>pattern.test(name))[0];
     if(!groups.has(category))groups.set(category,[]);
     groups.get(category).push(name);
@@ -1834,7 +1839,7 @@ function studentNav(){
   const favorites=state.favouritePages||=[];
   const saved=node("details");saved.open=true;
   saved.append(node("summary","★ Favourites"));
-  for(const name of favorites.filter(name=>pages.includes(name))){
+  for(const name of favorites.filter(name=>pages.includes(name)&&!hiddenModules.includes(name))){
     const link=node("button",tr(name));link.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name);};
     saved.append(link);
   }
@@ -1955,7 +1960,9 @@ function mount(){
   host.replaceChildren(root);
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const pro=careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
-  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]);
+  const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
+  if(!admin&&hiddenModules.includes(page)){root.append(node("p","This page has been turned off by the placement office."));return;}
+  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -1963,7 +1970,7 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
-    for(const [title,renderPanel] of [...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
@@ -1984,10 +1991,15 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
   sessionName=session?.user?.email?.split("@")[0]||"";
   if(account!==id){
-    stopWatch?.();stopMaintenance?.();account=id;setTimeout(()=>{
+    stopWatch?.();stopMaintenance?.();stopGuard?.();hiddenModules=[];account=id;setTimeout(()=>{
      if(account!==id)return;
      mount();updateShell();
      if(id&&!admin)db.rpc("is_fde_admin").then(r=>{if(account===id)stopMaintenance=maintenance(db,r.data===true)});
+     if(id)stopGuard=guard(db,id,config=>{
+       if(account!==id||admin)return;
+       hiddenModules=config.hidden.filter(name=>modules.includes(name)&&name!=="Session Manager");
+       studentNav();if(hiddenModules.includes(page))mount();
+     });
      if(id)stopWatch=hire.watch(id,title=>{
       if(account!==id)return;
       toast(title);updateShell();
