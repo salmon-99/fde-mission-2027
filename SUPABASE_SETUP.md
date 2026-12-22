@@ -113,15 +113,13 @@ Generated quiz attempts are included in cross-device progress sync after applyin
 ## 11. Admin dashboard, progress, alerts and announcements
 
 1. Sign in with `salmonpamidi57@gmail.com`. The admin link appears in the header.
-2. Open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy the entire latest file, and run it in Supabase Dashboard → SQL Editor. It is safe to re-run after updates.
-3. The dashboard shows registered users, active users, sign-in and account growth charts, synced checklist completion, recent activity and announcements.
-4. Search users and events by email. Filter activity by type/date, and click **Load older activity** to page through the history. Export filtered activity or progress as CSV; **Print / Save PDF** opens the browser print dialog.
-5. Assign Student/Admin roles, enable or disable website access, and publish announcements for signed-in users.
-6. Security alerts flag rapid successful sign-in bursts and unusually high tracked action counts. They are heuristics; failed password attempts are not inferred from client reports and need a trusted server-side auth log integration.
+2. Open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy the entire latest file, and run it in Supabase Dashboard → SQL Editor. It is safe to re-run after future updates.
+3. The dashboard shows account totals/status, synced checklist completion, per-user progress trends, sign-ins/account-growth charts, inactive users, and overdue daily checklist items.
+4. Search users and filter by role, access, or invitation status. Invitation expiry is estimated as 7 days after an invite. Search/filter activity and use **Load older activity** to page through history. Export activity/progress as CSV; **Print / Save PDF** opens the print dialog.
+5. Publish announcements for signed-in users and see reader counts. Each user can mark an announcement as read.
+6. Security alerts flag rapid successful sign-in bursts and unusually high tracked action counts. Failed password attempts require trusted server-side auth logs and are not inferred from browser reports.
 
-The progress overview only reads completion totals and sync timestamps; personal notes and form contents are not shown. Progress details require each user’s progress to be synced into `user_progress`. Website activity records page visits, button/link clicks, form submissions, toggles and selections, but not typed field values, passwords, notes or form contents. Activity history begins after this SQL is applied; earlier events cannot be reconstructed. Disabled website access is enforced by the site’s Supabase access check but does not delete/disable the person’s Supabase Auth credential.
-
-
+The user-facing dashboard recommends the next unfinished DSA/syllabus topic from that user’s own checklist. Daily progress snapshots record completion counts only and begin after the latest SQL is applied and progress sync runs. The progress overview does not display personal notes. Activity records page visits, button/link clicks, form submissions, setting changes and selections, but not typed field values, passwords, notes or form contents. Disabled website access does not delete the person’s Supabase Auth credential.
 ## 12. Add users from the admin page
 
 The **Add a user** form sends an email invitation. The browser never receives the Supabase service-role key. Deploy the protected Edge Function once from a terminal with the Supabase CLI:
