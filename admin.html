@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a31">
+  <title>Admin Dashboard — FDE Mission 2027</title>
+  <link rel="stylesheet" href="assets/admin-dashboard.css">
+</head>
+<body>
+  <main class="admin-shell">
+    <header class="admin-header">
+      <a class="back-link" href="./">← Website</a>
+      <div class="admin-heading"><span class="eyebrow">FDE MISSION 2027</span><h1>Admin dashboard</h1><p>Account totals and recent sign-in activity</p></div>
+      <div class="admin-actions"><span id="admin-identity"></span><button id="admin-signout" type="button">Sign out</button></div>
+    </header>
+    <section id="admin-state" class="admin-state" aria-live="polite">Checking admin access…</section>
+    <section id="admin-content" hidden>
+      <div class="metric-grid">
+        <article class="metric-card"><span class="metric-icon">♙</span><div><p>Registered users</p><strong id="user-total">—</strong></div></article>
+        <article class="metric-card"><span class="metric-icon active">●</span><div><p>Recent sign-ins</p><strong id="login-total">—</strong><small>Shown below</small></div></article>
+        <article class="metric-card"><span class="metric-icon">↪</span><div><p>Recent sign-outs</p><strong id="logout-total">—</strong><small>Shown below</small></div></article>
+      </div>
+      <section class="activity-card">
+        <div class="activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Latest recorded sign-ins and sign-outs</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
+        <div class="table-wrap"><table><thead><tr><th>User</th><th>Activity</th><th>Date and time</th></tr></thead><tbody id="activity-rows"></tbody></table></div>
+        <p id="activity-empty" class="empty-state" hidden>No sign-in or sign-out activity recorded yet. Events begin after the admin SQL has been applied.</p>
+        <p id="activity-error" class="error-state" hidden></p>
+      </section>
+      <p class="admin-note">Activity starts being recorded after the SQL setup is applied. Times are displayed in your browser’s local timezone.</p>
+    </section>
+  </main>
+  <script src="assets/supabase-config.js"></script>
+  <script type="module" src="assets/admin-dashboard.js"></script>
+</body>
+</html>
