@@ -3,6 +3,12 @@ const cfg=window.FDE_SUPABASE||{};
 const enabled=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"")&&!!cfg.publishableKey&&!String(cfg.publishableKey).includes("REPLACE_WITH");
 const client=enabled?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 let userId=null, timer=null, busy=false, queued=null, setupMissing=false;
+const SYNC_KEYS=["checks","counts","notes","start","readinessChecks","readinessTrackDone","readinessAttempts","readinessTasks","readinessNotes","readinessDays","readinessTrackEdits","customReadinessTracks","courseNotes","courseRenames","customCourses","customCourseNotes","theme","readinessReminders","studyEvents","revisionSchedule"];
+function syncPayload(source){
+  const payload={_updatedAt:Number(source?._updatedAt)||Date.now()};
+  for(const key of SYNC_KEYS)if(Object.prototype.hasOwnProperty.call(source||{},key))payload[key]=source[key];
+  return payload;
+}
 function status(text,kind="local"){
   const el=document.getElementById("progress-sync-status");
   if(el){el.textContent=text;el.dataset.status=kind;el.title=text;}
@@ -11,8 +17,9 @@ function localState(){
   try{return JSON.parse(localStorage.getItem("fde27")||"{}")||{};}catch{return {};}
 }
 function writeLocal(payload){
-  localStorage.setItem("fde27",JSON.stringify(payload));
-  window.dispatchEvent(new CustomEvent("fde:progress-restored",{detail:payload}));
+  const merged={...localState(),...syncPayload(payload)};
+  localStorage.setItem("fde27",JSON.stringify(merged));
+  window.dispatchEvent(new CustomEvent("fde:progress-restored",{detail:merged}));
 }
 function isMissingTable(error){
   const text=String(error?.message||"")+" "+String(error?.code||"");
@@ -24,7 +31,7 @@ async function syncNow(){
   try{
     const {data:remote,error}=await client.from("user_progress").select("payload,updated_at").eq("user_id",userId).maybeSingle();
     if(error){if(isMissingTable(error)){setupMissing=true;status("Run progress sync SQL","setup");return;}throw error;}
-    const local=localState();
+    const local=syncPayload(localState());
     const remotePayload=remote?.payload&&typeof remote.payload==="object"?remote.payload:null;
     const localTime=Number(local._updatedAt)||0;
     const remoteTime=Number(remotePayload?._updatedAt)||Date.parse(remote?.updated_at||"")||0;
