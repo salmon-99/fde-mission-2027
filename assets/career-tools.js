@@ -173,9 +173,22 @@
     card.append(progress, controls, list, empty, notice);
     root.append(card);
   }
+  let resumeVersion = "General";
   function resume(root) {
     header(root, "CAREER TOOLKIT", "Resume Builder", "Build a single-column resume with live preview. Your draft stays in this browser; don’t enter personal details on a shared device.");
-    const draft = read(resumeKey);
+    const versionKey = resumeVersion === "General" ? resumeKey : resumeKey + "." + resumeVersion;
+    const draft = read(versionKey);
+    const picker = el("select");
+    for (const version of ["General","Java","MERN","AI"]) picker.append(el("option",version));
+    picker.value = resumeVersion;
+    picker.addEventListener("change", () => {
+      resumeVersion = picker.value;
+      root.replaceChildren();
+      resume(root);
+    });
+    const versionLabel = el("label","Resume version ");
+    versionLabel.append(picker);
+    root.append(versionLabel);
     const grid = el("div", "", "fde-resume-grid");
     const form = el("form", "", "card fde-career-card fde-resume-editor");
     form.addEventListener("submit", event => event.preventDefault());
@@ -210,7 +223,7 @@
       input.name = key; input.maxLength = limit; input.placeholder = hint; input.value = value(key);
       input.addEventListener("input", () => {
         draft[key] = input.value;
-        status.textContent = save(resumeKey, draft) ? "Saved on this browser." : "Browser storage is unavailable. Print a copy before leaving.";
+        status.textContent = save(versionKey, draft) ? "Saved on this browser." : "Browser storage is unavailable. Print a copy before leaving.";
         draw();
       });
       inputs.set(key, input);
@@ -219,7 +232,7 @@
     clear.addEventListener("click", () => {
       if (!window.confirm("Clear this resume draft from this browser?")) return;
       for (const [key, input] of inputs) { delete draft[key]; input.value = ""; }
-      status.textContent = save(resumeKey, draft) ? "Draft cleared." : "Draft cleared for this session.";
+      status.textContent = save(versionKey, draft) ? "Draft cleared." : "Draft cleared for this session.";
       draw();
     });
     print.addEventListener("click", () => {
@@ -297,16 +310,27 @@
       const card = el("section", "", "card fde-career-card");
       const progress = el("p");
       const refresh = () => { progress.textContent = tasks.filter((_,index) => completed[name + ":" + index]).length + " / " + tasks.length + " complete"; };
-      card.append(el("h2",name),progress);
+      const readiness = el("progress");
+      readiness.max = tasks.length;
+      const next = el("p");
+      function updateReadiness() {
+        readiness.value = tasks.filter((_,index)=>completed[name+":"+index]).length;
+        const nextTask = tasks.find((_,index)=>!completed[name+":"+index]);
+        next.textContent = nextTask ? "Next: "+nextTask : "Prep checklist complete.";
+      }
+      readiness.setAttribute("aria-label",name+" checklist readiness");
+      const experiences = el("button","Candidate experiences");
+      experiences.addEventListener("click",()=>window.FDEExperiences?.openCompany(name));
+      card.append(el("h2",name),progress,readiness,next,experiences);
       tasks.forEach((task,index) => {
         const key = name + ":" + index;
         const label = el("label", "", "fde-career-check");
         const box = el("input"); box.type = "checkbox"; box.checked = !!completed[key];
         label.append(box, document.createTextNode(" " + task));
-        box.addEventListener("change", () => { completed[key] = box.checked; persistPractice(); refresh(); });
+        box.addEventListener("change", () => { completed[key] = box.checked; persistPractice(); refresh(); updateReadiness(); });
         card.append(label);
       });
-      refresh(); grid.append(card);
+      refresh(); updateReadiness(); grid.append(card);
     }
     root.append(grid);
   }
@@ -561,6 +585,62 @@
     root.append(card);
   }
 
+  function personalRevision(root) {
+    header(root,"STUDY PLAN","Personal Revision","Schedule bookmarked problems and missed quiz questions for another attempt.");
+    const bookmarks = practiceState("codingBookmarks","fde27.practice-bookmarks.v1");
+    const queue = state.personalRevision ||= {};
+    const date = new Date();
+    const today = [date.getFullYear(),date.getMonth()+1,date.getDate()].map(value=>String(value).padStart(2,"0")).join("-");
+    const sources = new Map();
+    for (const [platform,pack] of Object.entries(packs)) {
+      pack.problems.forEach(([title,,,url],index)=>{
+        if(bookmarks[platform+":"+index]) sources.set(platform+":"+index,{title,url});
+      });
+    }
+    for (const [key,mistake] of Object.entries(state.readinessMistakes || {})) {
+      sources.set("mistake:"+key,{title:mistake.question,answer:mistake.correct});
+    }
+    const card = el("section","","card fde-career-card");
+    root.append(card);
+    function draw() {
+      card.replaceChildren(el("h2","Revision queue"));
+      const entries = Object.entries(queue).sort((a,b)=>a[1].date.localeCompare(b[1].date));
+      if (!entries.length && !sources.size) card.append(el("p","Bookmark a coding problem or miss a mock quiz question to add it here."));
+      for (const [key,item] of entries) {
+        const row = el("div","","fde-career-problem");
+        const info = el("div");
+        info.append(el("strong",item.title),el("p",item.date+(item.date<=today?" · Due":"")));
+        const source = sources.get(key);
+        if (source?.url) info.append(link(source.url,"Open practice problem"));
+        if (source?.answer) {
+          const answer = el("details");
+          answer.append(el("summary","Show correct answer"),el("p",source.answer));
+          info.append(answer);
+        }
+        const done = el("button","Remove from queue");
+        done.addEventListener("click",()=>{delete queue[key];persistPractice();draw();});
+        row.append(info,done);
+        card.append(row);
+      }
+      for (const [key,item] of sources) {
+        const form = el("form","","fde-career-controls");
+        const label = el("label",item.title+" ");
+        const input = el("input");input.type="date";input.required=true;input.min=today;input.value=queue[key]?.date>=today?queue[key].date:today;
+        label.append(input);
+        const button = el("button",queue[key]?"Reschedule":"Schedule");
+        button.type="submit";
+        form.append(label,button);
+        form.addEventListener("submit",event=>{
+          event.preventDefault();
+          queue[key]={title:item.title,date:input.value};
+          persistPractice();draw();
+        });
+        card.append(form);
+      }
+    }
+    draw();
+  }
+
   window.FDECareer = {
     mount(page) {
       clearInterval(mockClock);
@@ -576,6 +656,7 @@
       else if (page === "Project Demo Checklist") projectDemo(root);
       else if (page === "Weekly Progress") weeklyProgress(root);
       else if (page === "Interview Recorder") interviewRecorder(root);
+      else if (page === "Personal Revision") personalRevision(root);
     }
   };
 })();

@@ -104,6 +104,9 @@ function driveCard(drive, admin = false) {
     });
     label.append(select);
     row.append(label, roundPlanner(drive));
+    const experiences = element("button", "Candidate experiences");
+    experiences.addEventListener("click",()=>window.FDEExperiences?.openCompany(drive.company));
+    row.append(experiences);
     if (companyPacks.some(name => name.toLowerCase() === drive.company.toLowerCase())) {
       const prep = element("button", "Open Company Prep");
       prep.addEventListener("click", () => openPage("Company Prep"));
