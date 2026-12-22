@@ -23,3 +23,5 @@ html.fde-authenticated #fde-auth-gate{display:none!important}
 .fde-auth-card .fde-password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#385bcb;padding:8px 10px;font-size:12px;font-weight:800;cursor:pointer;border-radius:8px}
 .fde-auth-card .fde-password-toggle:hover{background:#edf2ff}
 .fde-auth-card .fde-password-toggle:focus-visible{outline:2px solid #385bcb;outline-offset:1px}
+
+.fde-admin-link{color:#334fae!important;border-color:#ccd8ff!important;text-decoration:none!important}
