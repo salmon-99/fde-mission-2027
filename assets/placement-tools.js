@@ -61,23 +61,7 @@ async function simulator(root){
   const feedback=node("p");
   response.hidden=true;
   const status=node("p");
-  const generate=async prompt=>{
-    status.textContent="Waiting for local Ollama…";
-    try{
-      const base="http://127.0.0.1:11434/api/";
-      const tags=await fetch(base+"tags",{signal:AbortSignal.timeout(8000)});
-      const models=(await tags.json()).models;
-      const preferred=JSON.parse(localStorage.getItem("fde27_local_ai_prefs")||"{}").model;
-      const model=models.find(m=>m.name===preferred)?.name||models[0]?.name;
-      if(!model)throw Error("Install an Ollama model first.");
-      const result=await fetch(base+"chat",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model,stream:false,messages:[{role:"user",content:prompt}]}),signal:AbortSignal.timeout(120000)});
-      const data=await result.json();
-      if(!data.message?.content)throw Error(data.error||"Empty response");
-      return data.message.content;
-    }catch(e){throw Error("Check the Local AI Assistant setup and start Ollama. "+e.message);}
-    finally{status.textContent="";}
-  };
+  const generate=prompt=>generateLocal(prompt,status);
   const start=action("Generate question",async()=>{
     response.hidden=true;
     question.textContent=await generate("Ask one "+topic.value+" interview question for a "+role.value+" candidate. Give the question only. Vary the scenario. Attempt "+Date.now());
@@ -280,7 +264,266 @@ async function analytics(root){
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }));
 }
+async function generateLocal(prompt,status){
+    status.textContent="Waiting for local Ollama…";
+    try{
+      const base="http://127.0.0.1:11434/api/";
+      const tags=await fetch(base+"tags",{signal:AbortSignal.timeout(8000)});
+      const models=(await tags.json()).models;
+      const preferred=JSON.parse(localStorage.getItem("fde27_local_ai_prefs")||"{}").model;
+      const model=models.find(m=>m.name===preferred)?.name||models[0]?.name;
+      if(!model)throw Error("Install an Ollama model first.");
+      const result=await fetch(base+"chat",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model,stream:false,messages:[{role:"user",content:prompt}]}),signal:AbortSignal.timeout(120000)});
+      const data=await result.json();
+      if(!data.message?.content)throw Error(data.error||"Empty response");
+      return data.message.content;
+    }catch(e){throw Error("Check the Local AI Assistant setup and start Ollama. "+e.message);}
+    finally{status.textContent="";}
+  }
+const exercises=[
+  ["Sum the numbers in an array",[[[1,2,3],6],[[],0],[[-3,1],-2]]],
+  ["Reverse a string",[["hello","olleh"],["",""],["ab","ba"]]],
+  ["Count even numbers",[[[2,3,4],2],[[0,-2],2],[[],0]]],
+  ["Return the largest number in a nonempty array",[[[-9,-4],-4],[[3,2,5],5],[[0],0]]],
+  ["Check whether a string is a palindrome",[["level",true],["java",false],["",true]]],
+  ["Remove duplicate numbers, preserving order",[[[1,1,3],[1,3]],[[4,2,4],[4,2]],[[],[]]]],
+  ["Count vowels including uppercase letters",[["Apple",2],["sky",0],["AEIOU",5]]]
+];
+
+function streak(){
+  const date=new Date();
+  const days=state.challengeDays||{};
+  if(!days[day(date)])date.setDate(date.getDate()-1);
+  let count=0;
+  while(days[day(date)]){count++;date.setDate(date.getDate()-1);}
+  return count;
+}
+
+function playground(root,daily=false){
+  const key=day();
+  const index=Math.floor(Date.parse(key)/86400000)%exercises.length;
+  const select=field(root,"JavaScript exercise","select",exercises.map(item=>item[0]));
+  if(daily){select.selectedIndex=index;select.disabled=true;}
+  const points=node("p");
+  function refresh(){
+    const days=state.challengeDays||{};
+    points.textContent=streak()+" day streak · "+Object.keys(days).length*10+" challenge points"+(days[key]?" · Today completed":"");
+  }
+  if(daily){refresh();root.append(points);}
+  const example=node("p");
+  root.append(example);
+  const editor=field(root,"Implement solve(input)","textarea");
+  editor.rows=10;editor.spellcheck=false;editor.style.fontFamily="monospace";
+  const output=node("p");output.setAttribute("role","status");
+  function reset(){
+    const [value,expected]=exercises[select.selectedIndex][1][0];
+    example.textContent="Example: "+JSON.stringify(value)+" → "+JSON.stringify(expected);
+    editor.value="function solve(input) {\n  // Write your solution here\n  return input;\n}";
+    output.textContent="";
+  }
+  select.onchange=reset;reset();
+  root.append(action("Run checks",async()=>{
+    const tests=exercises[select.selectedIndex][1];
+    output.textContent="Running…";
+    select.disabled=true;
+    try{
+      const values=await runExercise(editor.value,tests.map(([value])=>value));
+      let correct=0;
+      output.textContent=tests.map(([input,expected],i)=>{
+        const pass=JSON.stringify(values[i])===JSON.stringify(expected);
+        if(pass)correct++;
+        return (pass?"Passed":"Retry")+" · "+JSON.stringify(input)+" → "+JSON.stringify(values[i])+" (expected "+JSON.stringify(expected)+")";
+      }).join("\n");
+      if(daily&&correct===tests.length&&day()===key){
+        state.challengeDays||={};
+        state.challengeDays[key]=true;save();refresh();
+      }
+    }finally{select.disabled=daily;}
+  }),action("Reset editor",reset),output);
+}
+
+// The sandbox has an opaque origin. Student JavaScript runs in a short-lived worker.
+function runExercise(code,inputs){
+  return new Promise((resolve,reject)=>{
+    const frame=node("iframe");
+    frame.hidden=true;frame.setAttribute("sandbox","allow-scripts");
+    const channel=new MessageChannel();
+    const timeout=setTimeout(()=>finish("Time limit exceeded."),4000);
+    function finish(error,values){
+      clearTimeout(timeout);channel.port1.close();frame.remove();
+      if(error)reject(Error(error));else resolve(values);
+    }
+    channel.port1.onmessage=event=>{
+      const data=event.data;
+      if(!Array.isArray(data.values))finish(data.error||"Unable to run this solution.");
+      else finish(null,data.values);
+    };
+    frame.onload=()=>frame.contentWindow.postMessage({code,inputs},"*",[channel.port2]);
+    frame.srcdoc=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'">
+      <script>
+      onmessage=event=>{
+        const port=event.ports[0];
+        const source=event.data.code+"\\n;self.onmessage=e=>{const values=e.data.map(x=>solve(x));postMessage(JSON.stringify(values));};";
+        const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
+        const worker=new Worker(url);
+        function finish(data){worker.terminate();URL.revokeObjectURL(url);port.postMessage(data);}
+        worker.onmessage=e=>{
+          try{
+            if(typeof e.data!=="string"||e.data.length>12000)throw Error();
+            finish({values:JSON.parse(e.data)});
+          }catch{finish({error:"Return small JSON-compatible values."});}
+        };
+        worker.onerror=e=>finish({error:e.message||"Invalid JavaScript"});
+        worker.postMessage(event.data.inputs);
+        setTimeout(()=>worker.terminate(),2500);
+      };
+      <\/script>`;
+    document.body.append(frame);
+  });
+}
+function achievements(root){
+  const count=Object.values(state.codingPractice||{}).filter(v=>v===true).length;
+  const badges=[
+    ["First solution",count,1],["Problem solver",count,10],
+    ["Mock regular",state.readinessAttempts?.length||0,5],
+    ["Daily challenger",Object.keys(state.challengeDays||{}).length,1],
+    ["Seven-day streak",streak(),7],
+    ["Interview prep",Object.values(state.companyPrep||{}).filter(Boolean).length,5]
+  ];
+  for(const [label,n,goal] of badges){
+    const card=node("article");
+    const meter=node("progress");meter.max=goal;meter.value=n;
+    card.append(node("h3",(n>=goal?"✓ ":"")+label),meter,node("p",n>=goal?"Unlocked":n+" / "+goal));
+    root.append(card);
+  }
+}
+async function profile(root){
+  const stored=checked(await db.from("student_profiles").select("*").eq("user_id",account).maybeSingle())||{};
+  const form=node("form");
+  const inputs={};
+  for(const [key,label] of Object.entries({name:"Full name",education:"Education",skills:"Skills",portfolio:"Portfolio",github:"GitHub URL",linkedin:"LinkedIn URL"})){
+    const url=["portfolio","github","linkedin"].includes(key);
+    const input=field(form,label,url?"url":"text");
+    input.maxLength=key==="name"?100:500;
+    input.value=stored[key]||"";
+    inputs[key]=input;
+  }
+  form.onsubmit=e=>e.preventDefault();
+  const status=node("p");
+  form.append(action("Save profile",async()=>{
+    status.textContent="";
+    if(!form.reportValidity()||!inputs.name.value.trim())throw Error("Enter a name and valid links.");
+    const data=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]));
+    checked(await db.from("student_profiles").upsert({...data,user_id:account}));
+    status.textContent="Profile saved.";
+  }));
+  root.append(node("p","Your assigned mentor can see your name, skills and practice summary."),form,status);
+}
+async function mentors(root){
+  const rows=checked(await db.rpc("mentor_student_summary"));
+  if(!rows.length)root.append(node("p","No students assigned. Administrators can assign students in the admin dashboard."));
+  else table(root,["Student","Skills","Problems solved","Quizzes","Last progress update"],rows.map(r=>[r.student,r.skills,r.completed,r.attempts,r.updated_at?new Date(r.updated_at).toLocaleString():"—"]));
+}
+async function controls(root){
+  root.append(node("h2","Mentor assignments and moderation history"));
+  const [users,assignments,history]=await Promise.all([
+    db.rpc("admin_list_users"),db.from("mentor_assignments").select("*"),
+    db.from("placement_audit").select("*").order("id",{ascending:false}).limit(100)
+  ]).then(results=>results.map(checked));
+  const emails=new Map(users.map(u=>[u.user_id,u.user_email]));
+  const form=node("div",null,"tool-row");
+  const student=field(form,"Student","select"),mentor=field(form,"Mentor","select");
+  for(const person of users.filter(u=>u.is_enabled)){
+    for(const select of [student,mentor])select.append(new Option(person.user_email,person.user_id));
+  }
+  form.append(action("Assign or replace mentor",async()=>{
+    if(!student.value||student.value===mentor.value)throw Error("Choose two different accounts.");
+    checked(await db.from("mentor_assignments").upsert({student_id:student.value,mentor_id:mentor.value}));
+    mount();
+  }));
+  root.append(form);
+  for(const row of assignments){
+    const card=node("article");
+    card.append(node("p",emails.get(row.student_id)+" · Mentor "+emails.get(row.mentor_id)),
+      action("Unassign",async()=>{checked(await db.from("mentor_assignments").delete().eq("student_id",row.student_id));mount();}));
+    root.append(card);
+  }
+  const moderation=node("details");
+  moderation.append(node("summary","Moderate forum posts and replies"));
+  root.append(moderation);
+  moderation.ontoggle=async()=>{
+    if(!moderation.open||moderation.children.length>1)return;
+    const posts=await db.from("placement_forum").select("id,parent_id,body,created_at").order("created_at",{ascending:false}).limit(100);
+    if(posts.error){moderation.append(node("p",posts.error.message));return;}
+    if(!posts.data.length)moderation.append(node("p","No posts yet."));
+    for(const post of posts.data){
+      const article=node("article");
+      article.append(node("p",post.body),action(post.parent_id?"Remove reply":"Remove thread",async()=>{
+        if(!confirm(post.parent_id?"Remove this reply?":"Remove this thread and all its replies?"))return;
+        checked(await db.rpc("admin_remove_forum_post",{p_id:post.id}));mount();
+      }));
+      moderation.append(article);
+    }
+  };
+  root.append(node("h3","Latest 100 moderation actions"));
+  table(root,["When","Admin","Action","Target"],history.map(item=>[new Date(item.created_at).toLocaleString(),emails.get(item.actor)||"System",item.event,emails.get(item.target)||item.target]));
+}
+async function studyPlan(root){
+  const goal=field(root,"Target role or upcoming topic");
+  const minutes=field(root,"Minutes per day","number");minutes.value=60;minutes.min=15;minutes.max=480;
+  const status=node("p");
+  const output=node("p",state.weeklyAIPlan||"");
+  root.append(action("Generate a seven-day plan",async()=>{
+    if(!minutes.value||!minutes.reportValidity())throw Error("Choose 15 to 480 minutes per day.");
+    const scores=(state.readinessAttempts||[]).slice(-12).map(a=>[a.trackId,a.score]);
+    const rounds=Object.values(state.driveRounds||{}).filter(r=>r.date>=day()).map(r=>[r.type,r.date]);
+    const prompt="Create a seven-day study plan beginning "+day()+" for "+(goal.value||"placement interviews")+
+      ". Use "+minutes.value+" minutes per day. Include specific daily tasks, time blocks, revision and a mock. Prioritize low scores and upcoming dates. Scores: "+
+      JSON.stringify(scores)+". Scheduled rounds: "+JSON.stringify(rounds)+". Missed questions: "+JSON.stringify(Object.values(state.readinessMistakes||{}).slice(0,5).map(m=>m.question));
+    const plan=await generateLocal(prompt,status);
+    if(!root.isConnected)return;
+    state.weeklyAIPlan=plan;save();output.textContent=plan;
+  }),action("Ollama setup",()=>navigate("Local AI Assistant")),status,output);
+}
+function questions(root){
+  const frame=node("iframe");frame.src="questions.html";frame.title="Company question bank";
+  frame.style.cssText="width:100%;height:72vh;border:0";
+  root.append(frame);
+}
+function install(root){
+  const note=node("p");
+  const button=action("Install FDE Mission",async()=>{
+    if(!window.missionInstall)return;
+    const prompt=window.missionInstall;window.missionInstall=null;
+    await prompt.prompt();const choice=await prompt.userChoice;
+    note.textContent=choice.outcome==="accepted"?"Installation requested.":"Use your browser menu to install later.";
+    button.hidden=true;
+  });
+  const update=()=>{
+    button.hidden=!window.missionInstall;
+    note.textContent=matchMedia("(display-mode: standalone)").matches?"Running as an installed app.":"Use the install button if available, or choose Install app / Add to Home Screen in your browser menu.";
+  };
+  update();
+  window.addEventListener("mission-install-ready",update,{once:true});
+  const offline=node("p","Checking offline resources…");
+  const bank=node("a","Open offline question bank");bank.href="./questions.html";
+  root.append(note,button,offline,bank);
+  if("caches" in window&&"serviceWorker" in navigator){
+    navigator.serviceWorker.ready.then(()=>caches.match("./questions.html")).then(hit=>{
+      offline.textContent=hit?"Question bank saved for offline study. Account features require a connection.":"Reopen this page online to save offline resources.";
+    });
+  }else offline.textContent="This browser does not support offline storage.";
+}
 const views={
+  "Coding Playground":root=>playground(root),
+  "Daily Challenge":root=>playground(root,true),
+  "Company Questions":questions,
+  "Achievements":achievements,
+  "Student Profile":profile,
+  "Mentor Dashboard":mentors,
+  "AI Study Planner":studyPlan,
+  "Install App":install,
   "AI Interview Simulator":simulator,
   "Student Leaderboard":leaderboard,
   "Coding Heatmap":heatmap,
@@ -301,9 +544,13 @@ function mount(){
     root.append(node("p","Sign in to access this page."));return;
   }
   if(view!==simulator)root.append(action("Refresh",mount));
+  if(admin){
+    const panel=node("section");root.append(panel);
+    controls(panel).catch(error=>panel.append(node("p",error.message)));
+  }
   Promise.resolve(view(root)).catch(error=>root.append(node("p",error.message)));
 }
-window.placementTools={mount};
+window.placementTools={mount,generate:generateLocal};
 mount();
 if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;

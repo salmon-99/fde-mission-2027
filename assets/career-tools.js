@@ -251,6 +251,46 @@
       window.addEventListener("afterprint", () => copy.remove(), {once:true});
       window.print();
     });
+    const ai = el("section", "", "card");
+    ai.append(el("h3","AI Resume Builder"));
+    const section = el("select");
+    section.setAttribute("aria-label","Section to draft");
+    section.append(el("option","Summary"),el("option","Projects"));
+    const generate = el("button","Draft with Ollama");
+    const apply = el("button","Use draft");
+    generate.type = apply.type = "button";
+    const output = el("textarea");
+    output.setAttribute("aria-label","Generated draft");
+    output.rows = 6;
+    const message = el("p");
+    output.hidden = apply.hidden = true;
+    section.onchange = () => { output.hidden = apply.hidden = true; };
+    generate.onclick = async () => {
+      if (!value("skills") && !value("projects") && !value("experience")) {
+        message.textContent = "Enter your skills, project details or experience first.";
+        return;
+      }
+      generate.disabled = section.disabled = true;
+      output.hidden = apply.hidden = true;
+      try {
+        const facts = ["headline","skills","projects","experience","education"].map(key=>key+" — "+value(key)).join("\n");
+        const key = section.selectedIndex ? "projects" : "summary";
+        output.maxLength = inputs.get(key).maxLength;
+        const prompt = "Draft only the resume "+key+" section in plain text using these facts. Never invent results, numbers, dates or skills. Use up to "+output.maxLength+" characters.\n"+facts;
+        output.value = (await window.placementTools.generate(prompt,message)).slice(0,output.maxLength);
+        output.hidden = apply.hidden = false;
+        message.textContent = "Review and edit before replacing the selected section.";
+      } catch(error) { message.textContent = error.message; }
+      finally { generate.disabled = section.disabled = false; }
+    };
+    apply.onclick = () => {
+      const input = inputs.get(section.selectedIndex ? "projects" : "summary");
+      input.value = output.value;
+      input.dispatchEvent(new Event("input"));
+      output.hidden = apply.hidden = true;
+    };
+    ai.append(section,generate,message,output,apply);
+    form.prepend(ai);
     form.append(bar, status); card.append(preview); grid.append(form, card); root.append(grid); draw();
   }
   function dailyPractice(root) {

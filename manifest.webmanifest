@@ -1,0 +1,17 @@
+{
+  "name": "FDE Mission 2027",
+  "short_name": "FDE 2027",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0d1830",
+  "background_color": "#f4f8fb",
+  "icons": [
+    {
+      "src": "assets/mission.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
