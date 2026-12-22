@@ -209,3 +209,110 @@ grant execute on function public.admin_set_user_controls(uuid, text, boolean) to
 grant execute on function public.admin_recent_auth_activity(integer) to authenticated;
 grant execute on function public.admin_auth_activity_trends(integer) to authenticated;
 grant execute on function public.admin_user_growth(integer) to authenticated;
+
+
+-- Capture useful site actions without storing form fields or user-entered content.
+create table if not exists public.user_activity_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null check (
+    event_type in ('page_view', 'click', 'form_submit', 'toggle', 'selection')
+  ),
+  page_name text not null default '',
+  action_label text not null default '',
+  occurred_at timestamptz not null default now()
+);
+
+create index if not exists user_activity_events_occurred_at_idx
+  on public.user_activity_events (occurred_at desc);
+alter table public.user_activity_events enable row level security;
+revoke all on public.user_activity_events from anon, authenticated;
+
+create or replace function public.record_my_user_activity(
+  p_event_type text,
+  p_page text,
+  p_label text
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sign-in required';
+  end if;
+
+  if p_event_type not in ('page_view', 'click', 'form_submit', 'toggle', 'selection') then
+    raise exception 'Unsupported activity event';
+  end if;
+
+  insert into public.user_activity_events(user_id, event_type, page_name, action_label)
+  values (
+    auth.uid(),
+    p_event_type,
+    left(regexp_replace(coalesce(p_page, ''), '[[:cntrl:]]', '', 'g'), 120),
+    left(regexp_replace(coalesce(p_label, ''), '[[:cntrl:]]', '', 'g'), 100)
+  );
+end;
+$$;
+
+create or replace function public.admin_recent_user_activity(
+  p_limit integer default 1000
+)
+returns table(
+  user_email text,
+  event_type text,
+  page_name text,
+  action_label text,
+  occurred_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+    select events.user_email,
+           events.event_type,
+           events.page_name,
+           events.action_label,
+           events.occurred_at
+    from (
+      select coalesce(u.email, 'Deleted account')::text as user_email,
+             a.event_type::text as event_type,
+             'Authentication'::text as page_name,
+             case when a.event_type = 'login' then 'Signed in'
+                  else 'Signed out' end::text as action_label,
+             a.occurred_at as occurred_at
+      from public.admin_auth_activity a
+      left join auth.users u on u.id = a.user_id
+
+      union all
+
+      select coalesce(u.email, 'Deleted account')::text as user_email,
+             e.event_type::text as event_type,
+             e.page_name,
+             e.action_label,
+             e.occurred_at
+      from public.user_activity_events e
+      left join auth.users u on u.id = e.user_id
+    ) events
+    order by events.occurred_at desc
+    limit greatest(1, least(coalesce(p_limit, 1000), 2000));
+end;
+$$;
+
+revoke all on function public.record_my_user_activity(text, text, text)
+  from public, anon;
+revoke all on function public.admin_recent_user_activity(integer)
+  from public, anon;
+grant execute on function public.record_my_user_activity(text, text, text)
+  to authenticated;
+grant execute on function public.admin_recent_user_activity(integer)
+  to authenticated;
