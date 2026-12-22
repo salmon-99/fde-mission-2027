@@ -30,8 +30,8 @@ async function saveUser(event){
  }catch(error){window.alert("Could not save account controls: "+errorText(error));button.disabled=false;button.textContent="Save"}
 }
 function filteredActivity(){
- const type=$("activity-type").value,range=$("activity-range").value,cutoff=range==="all"?0:Date.now()-Number(range)*86400000;
- return activity.filter(row=>(type==="all"||row.event_type===type)&&new Date(row.occurred_at).getTime()>=cutoff);
+ const type=$("activity-type").value,range=$("activity-range").value,query=$("activity-user-search").value.trim().toLowerCase(),cutoff=range==="all"?0:Date.now()-Number(range)*86400000;
+ return activity.filter(row=>(type==="all"||row.event_type===type)&&(!query||String(row.user_email||"").toLowerCase().includes(query))&&new Date(row.occurred_at).getTime()>=cutoff);
 }
 function renderActivity(){
  const rows=filteredActivity();
@@ -93,6 +93,7 @@ $("user-search").addEventListener("input",renderUsers);
 $("user-role-filter").addEventListener("change",renderUsers);
 $("user-status-filter").addEventListener("change",renderUsers);
 $("activity-type").addEventListener("change",renderActivity);
+$("activity-user-search").addEventListener("input",renderActivity);
 $("activity-range").addEventListener("change",renderActivity);
 $("export-activity").addEventListener("click",exportCsv);
 $("refresh-activity").addEventListener("click",loadDashboard);
