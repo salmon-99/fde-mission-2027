@@ -310,8 +310,143 @@
     }
     root.append(grid);
   }
+  const mockProblems = Object.values(packs).flatMap(pack => pack.problems);
+  let mockClock;
+  function timedMock(root) {
+    header(root, "CODING PRACTICE", "Timed Coding Mock", "Solve three problems on the practice platforms and record your results here.");
+    const mock = state.codingMock ||= {active:null, history:[]};
+    const card = el("section", "", "card fde-career-card");
+    root.append(card);
+    function draw() {
+      clearInterval(mockClock);
+      card.replaceChildren();
+      const round = mock.active;
+      if (!round) {
+        const form = el("form", "", "fde-career-controls");
+        const label = el("label", "Time limit ");
+        const duration = el("select");
+        for (const minutes of [15, 30, 45]) {
+          const option = el("option", minutes + " minutes");
+          option.value = minutes;
+          duration.append(option);
+        }
+        duration.value = "30";
+        label.append(duration);
+        const start = el("button", "Start mock");
+        start.type = "submit";
+        form.append(label, start);
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          const offset = (mock.history.length * 3) % mockProblems.length;
+          mock.active = {
+            problems: Array.from({length:3}, (_, i) => (offset + i) % mockProblems.length),
+            solved: {},
+            startedAt: Date.now(),
+            duration: Number(duration.value) * 60
+          };
+          persistPractice();
+          draw();
+        });
+        card.append(form, el("h2", "Recent attempts"));
+        if (!mock.history.length) card.append(el("p", "Complete a mock to see your results."));
+        for (const result of [...mock.history].reverse()) {
+          const minutes = Math.floor(result.elapsed / 60);
+          const seconds = result.elapsed % 60;
+          card.append(el("p", new Date(result.finishedAt).toLocaleDateString() + " · " +
+            result.solved + "/3 solved · " + minutes + "m " + seconds + "s" +
+            (result.expired ? " · Time expired" : "")));
+        }
+        return;
+      }
+      const remaining = () => Math.max(0, Math.ceil((round.startedAt + round.duration * 1000 - Date.now()) / 1000));
+      function finish(expired) {
+        if (mock.active !== round || state.codingMock !== mock) return;
+        mock.history.push({
+          solved: round.problems.filter(id => round.solved[id]).length,
+          elapsed: round.duration - remaining(),
+          finishedAt: Date.now(),
+          expired
+        });
+        mock.history = mock.history.slice(-20);
+        mock.active = null;
+        persistPractice();
+        draw();
+      }
+      if (!remaining()) { finish(true); return; }
+      const clock = el("p", "", "metric");
+      card.append(clock);
+      for (const id of round.problems) {
+        const [title, topic, difficulty, url] = mockProblems[id];
+        const row = el("div", "", "fde-career-problem");
+        const info = el("div");
+        info.append(link(url, title), el("p", [topic, difficulty].filter(Boolean).join(" · "), "muted"));
+        const label = el("label", "", "fde-career-check");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = Boolean(round.solved[id]);
+        label.append(box, document.createTextNode(" Solved"));
+        box.addEventListener("change", () => {
+          if (!remaining()) { finish(true); return; }
+          round.solved[id] = box.checked;
+          persistPractice();
+        });
+        row.append(info, label);
+        card.append(row);
+      }
+      const finishButton = el("button", "Finish mock");
+      finishButton.addEventListener("click", () => finish(!remaining()));
+      card.append(finishButton);
+      function updateClock() {
+        if (!root.isConnected) { clearInterval(mockClock); return; }
+        const seconds = remaining();
+        if (!seconds) { finish(true); return; }
+        clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + " remaining";
+      }
+      mockClock = setInterval(updateClock, 250);
+      updateClock();
+    }
+    draw();
+  }
+  function projectDemo(root) {
+    header(root, "PORTFOLIO", "Project Demo Checklist", "Prepare evidence and a short walkthrough for each of your portfolio projects.");
+    const checks = state.projectDemoChecks ||= {};
+    const grid = el("div", "", "grid");
+    const tasks = [
+      "Write a README with setup instructions and the problem the project solves",
+      "Deploy a working demo or record a walkthrough",
+      "Add screenshots of the main user flows",
+      "Rehearse a two-minute demo with a concrete result",
+      "Prepare an answer about a technical decision and its tradeoffs"
+    ];
+    for (const project of resumeProjects) {
+      const projectChecks = checks[project.name] ||= {};
+      const card = el("section", "", "card fde-career-card");
+      const progress = el("p");
+      function refresh() {
+        progress.textContent = tasks.filter((_, index) => projectChecks[index]).length + " / " + tasks.length + " ready";
+      }
+      card.append(el("h2", project.name), progress);
+      tasks.forEach((task, index) => {
+        const label = el("label", "", "fde-career-check");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = Boolean(projectChecks[index]);
+        label.append(box, document.createTextNode(" " + task));
+        box.addEventListener("change", () => {
+          projectChecks[index] = box.checked;
+          persistPractice();
+          refresh();
+        });
+        card.append(label);
+      });
+      refresh();
+      grid.append(card);
+    }
+    root.append(grid);
+  }
   window.FDECareer = {
     mount(page) {
+      clearInterval(mockClock);
       const root = document.getElementById("fde-career-root");
       if (!root) return;
       root.replaceChildren();
@@ -319,6 +454,8 @@
       else if (page === "Resume Builder") resume(root);
       else if (page === "Daily Practice") dailyPractice(root);
       else if (page === "Company Prep") companyPrep(root);
+      else if (page === "Timed Coding Mock") timedMock(root);
+      else if (page === "Project Demo Checklist") projectDemo(root);
     }
   };
 })();
