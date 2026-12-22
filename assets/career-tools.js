@@ -74,6 +74,8 @@
   function practice(root, platform) {
     const pack = packs[platform];
     const data = read(practiceKey);
+    const statusFor = key => data[key] === true ? "Solved" : data[key] === "Attempted" ? "Attempted" : "To Do";
+    const bookmarks = read("fde27.practice-bookmarks.v1");
     const topics = [...new Set(pack.problems.map(problem => problem[1]))];
     header(root, "CODING PRACTICE", platform, "Open each problem on the platform and mark it solved here. Progress is stored in this browser, not linked to your platform account.");
     const card = el("section", "", "card fde-career-card");
@@ -89,7 +91,18 @@
     const unsolvedLabel = el("label", "", "fde-career-check");
     const unsolved = el("input"); unsolved.type = "checkbox";
     unsolvedLabel.append(unsolved, document.createTextNode(" Unsolved only"));
-    controls.append(filterLabel, unsolvedLabel, link(pack.link, pack.label));
+    const bookmarkFilter = el("input");
+    bookmarkFilter.type = "checkbox";
+    const bookmarkFilterLabel = el("label", "", "fde-career-check");
+    bookmarkFilterLabel.append(bookmarkFilter, document.createTextNode(" Bookmarked only"));
+    const difficultyLabel = el("label", "Difficulty ");
+    const difficultyFilter = el("select");
+    for (const level of ["All", ...new Set(pack.problems.map(problem => problem[2]).filter(Boolean))]) {
+      difficultyFilter.append(el("option", level));
+    }
+    difficultyLabel.append(difficultyFilter);
+    controls.append(filterLabel, unsolvedLabel, bookmarkFilterLabel, link(pack.link, pack.label));
+    if (difficultyFilter.options.length > 1) controls.prepend(difficultyLabel);
     const notice = el("p");
     notice.setAttribute("role", "status");
     const list = el("ul", "", "fde-career-list");
@@ -99,7 +112,9 @@
       pack.problems.forEach(([name, topic, difficulty, url], i) => {
         const key = platform + ":" + i;
         const item = list.children[i];
-        item.hidden = (filter.value !== "All topics" && filter.value !== topic) || (unsolved.checked && data[key] === true);
+        item.hidden = (filter.value !== "All topics" && filter.value !== topic) || (unsolved.checked && statusFor(key) === "Solved") ||
+          (bookmarkFilter.checked && !bookmarks[key]) ||
+          (difficultyFilter.value !== "All" && difficultyFilter.value !== difficulty);
         if (!item.hidden) shown++;
       });
       empty.hidden = !!shown;
@@ -110,21 +125,38 @@
       const row = el("li", "", "fde-career-problem");
       const info = el("div");
       info.append(link(url, name), el("div", [topic, difficulty].filter(Boolean).join(" · "), "muted"));
-      const label = el("label", "", "fde-career-check");
-      const box = el("input"); box.type = "checkbox"; box.checked = data[key] === true;
-      box.setAttribute("aria-label", "Mark " + name + " solved");
-      label.append(box, document.createTextNode(" Solved"));
-      box.addEventListener("change", () => {
-        if (box.checked) data[key] = true;
-        else delete data[key];
-        notice.textContent = save(practiceKey, data) ? "" : "Browser storage is unavailable. Your update may not persist.";
+      const status = el("select");
+      status.setAttribute("aria-label", name + " practice status");
+      for (const value of ["To Do", "Attempted", "Solved"]) status.append(el("option", value));
+      status.value = statusFor(key);
+      const bookmark = el("button", bookmarks[key] ? "Bookmarked" : "Bookmark");
+      bookmark.type = "button";
+      bookmark.setAttribute("aria-pressed", String(Boolean(bookmarks[key])));
+      function update(storageKey, values, fallbackFocus) {
+        notice.textContent = save(storageKey, values) ? "" : "Browser storage is unavailable. Your update may not persist.";
         draw();
-        if (row.hidden) unsolved.focus();
+        if (row.hidden) fallbackFocus.focus();
+      }
+      status.addEventListener("change", () => {
+        if (status.value === "To Do") delete data[key];
+        else data[key] = status.value === "Solved" ? true : "Attempted";
+        update(practiceKey, data, unsolved);
       });
-      row.append(info, label);
+      bookmark.addEventListener("click", () => {
+        if (bookmarks[key]) delete bookmarks[key];
+        else bookmarks[key] = true;
+        bookmark.textContent = bookmarks[key] ? "Bookmarked" : "Bookmark";
+        bookmark.setAttribute("aria-pressed", String(Boolean(bookmarks[key])));
+        update("fde27.practice-bookmarks.v1", bookmarks, bookmarkFilter);
+      });
+      const actions = el("div", "", "fde-career-controls");
+      actions.append(status, bookmark);
+      row.append(info, actions);
       list.append(row);
     });
     filter.addEventListener("change", draw); unsolved.addEventListener("change", draw);
+    bookmarkFilter.addEventListener("change", draw);
+    difficultyFilter.addEventListener("change", draw);
     draw();
     card.append(progress, controls, list, empty, notice);
     root.append(card);
