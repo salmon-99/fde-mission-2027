@@ -34,7 +34,7 @@ function submitTopicQuiz(event){
  event.preventDefault();const quiz=state.generatedQuiz;if(!quiz)return;const form=event.currentTarget;let correct=0;
  quiz.questions.forEach((q,i)=>{if(Number(new FormData(form).get("q"+i))===q.answer)correct++;});
  state.quizResult={topic:quiz.topic,correct:correct,total:quiz.questions.length,score:Math.round(correct/quiz.questions.length*100),date:new Date().toLocaleDateString()};
- state.aiQuizAttempts=state.aiQuizAttempts||[];state.aiQuizAttempts.push(state.quizResult);save();render();
+ state.aiQuizAttempts=state.aiQuizAttempts||[];state.aiQuizAttempts.push(state.quizResult);if(typeof markReadinessActivity==='function')markReadinessActivity();save();render();
 }
 function streakCalendarPage(){
  const now=new Date(),view=new Date(now.getFullYear(),now.getMonth()+monthOffset,1,12),year=view.getFullYear(),month=view.getMonth(),firstOffset=(view.getDay()+6)%7,daysInMonth=new Date(year,month+1,0).getDate();
