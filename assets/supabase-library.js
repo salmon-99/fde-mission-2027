@@ -42,7 +42,7 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 <button type="submit" class="sb-btn" id="sb-upload-button" ${busy?"disabled":""}>${busy?"Uploading…":"Upload to Supabase"}</button>
 <div id="sb-progress" ${busy?"":"hidden"}><div class="sb-row"><small>Uploading file</small><b id="sb-progress-value">${percent}%</b></div><div class="sb-meter"><span id="sb-progress-bar" style="width:${percent}%"></span></div></div>
 </form><p class="sb-note">File extensions and MIME types must match the allowed formats. Large videos may exceed the Supabase Free allowance.</p>
-</section><section class="sb-panel"><h3>Security & pricing</h3><p class="sb-note">Files are stored in a private bucket and accessible only to the matching authenticated user ID. Storage and bandwidth remain subject to your Supabase plan limits.</p></section></div>
+</section><section class="sb-panel"><h3>Security & pricing</h3><p class="sb-note">Files remain in a private bucket. Regular users can access their own folder; the designated admin can view and delete all study materials. Storage and bandwidth remain subject to your Supabase plan limits.</p></section></div>
 <div><div class="sb-stats"><div class="sb-stat"><b>${rows.length}</b><small>Total files</small></div><div class="sb-stat"><b>${counts.PDF}</b><small>PDFs</small></div><div class="sb-stat"><b>${counts.Image+counts.Video}</b><small>Images + videos</small></div></div>
 <section class="sb-panel"><h3>${isAdmin?"All study materials":"My files"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
