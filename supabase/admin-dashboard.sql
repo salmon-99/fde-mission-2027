@@ -879,5 +879,6 @@ revoke all on function public.admin_announcement_read_counts() from public, anon
 grant execute on function public.record_my_progress_snapshot() to authenticated;
 grant execute on function public.admin_user_progress_trend(text, integer) to authenticated;
 grant execute on function public.admin_inactive_users(integer) to authenticated;
+grant execute on function public.get_active_announcements() to authenticated;
 grant execute on function public.mark_announcement_read(bigint) to authenticated;
 grant execute on function public.admin_announcement_read_counts() to authenticated;
