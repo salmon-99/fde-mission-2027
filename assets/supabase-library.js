@@ -51,7 +51,7 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
 <div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)}</small></div></div>
-<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${isAdmin?` + "`" + `<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>` + "`" + `:""}</div></div>`}
+<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
 function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list)return;
  const subset=rows.filter(x=>(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
