@@ -38,6 +38,7 @@
       <section class="panel">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Events are recorded after the admin SQL is installed.</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
         <div class="filters activity-filters">
+          <label class="search-field"><span>User email</span><input id="activity-user-search" type="search" placeholder="Filter activity by email"></label>
           <label><span>Activity</span><select id="activity-type"><option value="all">All activity</option><option value="login">Sign-ins</option><option value="logout">Sign-outs</option><option value="page_view">Page views</option><option value="click">Clicks</option><option value="form_submit">Form submissions</option><option value="toggle">Setting changes</option><option value="selection">Selections</option></select></label>
           <label><span>Date range</span><select id="activity-range"><option value="all">All loaded</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
           <button id="export-activity" type="button">↓ Export filtered CSV</button>
