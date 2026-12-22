@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recruiter & faculty portal · FDE Mission 2027</title><link rel="stylesheet" href="assets/hiring.css"></head>
+<body class="hire-portal"><main>
+<header><a href="./">← Student dashboard</a><h1>Recruiter & faculty portal</h1><p>FDE Mission 2027 · Campus placements</p></header>
+<form class="hire-box" hidden><h2>Staff sign-in</h2>
+<label>Email<input autocomplete="username" type="email" required></label>
+<label>Password<input autocomplete="current-password" type="password" required></label><button>Sign in</button></form>
+<div id="controls" hidden><button id="refresh">Refresh</button> <button id="logout">Sign out</button></div>
+<p role="status"></p><div id="staff"></div></main>
+<script src="assets/supabase-config.js"></script><script type="module" src="assets/recruiter.js"></script></body></html>

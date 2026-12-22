@@ -1,10 +1,32 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
+import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
 const admin=document.getElementById("placement-analytics");
-let account=null;
+let account=null,stopWatch;
+const hire=hiring(db);
+const bands=["0–19","20–39","40–59","60–79","80–100"];
+async function baselines(root){
+ root.append(node("p","Use non-overlapping historical students scored before placement. Enter at least 20 per band. Saving replaces that band’s aggregate."));
+ const band=field(root,"Readiness band","select",bands),period=field(root,"Graduating batches"),population=field(root,"Total students","number"),placed=field(root,"Students placed","number");
+ const list=await db.from("hiring_history").select("*").order("band");
+ table(root,["Readiness","Batches","Students","Placed"],checked(list).map(r=>[bands[r.band],r.period,r.population,r.placed]));
+ root.append(action("Save historical figures",async()=>{
+  if(!population.value||!placed.value||!period.value.trim())throw Error("Enter both counts and the period.");
+  checked(await db.from("hiring_history").upsert({band:band.selectedIndex,period:period.value.trim(),population:Number(population.value),placed:Number(placed.value)}));
+  root.replaceChildren();await baselines(root);
+ }));
+}
+function roadmapForCompany(root){
+ const company=field(root,"Company"),role=field(root,"Target role"),days=field(root,"Days","select",["7","14","30"]);
+ const status=node("p"),output=node("pre");output.style.whiteSpace="pre-wrap";
+ root.append(action("Build preparation roadmap",async()=>{
+  if(!company.value.trim()||!role.value.trim())throw Error("Enter a company and role.");
+  output.textContent=await generateLocal("Create a "+days.value+" day preparation roadmap for "+role.value+" at "+company.value+". Give a daily exercise, question and checkpoint. Identify assumptions. Do not claim knowledge of current hiring procedures. Practice completed: "+Object.values(state.codingPractice||{}).filter(x=>x===true).length+" problems.",status);
+ }),status,output,action("Open company checklists",()=>navigate("Company Prep")));
+}
 
 function node(tag,text,cls){
   const item=document.createElement(tag);
@@ -198,6 +220,8 @@ async function planner(root,roadmap){
     db.rpc("list_mock_interviews")
   ]);
   const upcoming=[];
+  const booked=admin?{data:[]}:await db.from("hiring_rounds").select("starts,label,campus_applications!inner(student)").eq("campus_applications.student",account).eq("booked",true).eq("outcome","Pending").gte("starts",new Date().toISOString());
+  for(const r of booked.data||[])upcoming.push({date:day(new Date(r.starts)),text:r.label+" · "+new Date(r.starts).toLocaleTimeString(),page:"Hiring Desk"});
   for(const drive of drives.data||[]){
     const round=state.driveRounds?.[drive.id];
     if(round?.date>=day())upcoming.push({date:round.date,text:"Prepare for "+drive.company+" · "+round.type,page:"Placement Drives"});
@@ -863,6 +887,13 @@ function readinessEstimate(root){
   const ready=scores.length&&drills.length;
   root.append(node("h3",ready?"Practice readiness · "+Math.round(total)+"/100":"Complete a readiness quiz and a timed coding mock to unlock your estimate."),
     node("p","This practice score uses your latest five attempts per assessment type and the 14-problem library. It does not predict the probability of a job offer."));
+  if(ready){
+    const band=Math.min(4,Math.floor(Math.round(total)/20));
+    const estimate=node("p","Checking historical outcomes…");root.append(estimate);
+    db.from("hiring_history").select("*").eq("band",band).maybeSingle().then(({data:r,error})=>{
+      estimate.textContent=error?"Historical outcomes unavailable.":r?"Historical placement estimate for readiness "+bands[band]+" · "+Math.round(100*r.placed/r.population)+"% ("+r.placed+" of "+r.population+" students, "+r.period+"). This group rate is not a personal forecast or a hiring criterion.":"No historical cohort yet for this readiness band.";
+    });
+  }
   for(const [label,score,weight,pageName] of factors){
     const card=node("article");
     card.append(node("strong",label+" · "+weight+"% weight"),node("p",score===null?"Waiting for an attempt":Math.round(score)+"%"),action(pageName,()=>navigate(pageName)));
@@ -1200,8 +1231,8 @@ async function broadcastPanel(root){
     title.value=message.value="";recipients.selectedIndex=circles.selectedIndex=-1;
   }),status);
 }
-async function inbox(root){
-  const panel=node("section");root.append(panel);
+async function inbox(root,old){
+  const panel=node("section");panel.id="live-inbox";if(old)old.replaceWith(panel);else root.append(panel);
   const result=await db.from("student_broadcasts").select("*").order("created_at",{ascending:false}).limit(100);
   if(result.error){panel.textContent=result.error.message;return;}
   if(!result.data.length)return;
@@ -1657,6 +1688,7 @@ async function ratings(root){
   table(root,["Date","Category","Subject","Rating","Feedback"],rows.map(r=>[new Date(r.created_at).toLocaleDateString(),r.category,r.subject,r.rating+"/5",r.feedback]));
 }
 function backupPanel(root){
+  const guide=node("a","Set up daily Windows backups");guide.href="./HIRING_SETUP.md";root.append(guide);
   root.append(node("p","Download a JSON snapshot of selected application tables. Exports are recorded in the moderation log."));
   const choices=["drives","announcements","feedback","assignments"].map(name=>[name,field(root,name,"checkbox")]);
   root.append(action("Download selected data",async()=>{
@@ -1685,6 +1717,13 @@ async function dashboardExtras(root){
   chart.append(bars,action("Daily goals",()=>navigate("Daily Goals")));
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
+  const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
+  for(const name of ["Hiring Desk","Company Roadmap","Placement Readiness Estimate","Voice Interview","AI Resume Scoring","Daily Challenge","Digital Certificates"])quick.append(action(name,()=>navigate(name)));
+  for(const platform of ["LeetCode","GeeksforGeeks"]){
+    const solved=Object.entries(state.codingPractice||{}).filter(([k,v])=>k.startsWith(platform+":")&&v===true).length;
+    quick.append(action(platform+" · "+solved+" solved",()=>navigate(platform)));
+  }
+  root.append(quick);
   if(account)campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast}).dashboard(root).catch(reportError);
   if(!account)return;
   const result=await db.rpc("my_recent_events");
@@ -1694,6 +1733,8 @@ async function dashboardExtras(root){
 }
 
 const views={
+  "Hiring Desk":root=>hire.desk(root,account,runExercise),
+  "Company Roadmap":roadmapForCompany,
   "AI Resume Scoring":root=>aiTool(root,false),
   "Mock Placement Drive":simulation,
   "Attendance Calendar":attendanceMonth,
@@ -1759,7 +1800,7 @@ document.documentElement.lang=languages[lang];
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
- ["Campus",/^(Campus Registration|Campus Exams|Grievances|AI Interview Coach)$/],
+ ["Campus",/^(Campus Registration|Campus Exams|Hiring Desk|Company Roadmap|Grievances|AI Interview Coach)$/],
  ["Interviews",/Interview|Company Questions/],
  ["Community",/Mentor|Study Groups|Chat|Study Rooms|Discussion/],
  ["Careers",/Company|Career|Job|Application|Placement|Resume|Offer|Portfolio|Cover|Skill|Internship/i],
@@ -1812,6 +1853,12 @@ function setupShell(){
   language.onchange=()=>{localStorage.setItem("fde.language",language.value);location.reload();};
   const search=node("input");search.type="search";search.placeholder=tr("Search pages and resources");
   search.setAttribute("aria-label",search.placeholder);
+  search.placeholder+=" · Ctrl K";
+  document.addEventListener("keydown",e=>{
+   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
+    e.preventDefault();search.focus();search.select();
+   }else if(e.key==="Escape"&&document.activeElement===search){search.value="";search.blur()}
+  });
   const choices=node("datalist");choices.id="mission-choices";search.setAttribute("list",choices.id);
   const welcome=node("strong",tr("Welcome"));
   const menu=node("details",null,"mission-profile");menu.append(node("summary",tr("Account")));
@@ -1901,7 +1948,7 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
-    for(const [title,renderPanel] of [...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
@@ -1921,5 +1968,17 @@ mount();
 if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
   sessionName=session?.user?.email?.split("@")[0]||"";
-  if(account!==id){account=id;setTimeout(()=>{mount();updateShell();},0);}
+  if(account!==id){
+    stopWatch?.();account=id;setTimeout(()=>{
+     if(account!==id)return;
+     mount();updateShell();
+     if(id)stopWatch=hire.watch(id,title=>{
+      if(account!==id)return;
+      toast(title);updateShell();
+      if(!admin&&page==="Notification Center"){
+       const old=document.getElementById("live-inbox");if(old)inbox(old.parentNode,old);
+      }
+     });
+    },0);
+  }
 });

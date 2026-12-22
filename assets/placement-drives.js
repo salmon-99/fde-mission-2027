@@ -221,6 +221,7 @@ function exportCalendar(events){
     if(event.minutes){
       lines.push("DTSTART:"+stamp(event.start),"DTEND:"+stamp(new Date(event.start.getTime()+60000*event.minutes)));
     }else lines.push("DTSTART;VALUE=DATE:"+event.date.replaceAll("-",""));
+    if(event.minutes)lines.push("BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Placement event in 30 minutes","END:VALARM");
     lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");
@@ -238,7 +239,9 @@ function exportCalendar(events){
   const link=element("a");link.href=url;link.download="placement-calendar.ics";link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-function calendar(){
+let calendarVersion=0;
+async function calendar(){
+  const version=++calendarVersion;
   const root=document.getElementById("placement-calendar");
   if(!root)return;
   const events=[];
@@ -248,6 +251,15 @@ function calendar(){
     const title=drive.company+" · "+drive.role;
     if(stage==="Saved"&&drive.deadline>=today())events.push({id:"deadline-"+drive.id,title:"Apply · "+title,date:drive.deadline});
     if(round?.date>=today())events.push({id:"round-"+drive.id,title:round.type+" · "+title,date:round.date});
+  }
+  if(client&&accountId){
+    const [slots,exams]=await Promise.all([
+      client.from("hiring_rounds").select("id,label,starts,campus_applications!inner(student)").eq("campus_applications.student",accountId).eq("booked",true).eq("outcome","Pending").gte("starts",new Date().toISOString()),
+      client.rpc("campus_my_exams")
+    ]);
+    if(version!==calendarVersion||!root.isConnected)return;
+    for(const s of slots.data||[])events.push({id:"interview-"+s.id,title:"Interview · "+s.label,start:new Date(s.starts),minutes:30});
+    for(const e of exams.data||[])if(!e.submitted&&Date.parse(e.starts_at)>Date.now())events.push({id:"exam-"+e.id,title:"Exam · "+e.title,start:new Date(e.starts_at),minutes:e.minutes});
   }
   const mock=window.FDEMockBooking?.calendarData();
   for(const item of mock?.items||[]){

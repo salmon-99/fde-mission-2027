@@ -1,0 +1,12 @@
+.hire-portal{margin:0;background:#f2f6fa;color:#132c47;font:16px/1.5 system-ui,sans-serif}
+.hire-portal main{max-width:1000px;margin:auto;padding:clamp(14px,4vw,50px)}
+.hire-portal header{padding:24px 26px;background:linear-gradient(120deg,#112a4b,#076863);color:white;border-radius:18px;margin-bottom:22px}
+.hire-portal header a{color:#a9fff0}.hire-portal h1{font-size:clamp(24px,4vw,36px);margin:14px 0 0}
+.hire-portal form{max-width:410px;margin:30px auto}.hire-portal button{background:#175bb7;border:0;color:white;font-weight:600;border-radius:9px;padding:12px 18px;cursor:pointer}
+.hire-portal button:disabled{opacity:.6}.hire-box{min-width:0;border:1px solid #829dbb52;border-radius:14px;padding:clamp(12px,2vw,22px);margin-block:14px;overflow-wrap:anywhere}
+.hire-portal .hire-box{background:white;box-shadow:0 4px 14px #102b4408}.hire-box h3{margin-top:0}
+.hire-box label{display:block;margin-block:12px;font-weight:600}.hire-box :is(input,select,textarea){display:block;width:100%;box-sizing:border-box;min-width:0;max-width:100%;margin-top:6px;padding:10px;border:1px solid #829dbb90;border-radius:8px;font:inherit;font-weight:400}
+.hire-box textarea{min-height:90px}.hire-box small{margin-inline:8px}.hire-box pre{white-space:pre-wrap;overflow-wrap:anywhere}.hire-box table{border-collapse:collapse;width:100%}.hire-box :is(th,td){padding:10px;text-align:left;border-bottom:1px solid #829dbb52}
+.hire-box button{margin-block:6px}.hire-portal #logout{background:#31445f}
+@media(max-width:650px){.hire-box button{width:100%}.hire-box .hire-box{padding:10px}.hire-portal main{padding:12px}.hire-box input,.hire-box select{font-size:16px}}
+@media(prefers-color-scheme:dark){.hire-portal{background:#0e1a2b;color:#e0ebf8}.hire-portal .hire-box,.hire-portal :is(input,textarea,select){background:#16263b;color:inherit}}
