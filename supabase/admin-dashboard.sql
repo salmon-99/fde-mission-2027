@@ -316,3 +316,272 @@ grant execute on function public.record_my_user_activity(text, text, text)
   to authenticated;
 grant execute on function public.admin_recent_user_activity(integer)
   to authenticated;
+
+
+-- Ensure the admin overview can inspect only aggregate progress fields.
+create table if not exists public.user_progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_progress enable row level security;
+drop policy if exists "Users read their own progress" on public.user_progress;
+create policy "Users read their own progress"
+  on public.user_progress for select to authenticated
+  using ((select auth.uid()) = user_id);
+drop policy if exists "Users insert their own progress" on public.user_progress;
+create policy "Users insert their own progress"
+  on public.user_progress for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+drop policy if exists "Users update their own progress" on public.user_progress;
+create policy "Users update their own progress"
+  on public.user_progress for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+grant select, insert, update on public.user_progress to authenticated;
+
+create or replace function public.admin_user_progress_overview()
+returns table(
+  user_email text,
+  updated_at timestamptz,
+  completed_items bigint,
+  total_items bigint,
+  progress_percent integer
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+  with counts as (
+    select u.id,
+           coalesce(u.email, '')::text as email,
+           p.updated_at,
+           coalesce((
+             select count(*)
+             from jsonb_each(
+               case when jsonb_typeof(p.payload -> 'checks') = 'object'
+                    then p.payload -> 'checks' else '{}'::jsonb end
+             ) item
+             where item.value = 'true'::jsonb
+           ), 0)
+           +
+           coalesce((
+             select count(*)
+             from jsonb_each(
+               case when jsonb_typeof(p.payload -> 'readinessChecks') = 'object'
+                    then p.payload -> 'readinessChecks' else '{}'::jsonb end
+             ) item
+             where item.value = 'true'::jsonb
+           ), 0) as completed,
+           coalesce((
+             select count(*)
+             from jsonb_each(
+               case when jsonb_typeof(p.payload -> 'checks') = 'object'
+                    then p.payload -> 'checks' else '{}'::jsonb end
+             )
+           ), 0)
+           +
+           coalesce((
+             select count(*)
+             from jsonb_each(
+               case when jsonb_typeof(p.payload -> 'readinessChecks') = 'object'
+                    then p.payload -> 'readinessChecks' else '{}'::jsonb end
+             )
+           ), 0) as total
+    from auth.users u
+    left join public.user_progress p on p.user_id = u.id
+  )
+  select counts.email,
+         counts.updated_at,
+         counts.completed,
+         counts.total,
+         case when counts.total = 0 then 0
+              else round(counts.completed::numeric * 100 / counts.total)::integer end
+  from counts
+  order by counts.email;
+end;
+$$;
+
+-- Flag unusual successful-login bursts and activity bursts.
+-- Failed password attempts are not available to a static browser app's trusted audit log.
+create or replace function public.admin_security_alerts(p_days integer default 7)
+returns table(user_email text, alert_type text, details text, occurred_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_days integer := greatest(1, least(coalesce(p_days, 7), 90));
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+  with login_windows as (
+    select a.user_id,
+           a.occurred_at,
+           count(*) over (
+             partition by a.user_id
+             order by a.occurred_at
+             range between interval '15 minutes' preceding and current row
+           ) as login_count
+    from public.admin_auth_activity a
+    where a.event_type = 'login'
+      and a.occurred_at >= now() - make_interval(days => v_days)
+  ),
+  login_alerts as (
+    select distinct on (w.user_id)
+           w.user_id,
+           'Rapid sign-ins'::text as alert_type,
+           (w.login_count::text || ' successful sign-ins within 15 minutes')::text as details,
+           w.occurred_at
+    from login_windows w
+    where w.login_count >= 5
+    order by w.user_id, w.occurred_at desc
+  ),
+  activity_alerts as (
+    select e.user_id,
+           'Activity burst'::text as alert_type,
+           (count(*)::text || ' actions within a 10-minute window')::text as details,
+           max(e.occurred_at) as occurred_at
+    from public.user_activity_events e
+    where e.occurred_at >= now() - make_interval(days => v_days)
+    group by e.user_id, date_bin(interval '10 minutes', e.occurred_at, timestamptz '2000-01-01')
+    having count(*) >= 60
+  ),
+  combined as (
+    select * from login_alerts
+    union all
+    select * from activity_alerts
+  )
+  select coalesce(u.email, 'Deleted account')::text,
+         combined.alert_type,
+         combined.details,
+         combined.occurred_at
+  from combined
+  left join auth.users u on u.id = combined.user_id
+  order by combined.occurred_at desc;
+end;
+$$;
+
+create table if not exists public.admin_announcements (
+  id bigint generated always as identity primary key,
+  title text not null,
+  body text not null,
+  is_active boolean not null default true,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.admin_announcements enable row level security;
+revoke all on public.admin_announcements from anon, authenticated;
+
+create or replace function public.get_active_announcements()
+returns table(id bigint, title text, body text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+  select a.id, a.title, a.body, a.created_at
+  from public.admin_announcements a
+  where a.is_active
+  order by a.created_at desc
+  limit 10;
+$$;
+
+create or replace function public.admin_list_announcements()
+returns table(id bigint, title text, body text, is_active boolean, created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+    select a.id, a.title, a.body, a.is_active, a.created_at
+    from public.admin_announcements a
+    order by a.created_at desc
+    limit 100;
+end;
+$$;
+
+create or replace function public.admin_save_announcement(
+  p_id bigint,
+  p_title text,
+  p_body text,
+  p_is_active boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+  if length(trim(coalesce(p_title, ''))) < 2 then
+    raise exception 'Announcement title must contain at least 2 characters';
+  end if;
+  if length(trim(coalesce(p_body, ''))) < 2 then
+    raise exception 'Announcement message must contain at least 2 characters';
+  end if;
+
+  if p_id is null then
+    insert into public.admin_announcements(title, body, is_active, created_by)
+    values (left(trim(p_title), 120), left(trim(p_body), 2000), coalesce(p_is_active, true), auth.uid());
+  else
+    update public.admin_announcements
+    set title = left(trim(p_title), 120),
+        body = left(trim(p_body), 2000),
+        is_active = coalesce(p_is_active, false),
+        updated_at = now()
+    where id = p_id;
+    if not found then
+      raise exception 'Announcement not found';
+    end if;
+  end if;
+end;
+$$;
+
+create or replace function public.admin_delete_announcement(p_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+  delete from public.admin_announcements where id = p_id;
+end;
+$$;
+
+revoke all on function public.admin_user_progress_overview() from public, anon;
+revoke all on function public.admin_security_alerts(integer) from public, anon;
+revoke all on function public.get_active_announcements() from public, anon;
+revoke all on function public.admin_list_announcements() from public, anon;
+revoke all on function public.admin_save_announcement(bigint, text, text, boolean) from public, anon;
+revoke all on function public.admin_delete_announcement(bigint) from public, anon;
+
+grant execute on function public.admin_user_progress_overview() to authenticated;
+grant execute on function public.admin_security_alerts(integer) to authenticated;
+grant execute on function public.get_active_announcements() to authenticated;
+grant execute on function public.admin_list_announcements() to authenticated;
+grant execute on function public.admin_save_announcement(bigint, text, text, boolean) to authenticated;
+grant execute on function public.admin_delete_announcement(bigint) to authenticated;
