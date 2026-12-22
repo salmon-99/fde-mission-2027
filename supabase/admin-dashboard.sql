@@ -802,7 +802,8 @@ begin
     left join public.app_user_controls c on c.user_id = u.id
     order by u.created_at desc;
 end;
-$$;
+$;
+revoke all on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
 
 -- Announcement reads are attributed to the signed-in user.
@@ -872,6 +873,7 @@ $$;
 revoke all on function public.record_my_progress_snapshot() from public, anon;
 revoke all on function public.admin_user_progress_trend(text, integer) from public, anon;
 revoke all on function public.admin_inactive_users(integer) from public, anon;
+revoke all on function public.get_active_announcements() from public, anon;
 revoke all on function public.mark_announcement_read(bigint) from public, anon;
 revoke all on function public.admin_announcement_read_counts() from public, anon;
 grant execute on function public.record_my_progress_snapshot() to authenticated;
