@@ -164,7 +164,7 @@ window.openReadinessTrack=function(id){activeReadinessTrackId=id;readinessTab='o
 window.backToReadiness=function(){activeReadinessTrackId=null;page='Placement Readiness';render();};
 window.setReadinessTab=function(tab){readinessTab=tab;render();};
 window.toggleReadinessTopic=function(trackId,index,value){state.readinessChecks=state.readinessChecks||{};state.readinessChecks[trackId+":"+index]=value; if(value)markReadinessActivity();save();render();};
-window.resetReadiness=function(){if(!confirm('Reset placement readiness progress and mock-test history?'))return;delete state.readinessChecks;delete state.readinessAttempts;delete state.readinessTasks;delete state.readinessNotes;delete state.readinessDays;save();activeReadinessTrackId=null;render();};
+window.resetReadiness=function(){if(!confirm('Reset placement readiness progress and mock-test history?'))return;delete state.readinessChecks;delete state.readinessTrackDone;delete state.readinessAttempts;delete state.readinessTasks;delete state.readinessNotes;delete state.readinessDays;save();activeReadinessTrackId=null;render();};
 window.readinessTrackDetail=function(){
   const t=readinessTracks.find(function(x){return x.id===activeReadinessTrackId;});
   if(!t)return placementReadiness();
