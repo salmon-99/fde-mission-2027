@@ -69,7 +69,7 @@ function driveCard(drive, admin = false) {
   const expired = drive.deadline < today();
   row.append(
     element("h3", drive.company + " · " + drive.role),
-    element("p", [drive.eligibility,drive.branches,drive.graduation_year,drive.minimum_cgpa!=null?"CGPA ≥ "+drive.minimum_cgpa:""].filter(Boolean).join(" · ")),
+    element("p", [drive.eligibility,drive.branches,drive.graduation_year,drive.minimum_cgpa!=null?"CGPA ≥ "+drive.minimum_cgpa:"",drive.max_backlogs!=null?"Backlogs ≤ "+drive.max_backlogs:""].filter(Boolean).join(" · ")),
     element("p", "Deadline " + drive.deadline + (expired ? " · Passed" : ""))
   );
   let url;
@@ -118,7 +118,7 @@ function driveCard(drive, admin = false) {
 
 function eligibilityFields(form,admin){
   const profile=admin?{}:state.eligibilityProfile||{};
-  for(const [key,title] of [["branches",admin?"Branches (comma separated)":"Your branch"],["graduation_year","Graduation year"],["minimum_cgpa",admin?"Minimum CGPA":"Your CGPA"]]){
+  for(const [key,title] of [["branches",admin?"Branches (comma separated)":"Your branch"],["graduation_year","Graduation year"],["minimum_cgpa",admin?"Minimum CGPA":"Your CGPA"],["max_backlogs",admin?"Maximum active backlogs":"Your active backlogs"]]){
     const label=element("label",title+" ");
     const input=element("input");
     input.name=key;
@@ -126,7 +126,7 @@ function eligibilityFields(form,admin){
     else {
       input.type="number";
       const year=key==="graduation_year";
-      input.min=year?2000:0;input.max=year?2100:10;input.step=year?1:0.01;
+      input.min=year?2000:0;input.max=year?2100:key==="max_backlogs"?100:10;input.step=key==="minimum_cgpa"?0.01:1;
     }
     input.value=profile[key]??"";
     label.append(input);form.append(label);
@@ -147,13 +147,22 @@ function studentDrives(list){
   list.append(form,element("p","Only populated criteria are compared. Check the written eligibility requirements before applying."));
   const profile=state.eligibilityProfile||{};
   const visible=drives.filter(drive=>{
+    if(profile.max_backlogs&&drive.max_backlogs!=null&&Number(profile.max_backlogs)>drive.max_backlogs)return false;
     const branches=(drive.branches||"").toLowerCase().split(",").map(value=>value.trim());
     return (!profile.branches||!drive.branches||branches.includes(profile.branches.toLowerCase())) &&
       (!profile.graduation_year||!drive.graduation_year||Number(profile.graduation_year)===drive.graduation_year) &&
       (!profile.minimum_cgpa||drive.minimum_cgpa==null||Number(profile.minimum_cgpa)>=Number(drive.minimum_cgpa));
   });
   if(drives.length&&!visible.length)list.append(element("p","No matching drives."));
-  list.append(...visible.map(drive=>driveCard(drive)));
+  for(const drive of visible){
+    const card=driveCard(drive);
+    const fields=["branches","graduation_year","minimum_cgpa","max_backlogs"].filter(key=>drive[key]!=null&&drive[key]!=="");
+    const missing=fields.filter(key=>!profile[key]);
+    const label=!fields.length?"Check written requirements":missing.length?"Enter missing details to check eligibility":"Matches listed academic criteria";
+    card.prepend(element("strong",label));
+    list.append(card);
+  }
+  if(visible.length<drives.length)list.prepend(element("p",(drives.length-visible.length)+" drives excluded by academic criteria. Select Show all to review them."));
 }
 function adminForm() {
   const form = element("form");
@@ -194,7 +203,7 @@ function adminForm() {
       return;
     }
     submit.disabled = true;
-    for(const key of ["branches","graduation_year","minimum_cgpa","salary_range","selection_rounds"])if(!values[key])delete values[key];
+    for(const key of ["branches","graduation_year","minimum_cgpa","max_backlogs","salary_range","selection_rounds"])if(!values[key])delete values[key];
     const {error} = await client.from("placement_drives").insert(values);
     if (error) { status.textContent = error.message; submit.disabled = false; }
     else await load();

@@ -47,3 +47,28 @@ body>main>header #title{font-size:clamp(23px,3vw,32px);letter-spacing:-.6px}
 .mission-id p,.mission-id h2{color:white!important}
 .mission-id canvas{display:block;margin-top:18px}
 @media print{.mission-toolbar{display:none!important}#fde-resume-print.mission-id,#fde-resume-print.mission-id *{color:#102f4b!important;background:white!important}}
+
+.mission-toast{position:fixed;inset:auto 20px 20px auto;z-index:11000;background:#125c52;color:white;padding:14px 20px;border-radius:12px;box-shadow:0 12px 36px #09172833}
+.mission-month,.mission-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0}
+.mission-month>*{text-align:center;padding:9px 1px;font-size:clamp(11px,2.4vw,15px);border-radius:8px}
+.mission-month .attended{background:#bff3df;color:#11553a}
+.mission-month .absent{background:#e3eaf2;color:#33465a}
+.mission-bars{align-items:end;max-width:780px}
+.mission-bars div{display:grid;justify-items:center;gap:6px}
+.mission-bars span{background:linear-gradient(#11b99b,#285ed7);width:60%;border-radius:6px 6px 0 0}
+button[aria-busy=true]::after{display:inline-block;content:"";border:2px solid currentColor;border-right-color:transparent;width:12px;height:12px;margin-left:8px;border-radius:50%;animation:mission-busy .7s linear infinite}
+@keyframes mission-busy{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none}}
+#fde-auth-gate{background:radial-gradient(ellipse at 15% 10%,#176d74 0,transparent 42%),linear-gradient(120deg,#0c203b,#102448 70%,#123f5d)}
+#fde-auth-gate .fde-auth-card{border-top:5px solid #16af93;max-width:475px}
+.mission-kicker{margin-left:12px;font-size:12px;letter-spacing:.12em;color:#176b64}
+#fde-auth-gate .fde-auth-submit{background:#096e62;color:white;border-radius:10px}
+#fde-auth-gate #fde-register{font-weight:700}
+@media(max-width:720px){
+ .placement-tools :is(input:not([type=checkbox]),select,textarea){max-width:100%;width:100%;min-width:0;font-size:16px}
+ .placement-tools button,.mission-toolbar button{min-height:44px}
+ .placement-tools article{overflow-wrap:anywhere}
+ .mission-bars{gap:2px}
+ .mission-toast{left:12px;right:12px;text-align:center}
+ .mission-kicker{font-size:10px}
+}

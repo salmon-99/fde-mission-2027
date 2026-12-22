@@ -24,10 +24,10 @@ function action(label,run){
   const error=node("span");
   error.setAttribute("role","status");
   button.onclick=async()=>{
-    button.disabled=true;error.textContent="";
+    button.disabled=true;button.setAttribute("aria-busy","true");error.textContent="";
     try{await run(button);}
     catch(e){reportError(e);error.textContent=e.message;button.after(error);}
-    finally{button.disabled=false;}
+    finally{button.disabled=false;button.removeAttribute("aria-busy");}
   };
   return button;
 }
@@ -430,6 +430,7 @@ async function profile(root){
   root.append(node("p","Your assigned mentor can see your name, skills and practice summary."),form,status);
 }
 async function mentors(root){
+  root.append(action("Project evaluations",()=>navigate("Project Submissions")));
   root.append(action("Mentor appointments",()=>navigate("Mentor Appointments")));
   root.append(action("Review submitted resumes",()=>navigate("Resume Review")));
   await mentorTasks(root);
@@ -528,6 +529,7 @@ function install(root){
   }else offline.textContent="This browser does not support offline storage.";
 }
 async function attendance(root){
+  if(!admin)root.append(action("Monthly calendar",()=>navigate("Attendance Calendar")));
   const records=checked(await db.rpc("placement_attendance"));
   const days=new Set(records.map(row=>row.attendance_day));
   root.append(node("h3","Sign-in attendance · "+days.size+" days"),node("p","One entry per student per day, based on site sign-ins in India time."));
@@ -1254,6 +1256,7 @@ function dashboardLayout(){
   }
   edit.append(action("Add shortcut",()=>{links.add(shortcut.value);persist();draw();}),controls,action("Restore defaults",()=>{state.dashboardLayout={};save();render();}));
   bar.append(buttons,edit);view.prepend(bar);draw();
+  dashboardExtras(view);
 }
 
 async function careerPlan(root){
@@ -1448,7 +1451,255 @@ function reportError(error){
 }
 window.addEventListener("error",event=>reportError(event.error));
 window.addEventListener("unhandledrejection",event=>reportError(event.reason));
+function toast(message){
+  const notice=node("div",message,"mission-toast");
+  notice.setAttribute("role","status");
+  document.querySelector(".mission-toast")?.remove();
+  document.body.append(notice);setTimeout(()=>notice.remove(),3500);
+}
+async function securityCenter(root){
+  const api=db.auth;
+  const password=field(root,"New password","password");
+  password.autocomplete="new-password";
+  const confirmPassword=field(root,"Confirm new password","password");
+  confirmPassword.autocomplete="new-password";
+  root.append(action("Update password",async()=>{
+    if(password.value.length<8||password.value!==confirmPassword.value)throw Error("Use at least eight characters and match both passwords.");
+    checked(await api.updateUser({password:password.value}));
+    password.value=confirmPassword.value="";toast("Password updated");
+  }));
+  const factors=checked(await api.mfa.listFactors());
+  root.append(node("h3","Authenticator app"));
+  if(factors.totp.length){
+    for(const factor of factors.totp){
+      root.append(node("p",factor.friendly_name||"Verified authenticator"),action("Remove authenticator",async()=>{
+        if(!confirm("Remove this authenticator from your account?"))return;
+        checked(await api.mfa.unenroll({factorId:factor.id}));
+        checked(await api.refreshSession());mount();
+      }));
+    }
+  }else{
+    const panel=node("div");
+    root.append(action("Set up authenticator",async button=>{
+      const old=factors.all.find(f=>f.factor_type==="totp"&&f.status==="unverified"&&f.friendly_name==="FDE Mission");
+      if(old)checked(await api.mfa.unenroll({factorId:old.id}));
+      const enrolled=checked(await api.mfa.enroll({factorType:"totp",friendlyName:"FDE Mission",issuer:"FDE Mission 2027"}));
+      button.hidden=true;
+      const image=node("img");image.width=190;image.alt="Scan with an authenticator app";image.src=enrolled.totp.qr_code;
+      panel.append(image,node("p","Scan the QR code, then enter the six-digit code."));
+      const code=field(panel,"Authentication code");code.inputMode="numeric";code.maxLength=6;
+      panel.append(action("Verify and enable",async()=>{
+        checked(await api.mfa.challengeAndVerify({factorId:enrolled.id,code:code.value.trim()}));
+        toast("Authenticator enabled");mount();
+      }));
+    }),panel);
+  }
+  const user=checked(await api.getUser()).user;
+  root.append(node("h3","Sessions"),node("p",user.email+" · Last sign-in "+new Date(user.last_sign_in_at).toLocaleString()),
+    action("Sign out other sessions",async()=>{
+      checked(await api.signOut({scope:"others"}));toast("Other sessions signed out");
+    }),action("Sign out everywhere",async()=>{
+      if(confirm("Sign out on all devices, including this browser?"))checked(await api.signOut({scope:"global"}));
+    }));
+}
+function aiTool(root,codeMode){
+  const status=node("p"),output=node("p");
+  let prompt;
+  if(codeMode){
+    const language=field(root,"Language or framework");
+    const source=field(root,"Code and expected behavior","textarea");source.rows=12;
+    prompt=()=>{
+      if(!source.value.trim())throw Error("Enter a code sample.");
+      return "Review this "+language.value+" code. Explain its behavior, identify likely programming mistakes with examples, suggest a corrected version and explain the performance tradeoffs.\n"+source.value;
+    };
+  }else{
+    const {text}=resumePicker(root);
+    const job=field(root,"Target job description","textarea");
+    prompt=()=>{
+      if(!text.value.trim()||!job.value.trim())throw Error("Add your resume and a job description.");
+      return "Score the resume for this job. Give four subscores out of 25: skills, experience, text structure and readability, job relevance. Show the sum /100 and cite evidence for each score. Give three specific edits. Only evaluate the supplied text. Job: "+job.value+"\nResume: "+text.value;
+    };
+    root.append(node("p","The AI estimates fit from resume text. Visual PDF layout is outside this review."));
+  }
+  root.append(action(codeMode?"Explain and improve code":"Score resume",async()=>{
+    output.textContent=await generateLocal(prompt(),status);
+  }),action("Ollama setup",()=>navigate("Local AI Assistant")),status,output);
+}
+function simulation(root){
+  const stages=["Aptitude","Coding","Technical","HR"];
+  const run=state.placementSimulation||={step:0,scores:[]};
+  const saveRound=score=>{run.scores.push(score);run.step++;save();mount();};
+  root.append(node("p","Four practice rounds · 25 points each. The technical and HR rounds use guided self-review."));
+  if(run.step===4){
+    table(root,["Round","Points"],stages.map((title,index)=>[title,run.scores[index]+"/25"]));
+    root.append(node("h3","Total "+run.scores.reduce((sum,n)=>sum+n,0)+"/100"),
+      action("Start another drive",()=>{delete state.placementSimulation;save();mount();}));
+    return;
+  }
+  root.append(node("h3","Round "+(run.step+1)+" · "+stages[run.step]));
+  if(!run.step){
+    const q=field(root,"An item costs ₹800 after a 20% discount. Original price?","number");
+    root.append(action("Submit aptitude",()=>{if(!q.value)throw Error("Enter an amount.");saveRound(Number(q.value)===1000?25:0);}));
+  }else if(run.step===1){
+    const [title,tests]=exercises[3];
+    const code=field(root,title+" · JavaScript","textarea");code.value="function solve(input) {\n  return input;\n}";
+    root.append(action("Submit code",async()=>{
+      const values=await runExercise(code.value,tests.map(test=>test[0]));
+      saveRound(Math.round(25*tests.filter((test,i)=>values[i]===test[1]).length/tests.length));
+    }));
+  }else{
+    const technical=run.step===2;
+    const answer=field(root,technical?"Explain how a database index speeds reads and affects writes.":"Describe a disagreement with a teammate and how you resolved it.","textarea");
+    root.append(action("Review my answer",button=>{
+      if(!answer.value.trim())throw Error("Write an answer first.");
+      button.hidden=true;answer.readOnly=true;
+      const criteria=technical?["Explained indexed lookup","Compared with a full scan","Explained write overhead","Mentioned storage cost","Gave an example"]:["Situation","My responsibility","Specific action","Outcome","Lesson learned"];
+      const checks=criteria.map(label=>field(root,label,"checkbox"));
+      root.append(action("Record self-review",()=>saveRound(checks.filter(c=>c.checked).length*5)));
+    }));
+  }
+}
+async function attendanceMonth(root){
+  const data=checked(await db.rpc("placement_attendance"));
+  const user=checked(await db.auth.getUser()).user;
+  const active=new Set(data.filter(row=>row.student===user.email).map(row=>row.attendance_day));
+  const india=date=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kolkata"}).format(date);
+  const today=india(new Date()),registered=india(new Date(user.created_at));
+  const picker=field(root,"Month","month");picker.value=picker.max=today.slice(0,7);
+  const display=node("section");root.append(display);
+  function draw(){
+    display.replaceChildren();if(!picker.value)return;
+    const [year,month]=picker.value.split("-").map(Number);
+    const first=new Date(year,month-1,1);
+    const grid=node("div",null,"mission-month");
+    for(const weekday of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(node("strong",weekday));
+    for(let i=0;i<first.getDay();i++)grid.append(node("span"));
+    let eligible=0,present=0,streak=0,best=0;
+    for(let n=1;n<=new Date(year,month,0).getDate();n++){
+      const date=day(new Date(year,month-1,n));
+      const cell=node("span",n);
+      if(date>=registered&&date<=today){
+        eligible++;
+        if(active.has(date)){present++;streak++;best=Math.max(best,streak);cell.className="attended";cell.textContent+=" ✓";}
+        else{streak=0;cell.className="absent";}
+      }
+      grid.append(cell);
+    }
+    display.append(node("h3",eligible?present+" / "+eligible+" days · "+Math.round(present*100/eligible)+"% · Best streak "+best+" days":"No eligible days"),grid,node("p","Based on recorded sign-ins in India time, including weekends since registration. A check marks a recorded day."));
+  }
+  picker.onchange=draw;draw();
+}
+function goals(root){
+  const date=day();
+  const history=state.learningGoals||={};
+  const items=history[date]||=[];
+  const title=field(root,"Today's goal"),amount=field(root,"Target count","number");amount.min=1;amount.max=10000;amount.value=1;
+  root.append(action("Add goal",()=>{
+    if(!title.value.trim()||!amount.value||!amount.checkValidity())throw Error("Enter a goal and a positive target.");
+    items.push({title:title.value.trim(),target:Number(amount.value),done:0});save();mount();
+  }));
+  const percent=items.length?Math.round(100*items.reduce((sum,g)=>sum+g.done/g.target,0)/items.length):0;
+  root.append(node("h3",percent+"% complete today"));
+  items.forEach((item,index)=>{
+    const row=node("article");
+    const progress=node("progress");progress.max=item.target;progress.value=item.done;
+    row.append(node("strong",item.title+" · "+item.done+"/"+item.target),progress);
+    for(const delta of [-1,1])row.append(action(delta>0?"+1":"−1",()=>{
+      item.done=Math.max(0,Math.min(item.target,item.done+delta));save();mount();
+    }));
+    row.append(action("Remove",()=>{items.splice(index,1);save();mount();}));root.append(row);
+  });
+}
+async function projectPortal(root){
+  const students=checked(await db.rpc("assigned_students"));
+  const title=field(root,"Project title"),repo=field(root,"GitHub repository","url"),demo=field(root,"Optional HTTPS demo","url");
+  root.append(action("Submit to assigned mentor",async()=>{
+    const url=new URL(repo.value);
+    if(url.protocol!=="https:"||url.hostname!=="github.com"||url.pathname.split("/").filter(Boolean).length<2||!title.value.trim())throw Error("Provide a title and HTTPS GitHub repository URL.");
+    if(demo.value&&new URL(demo.value).protocol!=="https:")throw Error("Use an HTTPS demo link.");
+    checked(await db.rpc("send_project",{p_title:title.value.trim(),p_repo:url.href,p_demo:demo.value.trim()}));toast("Project submitted");mount();
+  }));
+  const rows=checked(await db.from("project_submissions").select("*").order("submitted_at",{ascending:false}));
+  for(const item of rows){
+    const mine=item.student_id===account;
+    const card=node("article");
+    card.append(node("h3",item.title+" · "+(mine?"My submission":students.find(s=>s.id===item.student_id)?.label)));
+    for(const [label,url] of [["Repository",item.repository],["Demo",item.demo]]){
+      if(!url||!url.startsWith("https://"))continue;
+      const a=node("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";card.append(a,node("br"));
+    }
+    card.append(node("p",item.score==null?"Awaiting review":item.score+"/100 · "+item.comments));
+    if(!mine){
+      const grade=field(card,"Score out of 100","number");grade.min=0;grade.max=100;grade.value=item.score??"";
+      const comments=field(card,"Evaluation","textarea");comments.value=item.comments||"";
+      card.append(action("Save evaluation",async()=>{
+        if(!grade.value||!grade.reportValidity()||!comments.value.trim())throw Error("Provide a score and feedback.");
+        checked(await db.from("project_submissions").update({score:Number(grade.value),comments:comments.value.trim()}).eq("id",item.id).select("id").single());mount();
+      }));
+    }
+    root.append(card);
+  }
+}
+async function ratings(root){
+  if(!admin){
+    const category=field(root,"Feedback for","select",["Course","Mentor"]);
+    const subject=field(root,"Course or mentor name");
+    const rating=field(root,"Rating out of 5","select",["5","4","3","2","1"]);
+    const feedback=field(root,"Feedback","textarea");
+    root.append(node("p","Your feedback is associated with your account and visible to administrators."),action("Submit feedback",async()=>{
+      if(!subject.value.trim()||!feedback.value.trim())throw Error("Enter a name and feedback.");
+      checked(await db.from("student_ratings").insert({category:category.value,subject:subject.value.trim(),rating:Number(rating.value),feedback:feedback.value.trim()}));
+      toast("Feedback received");mount();
+    }));
+  }
+  const rows=checked(await db.from("student_ratings").select("*").order("created_at",{ascending:false}).limit(100));
+  table(root,["Date","Category","Subject","Rating","Feedback"],rows.map(r=>[new Date(r.created_at).toLocaleDateString(),r.category,r.subject,r.rating+"/5",r.feedback]));
+}
+function backupPanel(root){
+  root.append(node("p","Download a JSON snapshot of selected application tables. Exports are recorded in the moderation log."));
+  const choices=["drives","announcements","feedback","assignments"].map(name=>[name,field(root,name,"checkbox")]);
+  root.append(action("Download selected data",async()=>{
+    const selected=choices.filter(([,box])=>box.checked).map(([name])=>name);
+    if(!selected.length)throw Error("Choose at least one section.");
+    const records=checked(await db.rpc("admin_export_sections",{p_sections:selected}));
+    const link=node("a");
+    link.download="fde-export-"+day()+".json";
+    link.href=URL.createObjectURL(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),records},null,2)],{type:"application/json"}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }));
+}
+async function dashboardExtras(root){
+  const chart=node("section",null,"card"),timeline=node("section",null,"card");
+  chart.append(node("h2","Practice · last 7 days"));
+  const bars=node("div",null,"mission-bars");
+  const values=Array.from({length:7},(_,i)=>{
+    const date=new Date();date.setDate(date.getDate()+i-6);
+    return [date.toLocaleDateString(undefined,{weekday:"short"}),state.codingActivity?.[day(date)]?.length||0];
+  });
+  const max=Math.max(1,...values.map(v=>v[1]));
+  for(const [label,count] of values){
+    const column=node("div"),bar=node("span");bar.style.height=Math.max(2,count/max*90)+"px";
+    column.append(node("strong",count),bar,node("small",label));bars.append(column);
+  }
+  chart.append(bars,action("Daily goals",()=>navigate("Daily Goals")));
+  timeline.append(node("h2","Recent activity"));
+  root.append(chart,timeline);
+  if(!account)return;
+  const result=await db.rpc("my_recent_events");
+  if(result.error){timeline.append(node("p","Activity history unavailable."));return;}
+  if(!result.data.length)timeline.append(node("p","No activity recorded yet."));
+  for(const item of result.data)timeline.append(node("p",new Date(item.occurred_at).toLocaleString()+" · "+item.activity));
+}
+
 const views={
+  "AI Resume Scoring":root=>aiTool(root,false),
+  "Mock Placement Drive":simulation,
+  "Attendance Calendar":attendanceMonth,
+  "Daily Goals":goals,
+  "AI Coding Assistant":root=>aiTool(root,true),
+  "Project Submissions":projectPortal,
+  "Student Feedback":ratings,
+  "Account Security":securityCenter,
   "Career Roadmap":careerPlan,
   "Coding Battle":battle,
   "Student ID Card":digitalID,
@@ -1522,6 +1773,19 @@ function studentNav(){
     groups.get(category).push(name);
   }
   nav.replaceChildren();
+  const favorites=state.favouritePages||=[];
+  const saved=node("details");saved.open=true;
+  saved.append(node("summary","★ Favourites"));
+  for(const name of favorites.filter(name=>pages.includes(name))){
+    const link=node("button",tr(name));link.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name);};
+    saved.append(link);
+  }
+  const pin=node("button",favorites.includes(page)?"Remove current favourite":"+ Save current page");
+  pin.onclick=()=>{
+    state.favouritePages=favorites.includes(page)?favorites.filter(name=>name!==page):[...favorites,page];
+    save();studentNav();toast("Favourites updated");
+  };
+  saved.append(pin);nav.append(saved);
   for(const [name] of categories){
     const section=node("details");
     const members=groups.get(name)||[];
@@ -1570,7 +1834,7 @@ function setupShell(){
     search.onkeydown=e=>{if(e.key==="Enter")findPage();};
     search.onchange=()=>{if(pages.some(p=>tr(p)===search.value))findPage();};
     bell.onclick=()=>navigate("Notification Center");
-    for(const name of ["Student Profile","Student ID Card","Appearance","Settings"]){
+    for(const name of ["Student Profile","Student ID Card","Account Security","Appearance","Settings"]){
       const button=node("button",tr(name));button.onclick=()=>{menu.open=false;navigate(name);};menu.append(button);
     }
     studentNav();
@@ -1617,7 +1881,10 @@ function setupShell(){
 let sessionName="";
 const updateShell=setupShell();
 function mount(){
-  if(!admin){studentNav();dashboardLayout();}
+  if(!admin){
+    studentNav();
+    if(page!=="Dashboard"||account)dashboardLayout();
+  }
   const host=admin||document.getElementById("placement-tools");
   if(!host)return;
   const root=node("div");
@@ -1629,7 +1896,7 @@ function mount(){
   }
   if(view!==simulator)root.append(action(tr("Refresh"),mount));
   if(admin){
-    for(const [title,renderPanel] of [[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));

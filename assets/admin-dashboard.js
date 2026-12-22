@@ -180,6 +180,8 @@ async function start(){
  try{
   const {data,error}=await client.auth.getSession();if(error)throw error;
   const user=data.session?.user;if(!user){location.replace("./");return}
+  const assurance=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(assurance.error||assurance.data.nextLevel==="aal2"&&assurance.data.currentLevel!=="aal2"){location.replace("./");return}
   const access=await client.rpc("get_my_account_access");if(access.error)throw access.error;
   const info=Array.isArray(access.data)?access.data[0]:access.data;
   if(!info?.is_admin){showError("Admin access is restricted to accounts assigned the Admin role.");return}
