@@ -1,5 +1,5 @@
 -- FDE Mission 2027: run in Supabase Dashboard → SQL Editor.
--- Authenticated users can access only their own material metadata and files.
+-- Users can access their own material metadata and files. The designated admin can view all and delete any.
 -- Do not disable RLS; do not use service_role credentials in the browser.
 
 create extension if not exists pgcrypto;
@@ -18,6 +18,8 @@ create table if not exists public.study_materials (
   created_at timestamptz not null default now(),
   constraint correct_owner_path check (storage_path like owner_id::text || '/%')
 );
+grant select, insert, delete on table public.study_materials to authenticated;
+
 create index if not exists study_materials_owner_created_at_idx
   on public.study_materials (owner_id, created_at desc);
 
@@ -26,7 +28,10 @@ alter table public.study_materials enable row level security;
 drop policy if exists "Users read their own material rows" on public.study_materials;
 create policy "Users read their own material rows"
 on public.study_materials for select to authenticated
-using (owner_id = (select auth.uid()));
+using (
+  owner_id = (select auth.uid())
+  or lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+);
 
 drop policy if exists "Users insert their own material rows" on public.study_materials;
 create policy "Users insert their own material rows"
@@ -34,9 +39,10 @@ on public.study_materials for insert to authenticated
 with check (owner_id = (select auth.uid()));
 
 drop policy if exists "Users delete their own material rows" on public.study_materials;
-create policy "Users delete their own material rows"
+drop policy if exists "Admin deletes material rows" on public.study_materials;
+create policy "Admin deletes material rows"
 on public.study_materials for delete to authenticated
-using (owner_id = (select auth.uid()));
+using (lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com');
 
 -- Private storage bucket: do not toggle public visibility.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -55,7 +61,10 @@ create policy "Users read own study files"
 on storage.objects for select to authenticated
 using (
   bucket_id = 'fde-study-materials'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+  )
 );
 
 drop policy if exists "Users upload own study files" on storage.objects;
@@ -67,11 +76,12 @@ with check (
 );
 
 drop policy if exists "Users delete own study files" on storage.objects;
-create policy "Users delete own study files"
+drop policy if exists "Admin deletes study files" on storage.objects;
+create policy "Admin deletes study files"
 on storage.objects for delete to authenticated
 using (
   bucket_id = 'fde-study-materials'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
 );
 
 -- For a private one-person site: after creating your account and verifying
