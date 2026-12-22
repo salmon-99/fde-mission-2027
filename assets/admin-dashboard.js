@@ -3,23 +3,25 @@ import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{},$=id=>document.getElementById(id);
 const client=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}}):null;
 const state=$("admin-state"),contentEl=$("admin-content");
-let users=[],activity=[],trends=[],growth=[],progressRows=[],securityAlerts=[],announcements=[],activityHasMore=false;
+let users=[],activity=[],trends=[],growth=[],progressRows=[],securityAlerts=[],inactiveUsers=[],announcements=[],announcementReadCounts={},activityHasMore=false;
 const PAGE_SIZE=100;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateFmt=(value,options={dateStyle:"medium"})=>{const d=new Date(value);return Number.isNaN(d.valueOf())?"—":new Intl.DateTimeFormat(undefined,options).format(d)};
 function showError(message){state.hidden=false;state.className="admin-state error";state.textContent=message;contentEl.hidden=true}
 function errorText(error){const m=String(error?.message||"Could not load admin data.");if(/admin-create-user|failed to send a request|404/i.test(m))return "User invitations need the admin-create-user Edge Function deployed. Follow the Edge Function steps in SUPABASE_SETUP.md.";return /function .* does not exist|schema cache/i.test(m)?"Admin setup is not applied yet. Run the latest supabase/admin-dashboard.sql in Supabase SQL Editor, then refresh this page.":m}
 function renderUsers(){
- const query=$("user-search").value.trim().toLowerCase(),role=$("user-role-filter").value,status=$("user-status-filter").value;
- const rows=users.filter(u=>(!query||String(u.user_email).toLowerCase().includes(query))&&(role==="all"||u.app_role===role)&&(status==="all"||(status==="enabled"&&u.is_enabled)||(status==="disabled"&&!u.is_enabled)));
+ const query=$("user-search").value.trim().toLowerCase(),role=$("user-role-filter").value,status=$("user-status-filter").value,invite=$("user-invite-filter").value;
+ const rows=users.filter(u=>(!query||String(u.user_email).toLowerCase().includes(query))&&(role==="all"||u.app_role===role)&&(status==="all"||(status==="enabled"&&u.is_enabled)||(status==="disabled"&&!u.is_enabled))&&(invite==="all"||u.invite_status===invite));
  $("user-count-label").textContent=rows.length+" of "+users.length+" accounts";
  $("user-rows").innerHTML=rows.map(u=>{
   const primary=String(u.user_email).toLowerCase()==="salmonpamidi57@gmail.com";
-  return '<tr><td class="activity-user">'+esc(u.user_email||"Unknown account")+(primary?' <span class="role-pill admin">Primary admin</span>':"")+'</td><td>'+esc(dateFmt(u.created_at))+'</td><td>'+esc(u.last_sign_in_at?dateFmt(u.last_sign_in_at,{dateStyle:"medium",timeStyle:"short"}):"Never")+'</td><td><span class="role-pill '+(u.app_role==="admin"?"admin":"student")+'">'+(u.app_role==="admin"?"Admin":"Student")+'</span></td><td><span class="access-pill '+(u.is_enabled?"enabled":"disabled")+'">'+(u.is_enabled?"Enabled":"Disabled")+'</span></td><td><div class="user-controls"><select aria-label="Account role" data-role-for="'+esc(u.user_id)+'" '+(primary?"disabled":"")+'><option value="student" '+(u.app_role==="student"?"selected":"")+'>Student</option><option value="admin" '+(u.app_role==="admin"?"selected":"")+'>Admin</option></select><label title="Enable website access"><input class="user-enabled" type="checkbox" data-enabled-for="'+esc(u.user_id)+'" '+(u.is_enabled?"checked":"")+' '+(primary?"disabled":"")+'> Access</label><button class="save-user" data-save-user="'+esc(u.user_id)+'" '+(primary?"disabled":"")+'>Save</button></div></td></tr>';
+  const invite=String(u.invite_status||"Unconfirmed"),inviteClass=invite.toLowerCase();
+  return '<tr><td class="activity-user">'+esc(u.user_email||"Unknown account")+(primary?' <span class="role-pill admin">Primary admin</span>':"")+'</td><td>'+esc(dateFmt(u.created_at))+'</td><td>'+esc(u.last_sign_in_at?dateFmt(u.last_sign_in_at,{dateStyle:"medium",timeStyle:"short"}):"Never")+'</td><td><span class="invite-pill '+inviteClass+'">'+esc(invite)+(invite==="Expired"?" (7+ days)":"")+'</span></td><td><span class="role-pill '+(u.app_role==="admin"?"admin":"student")+'">'+(u.app_role==="admin"?"Admin":"Student")+'</span></td><td><span class="access-pill '+(u.is_enabled?"enabled":"disabled")+'">'+(u.is_enabled?"Enabled":"Disabled")+'</span></td><td><div class="user-controls"><select aria-label="Account role" data-role-for="'+esc(u.user_id)+'" '+(primary?"disabled":"")+'><option value="student" '+(u.app_role==="student"?"selected":"")+'>Student</option><option value="admin" '+(u.app_role==="admin"?"selected":"")+'>Admin</option></select><label title="Enable website access"><input class="user-enabled" type="checkbox" data-enabled-for="'+esc(u.user_id)+'" '+(u.is_enabled?"checked":"")+' '+(primary?"disabled":"")+'> Access</label><button class="save-user" data-save-user="'+esc(u.user_id)+'" '+(primary?"disabled":"")+'>Save</button></div></td></tr>';
  }).join("");
  $("users-empty").hidden=rows.length>0;
  $("user-rows").querySelectorAll("[data-save-user]").forEach(button=>button.addEventListener("click",saveUser));
 }
+
 async function saveUser(event){
  const button=event.currentTarget,id=button.dataset.saveUser;
  const role=$("user-rows").querySelector('[data-role-for="'+CSS.escape(id)+'"]'),enabled=$("user-rows").querySelector('[data-enabled-for="'+CSS.escape(id)+'"]');
@@ -33,9 +35,22 @@ async function saveUser(event){
 function renderProgress(){
  const q=$("progress-search").value.trim().toLowerCase();
  const rows=progressRows.filter(row=>!q||String(row.user_email||"").toLowerCase().includes(q));
- $("progress-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td>'+Number(row.completed_items||0).toLocaleString()+'</td><td>'+Number(row.total_items||0).toLocaleString()+'</td><td><div class="progress-bar" title="'+Number(row.progress_percent||0)+'%"><span style="width:'+Math.max(0,Math.min(100,Number(row.progress_percent||0)))+'%"></span></div><small>'+Number(row.progress_percent||0)+'%</small></td><td>'+esc(row.updated_at?dateFmt(row.updated_at,{dateStyle:"medium",timeStyle:"short"}):"No synced data")+'</td></tr>').join("");
+ $("progress-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td>'+Number(row.completed_items||0).toLocaleString()+'</td><td>'+Number(row.total_items||0).toLocaleString()+'</td><td><div class="progress-bar" title="'+Number(row.progress_percent||0)+'%"><span style="width:'+Math.max(0,Math.min(100,Number(row.progress_percent||0)))+'%"></span></div><small>'+Number(row.progress_percent||0)+'%</small></td><td>'+esc(row.updated_at?dateFmt(row.updated_at,{dateStyle:"medium",timeStyle:"short"}):"No synced data")+'</td><td><button class="save-user" data-progress-trend="'+esc(row.user_email||"")+'">View trend</button></td></tr>').join("");
  $("progress-empty").hidden=rows.length>0;
+ $("progress-rows").querySelectorAll("[data-progress-trend]").forEach(button=>button.addEventListener("click",loadProgressTrend));
 }
+async function loadProgressTrend(event){
+ const email=event.currentTarget.dataset.progressTrend;
+ $("progress-trend-title").textContent="Progress trend — "+email;
+ $("progress-trend-panel").hidden=false;$("progress-trend-chart").textContent="Loading…";
+ try{
+  const {data,error}=await client.rpc("admin_user_progress_trend",{p_user_email:email,p_days:30});
+  if(error)throw error;
+  if(!data?.length){$("progress-trend-chart").textContent="No daily snapshots yet. The trend starts after progress sync runs.";return}
+  renderChart("progress-trend-chart",data,"progress_percent",null);
+ }catch(error){$("progress-trend-chart").textContent="Could not load trend: "+errorText(error)}
+}
+
 function exportProgress(){
  const lines=[["Email","Completed items","Total items","Progress percent","Last synced"],...progressRows.map(r=>[r.user_email,r.completed_items,r.total_items,r.progress_percent,r.updated_at?dateFmt(r.updated_at,{dateStyle:"short",timeStyle:"medium"}):""])];
  const csv=lines.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
@@ -46,6 +61,15 @@ function renderSecurity(){
  $("security-count").textContent=securityAlerts.length+" flagged";
  $("security-rows").innerHTML=securityAlerts.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td><span class="alert-pill">'+esc(row.alert_type)+'</span></td><td>'+esc(row.details)+'</td><td>'+esc(dateFmt(row.occurred_at,{dateStyle:"medium",timeStyle:"short"}))+'</td></tr>').join("");
  $("security-empty").hidden=securityAlerts.length>0;
+}
+function renderInactive(){
+ $("inactive-rows").innerHTML=inactiveUsers.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td>'+esc(row.last_sign_in_at?dateFmt(row.last_sign_in_at,{dateStyle:"medium",timeStyle:"short"}):"Never")+'</td><td>'+esc(row.progress_updated_at?dateFmt(row.progress_updated_at,{dateStyle:"medium",timeStyle:"short"}):"No synced progress")+'</td><td>'+Number(row.inactive_days||0)+'</td></tr>').join("");
+ $("inactive-empty").hidden=inactiveUsers.length>0;
+}
+async function loadInactive(){
+ $("inactive-error").hidden=true;
+ try{const {data,error}=await client.rpc("admin_inactive_users",{p_days:Number($("inactive-days").value)});if(error)throw error;inactiveUsers=data||[];renderInactive()}
+ catch(error){$("inactive-error").textContent="Could not load inactive users: "+errorText(error);$("inactive-error").hidden=false}
 }
 function filteredActivity(){
  const type=$("activity-type").value,range=$("activity-range").value,query=$("activity-user-search").value.trim().toLowerCase(),cutoff=range==="all"?0:Date.now()-Number(range)*86400000;
@@ -84,12 +108,13 @@ function exportActivity(){
  a.href=url;a.download="fde-user-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderAnnouncements(){
- $("announcement-rows").innerHTML=announcements.map(a=>'<article class="announcement-item"><div><h3>'+esc(a.title)+' <span class="access-pill '+(a.is_active?"enabled":"disabled")+'">'+(a.is_active?"Published":"Draft")+'</span></h3><p>'+esc(a.body)+'</p><small>'+esc(dateFmt(a.created_at,{dateStyle:"medium",timeStyle:"short"}))+'</small></div><div class="announcement-controls"><button data-edit-announcement="'+a.id+'">Edit</button><button data-toggle-announcement="'+a.id+'">'+(a.is_active?"Unpublish":"Publish")+'</button><button class="delete" data-delete-announcement="'+a.id+'">Delete</button></div></article>').join("");
+ $("announcement-rows").innerHTML=announcements.map(a=>'<article class="announcement-item"><div><h3>'+esc(a.title)+' <span class="access-pill '+(a.is_active?"enabled":"disabled")+'">'+(a.is_active?"Published":"Draft")+'</span><span class="announcement-read-count">'+Number(announcementReadCounts[a.id]||0)+' readers</span></h3><p>'+esc(a.body)+'</p><small>'+esc(dateFmt(a.created_at,{dateStyle:"medium",timeStyle:"short"}))+'</small></div><div class="announcement-controls"><button data-edit-announcement="'+a.id+'">Edit</button><button data-toggle-announcement="'+a.id+'">'+(a.is_active?"Unpublish":"Publish")+'</button><button class="delete" data-delete-announcement="'+a.id+'">Delete</button></div></article>').join("");
  $("announcement-empty").hidden=announcements.length>0;
  $("announcement-rows").querySelectorAll("[data-edit-announcement]").forEach(b=>b.addEventListener("click",editAnnouncement));
  $("announcement-rows").querySelectorAll("[data-toggle-announcement]").forEach(b=>b.addEventListener("click",toggleAnnouncement));
  $("announcement-rows").querySelectorAll("[data-delete-announcement]").forEach(b=>b.addEventListener("click",deleteAnnouncement));
 }
+
 async function saveAnnouncement(id,title,body,isActive){
  const {error}=await client.rpc("admin_save_announcement",{p_id:id,p_title:title,p_body:body,p_is_active:isActive});
  if(error)throw error;
@@ -117,20 +142,22 @@ async function deleteAnnouncement(event){
 async function loadDashboard(){
  $("refresh-activity").disabled=true;$("refresh-activity").textContent="Loading…";$("activity-error").hidden=true;
  try{
-  const [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR]=await Promise.all([
+  const [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR]=await Promise.all([
    client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_user_activity",{p_limit:PAGE_SIZE,p_offset:0}),
    client.rpc("admin_auth_activity_trends",{p_days:30}),client.rpc("admin_user_growth",{p_days:30}),
-   client.rpc("admin_user_progress_overview"),client.rpc("admin_security_alerts",{p_days:7}),client.rpc("admin_list_announcements")
+   client.rpc("admin_user_progress_overview"),client.rpc("admin_security_alerts",{p_days:7}),client.rpc("admin_list_announcements"),
+   client.rpc("admin_announcement_read_counts"),client.rpc("admin_inactive_users",{p_days:Number($("inactive-days").value)})
   ]);
-  for(const r of [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR])if(r.error)throw r.error;
+  for(const r of [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR,readCountsR,inactiveR])if(r.error)throw r.error;
   users=usersR.data||[];activity=activityR.data||[];trends=trendsR.data||[];growth=growthR.data||[];
-  progressRows=progressR.data||[];securityAlerts=securityR.data||[];announcements=announcementsR.data||[];
+  progressRows=progressR.data||[];securityAlerts=securityR.data||[];announcements=announcementsR.data||[];inactiveUsers=inactiveR.data||[];
+  announcementReadCounts=Object.fromEntries((readCountsR.data||[]).map(row=>[row.announcement_id,row.readers]));
   activityHasMore=activity.length===PAGE_SIZE;
   $("user-total").textContent=Number(countR.data||0).toLocaleString();
   const sevenAgo=Date.now()-7*86400000;
   $("active-total").textContent=users.filter(u=>u.last_sign_in_at&&new Date(u.last_sign_in_at).getTime()>=sevenAgo).length.toLocaleString();
   $("weekly-logins").textContent=trends.slice(-7).reduce((sum,x)=>sum+Number(x.logins||0),0).toLocaleString();
-  renderUsers();renderActivity();renderProgress();renderSecurity();renderAnnouncements();
+  renderUsers();renderActivity();renderProgress();renderSecurity();renderInactive();renderAnnouncements();
   renderChart("activity-chart",trends,"logins","logouts");renderChart("growth-chart",growth,"new_users",null);
   state.hidden=true;contentEl.hidden=false;
  }catch(error){
@@ -155,7 +182,10 @@ async function start(){
 $("user-search").addEventListener("input",renderUsers);
 $("user-role-filter").addEventListener("change",renderUsers);
 $("user-status-filter").addEventListener("change",renderUsers);
+$("user-invite-filter").addEventListener("change",renderUsers);
 $("progress-search").addEventListener("input",renderProgress);
+$("close-progress-trend").addEventListener("click",()=>{$("progress-trend-panel").hidden=true});
+$("inactive-days").addEventListener("change",loadInactive);
 $("activity-type").addEventListener("change",renderActivity);
 $("activity-user-search").addEventListener("input",renderActivity);
 $("activity-range").addEventListener("change",renderActivity);
