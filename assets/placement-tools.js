@@ -1,5 +1,6 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
+import {campusTools} from "./campus.js";
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
 const admin=document.getElementById("placement-analytics");
@@ -1684,6 +1685,7 @@ async function dashboardExtras(root){
   chart.append(bars,action("Daily goals",()=>navigate("Daily Goals")));
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
+  if(account)campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast}).dashboard(root).catch(reportError);
   if(!account)return;
   const result=await db.rpc("my_recent_events");
   if(result.error){timeline.append(node("p","Activity history unavailable."));return;}
@@ -1757,6 +1759,7 @@ document.documentElement.lang=languages[lang];
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
+ ["Campus",/^(Campus Registration|Campus Exams|Grievances|AI Interview Coach)$/],
  ["Interviews",/Interview|Company Questions/],
  ["Community",/Mentor|Study Groups|Chat|Study Rooms|Discussion/],
  ["Careers",/Company|Career|Job|Application|Placement|Resume|Offer|Portfolio|Cover|Skill|Internship/i],
@@ -1889,14 +1892,16 @@ function mount(){
   if(!host)return;
   const root=node("div");
   host.replaceChildren(root);
-  const view=admin?analytics:views[page];
+  const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
+  const view=admin?analytics:(views[page]||campus.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
   }
-  if(view!==simulator)root.append(action(tr("Refresh"),mount));
+  if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
+
   if(admin){
-    for(const [title,renderPanel] of [["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
@@ -1904,7 +1909,8 @@ function mount(){
       panel.ontoggle=()=>{
         if(!panel.open||panel.dataset.loaded)return;
         panel.dataset.loaded="true";
-        Promise.resolve(renderPanel(panel)).catch(error=>panel.append(node("p",error.message)));
+        const content=node("div");panel.append(content);
+        Promise.resolve(renderPanel(content)).catch(error=>content.append(node("p",error.message)));
       };
     }
   }

@@ -104,6 +104,7 @@ function driveCard(drive, admin = false) {
     });
     label.append(select);
     row.append(label, roundPlanner(drive));
+    const register=element("button","Campus registration");register.onclick=()=>openPage("Campus Registration");row.append(register);
     const experiences = element("button", "Candidate experiences");
     experiences.addEventListener("click",()=>window.FDEExperiences?.openCompany(drive.company));
     row.append(experiences);
