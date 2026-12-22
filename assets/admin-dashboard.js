@@ -1,4 +1,5 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{},$=id=>document.getElementById(id);
 const client=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}}):null;
 const state=$("admin-state"),contentEl=$("admin-content");
@@ -83,6 +84,7 @@ async function start(){
   const info=Array.isArray(access.data)?access.data[0]:access.data;
   if(!info?.is_admin){showError("Admin access is restricted to accounts assigned the Admin role.");return}
   $("admin-identity").textContent=user.email||"Administrator";
+  startUserActivityTracking(client);
   contentEl.hidden=false;await loadDashboard();
  }catch(error){showError(errorText(error))}
 }
