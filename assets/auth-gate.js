@@ -6,7 +6,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 const cfg=window.FDE_SUPABASE||{};
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
   typeof cfg.publishableKey==="string" && cfg.publishableKey.length>10 && !cfg.publishableKey.includes("REPLACE_WITH");
-const auth=valid?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+const auth=valid?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 const gate=document.getElementById("fde-auth-gate");
 let mode="signin",message="",isError=false,pending=false,identity=null,sequence=0;
 const escapeText=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -103,6 +103,11 @@ async function submit(e){
 async function verify(){
   const id=++sequence;
   try{
+    // Restore the persisted browser session first, then validate it with Supabase.
+    const {data:sessionData,error:sessionError}=await auth.auth.getSession();
+    if(id!==sequence||mode==="update")return;
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session){block();return;}
     const {data,error}=await auth.auth.getUser();
     if(id!==sequence||mode==="update")return;
     if(error||!data?.user){block();return;}
