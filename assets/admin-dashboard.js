@@ -3,11 +3,12 @@ import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{},$=id=>document.getElementById(id);
 const client=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}}):null;
 const state=$("admin-state"),contentEl=$("admin-content");
-let users=[],activity=[],trends=[],growth=[];
+let users=[],activity=[],trends=[],growth=[],progressRows=[],securityAlerts=[],announcements=[],activityHasMore=false;
+const PAGE_SIZE=100;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateFmt=(value,options={dateStyle:"medium"})=>{const d=new Date(value);return Number.isNaN(d.valueOf())?"—":new Intl.DateTimeFormat(undefined,options).format(d)};
 function showError(message){state.hidden=false;state.className="admin-state error";state.textContent=message;contentEl.hidden=true}
-function errorText(error){const m=String(error?.message||"Could not load admin data.");return /function .* does not exist|schema cache/i.test(m)?"Admin setup is not applied yet. Run supabase/admin-dashboard.sql in Supabase SQL Editor, then refresh this page.":m}
+function errorText(error){const m=String(error?.message||"Could not load admin data.");return /function .* does not exist|schema cache/i.test(m)?"Admin setup is not applied yet. Run the latest supabase/admin-dashboard.sql in Supabase SQL Editor, then refresh this page.":m}
 function renderUsers(){
  const query=$("user-search").value.trim().toLowerCase(),role=$("user-role-filter").value,status=$("user-status-filter").value;
  const rows=users.filter(u=>(!query||String(u.user_email).toLowerCase().includes(query))&&(role==="all"||u.app_role===role)&&(status==="all"||(status==="enabled"&&u.is_enabled)||(status==="disabled"&&!u.is_enabled)));
@@ -29,46 +30,108 @@ async function saveUser(event){
   await loadDashboard();
  }catch(error){window.alert("Could not save account controls: "+errorText(error));button.disabled=false;button.textContent="Save"}
 }
+function renderProgress(){
+ const q=$("progress-search").value.trim().toLowerCase();
+ const rows=progressRows.filter(row=>!q||String(row.user_email||"").toLowerCase().includes(q));
+ $("progress-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td>'+Number(row.completed_items||0).toLocaleString()+'</td><td>'+Number(row.total_items||0).toLocaleString()+'</td><td><div class="progress-bar" title="'+Number(row.progress_percent||0)+'%"><span style="width:'+Math.max(0,Math.min(100,Number(row.progress_percent||0)))+'%"></span></div><small>'+Number(row.progress_percent||0)+'%</small></td><td>'+esc(row.updated_at?dateFmt(row.updated_at,{dateStyle:"medium",timeStyle:"short"}):"No synced data")+'</td></tr>').join("");
+ $("progress-empty").hidden=rows.length>0;
+}
+function exportProgress(){
+ const lines=[["Email","Completed items","Total items","Progress percent","Last synced"],...progressRows.map(r=>[r.user_email,r.completed_items,r.total_items,r.progress_percent,r.updated_at?dateFmt(r.updated_at,{dateStyle:"short",timeStyle:"medium"}):""])];
+ const csv=lines.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="fde-user-progress-report.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderSecurity(){
+ $("security-count").textContent=securityAlerts.length+" flagged";
+ $("security-rows").innerHTML=securityAlerts.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td><span class="alert-pill">'+esc(row.alert_type)+'</span></td><td>'+esc(row.details)+'</td><td>'+esc(dateFmt(row.occurred_at,{dateStyle:"medium",timeStyle:"short"}))+'</td></tr>').join("");
+ $("security-empty").hidden=securityAlerts.length>0;
+}
 function filteredActivity(){
  const type=$("activity-type").value,range=$("activity-range").value,query=$("activity-user-search").value.trim().toLowerCase(),cutoff=range==="all"?0:Date.now()-Number(range)*86400000;
  return activity.filter(row=>(type==="all"||row.event_type===type)&&(!query||String(row.user_email||"").toLowerCase().includes(query))&&new Date(row.occurred_at).getTime()>=cutoff);
 }
 function renderActivity(){
- const rows=filteredActivity();
- const names={login:"● Signed in",logout:"↪ Signed out",page_view:"Page viewed",click:"Clicked",form_submit:"Submitted",toggle:"Changed setting",selection:"Changed selection"};
+ const rows=filteredActivity(),names={login:"● Signed in",logout:"↪ Signed out",page_view:"Page viewed",click:"Clicked",form_submit:"Submitted",toggle:"Changed setting",selection:"Changed selection"};
  $("activity-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td><span class="event-pill '+(row.event_type==="login"?"login":row.event_type==="logout"?"logout":"other")+'">'+esc(names[row.event_type]||row.event_type)+'</span></td><td>'+esc(row.page_name||"—")+'</td><td>'+esc(row.action_label||"—")+'</td><td>'+esc(dateFmt(row.occurred_at,{dateStyle:"medium",timeStyle:"short"}))+'</td></tr>').join("");
  $("activity-empty").hidden=rows.length>0;
+ $("activity-loaded").textContent="Loaded "+activity.length+" events";
+ $("load-older-activity").hidden=!activityHasMore;
+ $("load-older-activity").disabled=false;
+}
+async function loadOlderActivity(){
+ const button=$("load-older-activity");button.disabled=true;button.textContent="Loading…";
+ try{
+  const {data,error}=await client.rpc("admin_recent_user_activity",{p_limit:PAGE_SIZE,p_offset:activity.length});
+  if(error)throw error;
+  const older=data||[];activity=activity.concat(older);activityHasMore=older.length===PAGE_SIZE;renderActivity();
+ }catch(error){window.alert("Could not load older activity: "+errorText(error));button.disabled=false}
+ finally{button.textContent="Load older activity"}
 }
 function renderChart(targetId,series,primaryKey,secondaryKey){
  const el=$(targetId),values=series.flatMap(x=>[Number(x[primaryKey]||0),...(secondaryKey?[Number(x[secondaryKey]||0)]:[])]),max=Math.max(1,...values);
  el.innerHTML=series.map(day=>{
   const a=Number(day[primaryKey]||0),b=secondaryKey?Number(day[secondaryKey]||0):0;
   const h1=Math.max(a?3:1,Math.round(a/max*100)),h2=Math.max(b?3:1,Math.round(b/max*100));
-  const label=dateFmt(day.day,{month:"short",day:"numeric"});
-  const tip=label+": "+a+" "+primaryKey+(secondaryKey?", "+b+" "+secondaryKey:"");
+  const label=dateFmt(day.day,{month:"short",day:"numeric"}),tip=label+": "+a+" "+primaryKey+(secondaryKey?", "+b+" "+secondaryKey:"");
   return '<div class="bar-day" title="'+esc(tip)+'"><div class="bar-stack"><span class="bar '+(secondaryKey?"":"growth")+'" style="height:'+h1+'%"></span>'+(secondaryKey?'<span class="bar out" style="height:'+h2+'%"></span>':"")+'</div><em>'+esc(label)+'</em></div>';
  }).join("");
 }
-function exportCsv(){
+function exportActivity(){
  const rows=filteredActivity(),lines=[["Email","Activity","Page","Action","Timestamp (local)"],...rows.map(r=>[r.user_email,r.event_type,r.page_name,r.action_label,dateFmt(r.occurred_at,{dateStyle:"short",timeStyle:"medium"})])];
  const csv=lines.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
- const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fde-user-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="fde-user-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderAnnouncements(){
+ $("announcement-rows").innerHTML=announcements.map(a=>'<article class="announcement-item"><div><h3>'+esc(a.title)+' <span class="access-pill '+(a.is_active?"enabled":"disabled")+'">'+(a.is_active?"Published":"Draft")+'</span></h3><p>'+esc(a.body)+'</p><small>'+esc(dateFmt(a.created_at,{dateStyle:"medium",timeStyle:"short"}))+'</small></div><div class="announcement-controls"><button data-edit-announcement="'+a.id+'">Edit</button><button data-toggle-announcement="'+a.id+'">'+(a.is_active?"Unpublish":"Publish")+'</button><button class="delete" data-delete-announcement="'+a.id+'">Delete</button></div></article>').join("");
+ $("announcement-empty").hidden=announcements.length>0;
+ $("announcement-rows").querySelectorAll("[data-edit-announcement]").forEach(b=>b.addEventListener("click",editAnnouncement));
+ $("announcement-rows").querySelectorAll("[data-toggle-announcement]").forEach(b=>b.addEventListener("click",toggleAnnouncement));
+ $("announcement-rows").querySelectorAll("[data-delete-announcement]").forEach(b=>b.addEventListener("click",deleteAnnouncement));
+}
+async function saveAnnouncement(id,title,body,isActive){
+ const {error}=await client.rpc("admin_save_announcement",{p_id:id,p_title:title,p_body:body,p_is_active:isActive});
+ if(error)throw error;
+ const result=await client.rpc("admin_list_announcements");if(result.error)throw result.error;
+ announcements=result.data||[];renderAnnouncements();
+}
+async function editAnnouncement(event){
+ const id=Number(event.currentTarget.dataset.editAnnouncement),item=announcements.find(a=>Number(a.id)===id);if(!item)return;
+ const title=window.prompt("Announcement title:",item.title);if(title===null)return;
+ const body=window.prompt("Announcement message:",item.body);if(body===null)return;
+ try{await saveAnnouncement(id,title,body,item.is_active)}catch(error){window.alert("Could not update announcement: "+errorText(error))}
+}
+async function toggleAnnouncement(event){
+ const id=Number(event.currentTarget.dataset.toggleAnnouncement),item=announcements.find(a=>Number(a.id)===id);if(!item)return;
+ try{await saveAnnouncement(id,item.title,item.body,!item.is_active)}catch(error){window.alert("Could not update announcement: "+errorText(error))}
+}
+async function deleteAnnouncement(event){
+ const id=Number(event.currentTarget.dataset.deleteAnnouncement);
+ if(!window.confirm("Delete this announcement?"))return;
+ try{
+  const {error}=await client.rpc("admin_delete_announcement",{p_id:id});if(error)throw error;
+  announcements=announcements.filter(a=>Number(a.id)!==id);renderAnnouncements();
+ }catch(error){window.alert("Could not delete announcement: "+errorText(error))}
 }
 async function loadDashboard(){
  $("refresh-activity").disabled=true;$("refresh-activity").textContent="Loading…";$("activity-error").hidden=true;
  try{
-  const [countR,usersR,activityR,trendsR,growthR]=await Promise.all([
-   client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_user_activity",{p_limit:1000}),
-   client.rpc("admin_auth_activity_trends",{p_days:30}),client.rpc("admin_user_growth",{p_days:30})
+  const [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR]=await Promise.all([
+   client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_user_activity",{p_limit:PAGE_SIZE,p_offset:0}),
+   client.rpc("admin_auth_activity_trends",{p_days:30}),client.rpc("admin_user_growth",{p_days:30}),
+   client.rpc("admin_user_progress_overview"),client.rpc("admin_security_alerts",{p_days:7}),client.rpc("admin_list_announcements")
   ]);
-  for(const r of [countR,usersR,activityR,trendsR,growthR])if(r.error)throw r.error;
+  for(const r of [countR,usersR,activityR,trendsR,growthR,progressR,securityR,announcementsR])if(r.error)throw r.error;
   users=usersR.data||[];activity=activityR.data||[];trends=trendsR.data||[];growth=growthR.data||[];
+  progressRows=progressR.data||[];securityAlerts=securityR.data||[];announcements=announcementsR.data||[];
+  activityHasMore=activity.length===PAGE_SIZE;
   $("user-total").textContent=Number(countR.data||0).toLocaleString();
   const sevenAgo=Date.now()-7*86400000;
   $("active-total").textContent=users.filter(u=>u.last_sign_in_at&&new Date(u.last_sign_in_at).getTime()>=sevenAgo).length.toLocaleString();
   $("weekly-logins").textContent=trends.slice(-7).reduce((sum,x)=>sum+Number(x.logins||0),0).toLocaleString();
-  renderUsers();renderActivity();renderChart("activity-chart",trends,"logins","logouts");renderChart("growth-chart",growth,"new_users",null);
+  renderUsers();renderActivity();renderProgress();renderSecurity();renderAnnouncements();
+  renderChart("activity-chart",trends,"logins","logouts");renderChart("growth-chart",growth,"new_users",null);
   state.hidden=true;contentEl.hidden=false;
  }catch(error){
   $("activity-error").textContent=errorText(error);$("activity-error").hidden=false;
@@ -92,11 +155,24 @@ async function start(){
 $("user-search").addEventListener("input",renderUsers);
 $("user-role-filter").addEventListener("change",renderUsers);
 $("user-status-filter").addEventListener("change",renderUsers);
+$("progress-search").addEventListener("input",renderProgress);
 $("activity-type").addEventListener("change",renderActivity);
 $("activity-user-search").addEventListener("input",renderActivity);
 $("activity-range").addEventListener("change",renderActivity);
-$("export-activity").addEventListener("click",exportCsv);
+$("export-activity").addEventListener("click",exportActivity);
+$("export-progress").addEventListener("click",exportProgress);
+$("print-report").addEventListener("click",()=>window.print());
 $("refresh-activity").addEventListener("click",loadDashboard);
+$("load-older-activity").addEventListener("click",loadOlderActivity);
+$("announcement-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Posting…";
+ try{
+  await saveAnnouncement(null,$("announcement-title").value,$("announcement-body").value,$("announcement-active").checked);
+  event.currentTarget.reset();$("announcement-active").checked=true;
+ }catch(error){$("announcement-error").textContent="Could not save announcement: "+errorText(error);$("announcement-error").hidden=false}
+ finally{button.disabled=false;button.textContent="Post announcement"}
+});
 $("admin-signout").addEventListener("click",async()=>{
  const button=$("admin-signout");button.disabled=true;
  try{await client.rpc("log_my_auth_activity",{p_event_type:"logout"});await client.auth.signOut();location.replace("./")}
