@@ -103,15 +103,15 @@ async function submit(e){
 async function verify(){
   const id=++sequence;
   try{
-    // Restore the persisted browser session first, then validate it with Supabase.
-    const {data:sessionData,error:sessionError}=await auth.auth.getSession();
+    // Restore the cached session locally so a temporary network failure cannot
+    // make a valid signed-in browser look logged out during reload.
+    const {data,error}=await auth.auth.getSession();
     if(id!==sequence||mode==="update")return;
-    if(sessionError)throw sessionError;
-    if(!sessionData?.session){block();return;}
-    const {data,error}=await auth.auth.getUser();
-    if(id!==sequence||mode==="update")return;
-    if(error||!data?.user){block();return;}
-    allow(data.user);
+    if(error)throw error;
+    const user=data?.session?.user;
+    if(!user){block();return;}
+    // Supabase RLS and authenticated requests enforce access to private data.
+    allow(user);
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
