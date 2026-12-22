@@ -36,6 +36,32 @@
         <p id="users-empty" class="empty-state" hidden>No users match those filters.</p>
       </section>
       <section class="panel">
+        <div class="panel-heading activity-heading"><div><span class="eyebrow">LEARNING OVERVIEW</span><h2>User progress</h2><p>Completion totals from synced checklist data. Personal notes are not shown.</p></div><div class="panel-actions"><button id="export-progress" type="button">↓ Export CSV</button><button id="print-report" type="button">Print / Save PDF</button></div></div>
+        <div class="filters"><label class="search-field"><span>Search email</span><input id="progress-search" type="search" placeholder="Filter progress by email"></label></div>
+        <div class="table-wrap"><table><thead><tr><th>User</th><th>Completed</th><th>Total</th><th>Progress</th><th>Last synced</th></tr></thead><tbody id="progress-rows"></tbody></table></div>
+        <p id="progress-empty" class="empty-state" hidden>No synced progress matches that email.</p>
+        <p id="progress-error" class="error-state" hidden></p>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">SECURITY MONITOR</span><h2>Unusual activity alerts</h2><p>Flags rapid successful sign-ins and high activity bursts.</p></div><span id="security-count" class="count-label"></span></div>
+        <div class="table-wrap"><table><thead><tr><th>User</th><th>Alert</th><th>Details</th><th>Date and time</th></tr></thead><tbody id="security-rows"></tbody></table></div>
+        <p id="security-empty" class="empty-state" hidden>No unusual activity was flagged in the last 7 days.</p>
+        <p id="security-error" class="error-state" hidden></p>
+        <p class="admin-note">These alerts are heuristic and cover activity recorded by this website. Failed password attempts require trusted Supabase server-side auth logs and are not inferred from browser reports.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">ANNOUNCEMENTS</span><h2>Post an update</h2><p>Active announcements appear to signed-in users on the website.</p></div></div>
+        <form id="announcement-form" class="announcement-form">
+          <input id="announcement-title" maxlength="120" required placeholder="Announcement title">
+          <textarea id="announcement-body" maxlength="2000" required rows="3" placeholder="Write a short update for users"></textarea>
+          <label class="announce-active"><input id="announcement-active" type="checkbox" checked> Publish now</label>
+          <button type="submit">Post announcement</button>
+        </form>
+        <div id="announcement-rows" class="announcement-list"></div>
+        <p id="announcement-empty" class="empty-state" hidden>No announcements yet.</p>
+        <p id="announcement-error" class="error-state" hidden></p>
+      </section>
+      <section class="panel">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Events are recorded after the admin SQL is installed.</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
         <div class="filters activity-filters">
           <label class="search-field"><span>User email</span><input id="activity-user-search" type="search" placeholder="Filter activity by email"></label>
@@ -46,6 +72,7 @@
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Activity</th><th>Page</th><th>Action</th><th>Date and time</th></tr></thead><tbody id="activity-rows"></tbody></table></div>
         <p id="activity-empty" class="empty-state" hidden>No activity matches those filters.</p>
         <p id="activity-error" class="error-state" hidden></p>
+        <div class="activity-pagination"><span id="activity-loaded">Showing latest events</span><button id="load-older-activity" type="button">Load older activity</button></div>
       </section>
       <p class="admin-note">“Active” means at least one sign-in in the previous 7 days. Disabled website access is enforced by the site’s Supabase access check; the account is not deleted from Supabase Auth. Times use your browser’s local timezone.</p>
     </section>
