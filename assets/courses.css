@@ -1,0 +1,22 @@
+.course-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:20px 0 16px}
+.course-toolbar input{width:min(460px,100%);background:#fff}
+.course-count{font-size:13px;font-weight:700;color:#60728b}
+.course-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;align-items:stretch}
+.course-tile{min-width:0;overflow:hidden;background:#fff;border:1px solid #e4e7ed;border-radius:3px;box-shadow:0 4px 14px rgba(30,43,66,.09);display:flex;flex-direction:column}
+.course-tile[hidden]{display:none}
+.course-cover{position:relative;aspect-ratio:1.75;background-image:url("course-covers.png");background-repeat:no-repeat;background-size:500% auto;background-position:var(--cover-x) var(--cover-y);background-color:#39b4a9}
+.course-badge{position:absolute;top:14px;left:14px;padding:4px 10px;border-radius:999px;background:#df5362;color:#fff;font-size:12px;font-weight:750;letter-spacing:.02em}
+.course-tile-body{display:flex;flex:1;flex-direction:column;padding:16px 17px 14px}
+.course-tile h2{margin:0 0 12px;text-align:center;color:#3775a5;font-size:16px;line-height:1.45;min-height:46px}
+.course-more{margin:0 0 12px;padding:0;border:0;background:transparent}
+.course-more summary{color:#536780;font-size:13px}
+.course-more p{font-size:13px;margin:10px 0;color:#536780}
+.course-more textarea{display:block;width:100%;min-height:62px;margin-top:8px;resize:vertical}
+.course-links{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
+.course-links a,.course-links button{font-size:12px}
+.course-links button{padding:8px 10px}
+.course-progress{margin-top:10px}
+.course-progress label{justify-content:center;border:0;padding:6px 0 0;font-size:13px}
+@media(max-width:1150px){.course-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.course-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media(max-width:560px){.course-card-grid{grid-template-columns:1fr}.course-cover{aspect-ratio:1.8}.course-toolbar{align-items:stretch;flex-direction:column}}
