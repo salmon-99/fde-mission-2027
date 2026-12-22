@@ -97,3 +97,14 @@ The upload button shows a busy state; Supabase's standard JavaScript upload API 
 Browser hosted on GitHub Pages → Supabase Auth → private Storage bucket + PostgreSQL table (RLS enabled).
 
 No custom Node.js or Spring Boot server is needed. Apply `supabase/readiness-progress.sql` once to enable cross-device progress sync; all other features continue to work locally without that migration.
+
+
+## 10. New study features
+
+- The **AI Quiz Generator** uses Ollama at `127.0.0.1:11434` on the computer running the browser. Install/start Ollama and download a model as described in [LOCAL_AI_SETUP.md](LOCAL_AI_SETUP.md). AI quiz generation is unavailable until Ollama is running.
+- The **Study Streak Calendar** reads completed study activity from the website's progress data.
+- **Interview voice input** is optional and browser-dependent. The browser speech service may process microphone audio. Only the resulting transcript is saved by this feature, in local browser storage.
+- **Application follow-up reminders** require clicking the opt-in button on the Applications page and granting notification permission. Checks run only while the website is open; this is not a background email or phone reminder service.
+- In **Settings**, export a JSON progress backup or restore one. Restore replaces the progress in the current browser, so export first if you need a copy of its current state.
+
+Generated quiz attempts are included in cross-device progress sync after applying `supabase/readiness-progress.sql`. Application records, resume text and interview transcripts stay local to the browser.
