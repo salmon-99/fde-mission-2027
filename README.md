@@ -79,3 +79,8 @@ Planner, roadmap, readiness, course notes, calendar items and revision schedules
 - **Progress backup and restore:** Use Settings to download a JSON backup or restore one. Restore replaces the progress currently saved in this browser.
 
 Generated quiz attempts sync across devices after applying `supabase/readiness-progress.sql`. Application details, resume text and interview transcripts remain in browser storage.
+
+
+## Admin dashboard
+
+The allowlisted administrator account `salmonpamidi57@gmail.com` sees an **Admin dashboard** link after signing in. It displays the registered Supabase account count and recent sign-in/sign-out events. Apply [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql) once in the Supabase SQL Editor to enable protected counts and activity logging. The SQL restricts admin data to the allowlisted email; regular users can only create their own sign-in/sign-out events. Events are recorded after setup is applied.
