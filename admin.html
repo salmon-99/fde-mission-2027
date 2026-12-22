@@ -36,6 +36,16 @@
         <p id="users-empty" class="empty-state" hidden>No users match those filters.</p>
       </section>
       <section class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">ACCOUNT MANAGEMENT</span><h2>Add a user</h2><p>Send an email invitation to create a new account.</p></div></div>
+        <form id="add-user-form" class="add-user-form">
+          <label>Name<input id="new-user-name" name="name" maxlength="80" required placeholder="User name"></label>
+          <label>Email<input id="new-user-email" name="email" type="email" maxlength="254" required placeholder="user@example.com"></label>
+          <label>Role<select id="new-user-role" name="role"><option value="student">Student</option><option value="admin">Admin</option></select></label>
+          <button id="add-user-submit" type="submit">Send invite</button>
+        </form>
+        <p id="add-user-message" class="empty-state" aria-live="polite"></p>
+      </section>
+      <section class="panel">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">LEARNING OVERVIEW</span><h2>User progress</h2><p>Completion totals from synced checklist data. Personal notes are not shown.</p></div><div class="panel-actions"><button id="export-progress" type="button">↓ Export CSV</button><button id="print-report" type="button">Print / Save PDF</button></div></div>
         <div class="filters"><label class="search-field"><span>Search email</span><input id="progress-search" type="search" placeholder="Filter progress by email"></label></div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Completed</th><th>Total</th><th>Progress</th><th>Last synced</th></tr></thead><tbody id="progress-rows"></tbody></table></div>
