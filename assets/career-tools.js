@@ -207,6 +207,18 @@
     const card = el("section", "", "card fde-career-card");
     card.append(el("h2", "Live preview"));
     const preview = el("article", "", "fde-resume-paper");
+    const templateLabel=el("label","Resume template ");
+    const template=el("select");
+    for(const style of ["Classic","Executive","Modern"])template.append(el("option",style));
+    if(["Classic","Executive","Modern"].includes(draft.template))template.value=draft.template;
+    preview.dataset.template=template.value;
+    template.onchange=()=>{
+      preview.dataset.template=template.value;
+      draft.template=template.value;
+      if(!save(versionKey,draft))status.textContent="Unable to save template.";
+    };
+    templateLabel.append(template);
+    bar.prepend(templateLabel);
     preview.setAttribute("aria-label", "Resume preview");
     const inputs = new Map();
     function value(key) { return typeof draft[key] === "string" ? draft[key].trim() : ""; }

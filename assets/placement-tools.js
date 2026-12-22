@@ -70,11 +70,19 @@ async function simulator(root){
   const review=action("Get feedback",async()=>{
     if(!answer.value.trim())throw Error("Enter your answer first.");
     start.disabled=true;
-    try{feedback.textContent=await generate("Act as an interviewer. Review accuracy, structure and clarity. Give one strength and one concrete improvement. Question: "+question.textContent+" Answer: "+answer.value);}
+    try{
+      const report=await generate("Act as an interviewer. Give a practice score out of 100, then explain accuracy, structure, clarity, strengths, and two specific improvements. Question: "+question.textContent+" Answer: "+answer.value);
+      if(!root.isConnected)return;
+      feedback.textContent=report;
+      const history=state.interviewReports ||= [];
+      history.unshift({date:day(),round:topic.value,question:question.textContent,feedback:report});
+      state.interviewReports=history.slice(0,30);
+      save();
+    }
     finally{start.disabled=false;}
   });
   root.append(start,action("Local AI setup",()=>navigate("Local AI Assistant")),status,question,response);
-  response.append(review,feedback);
+  response.append(review,feedback,action("Interview reports",()=>navigate("Interview Reports")));
 }
 function heatmap(root){
   const grid=node("div",null,"activity-grid");
@@ -421,6 +429,7 @@ async function profile(root){
   root.append(node("p","Your assigned mentor can see your name, skills and practice summary."),form,status);
 }
 async function mentors(root){
+  await mentorTasks(root);
   const rows=checked(await db.rpc("mentor_student_summary"));
   if(!rows.length)root.append(node("p","No students assigned. Administrators can assign students in the admin dashboard."));
   else table(root,["Student","Skills","Problems solved","Quizzes","Last progress update"],rows.map(r=>[r.student,r.skills,r.completed,r.attempts,r.updated_at?new Date(r.updated_at).toLocaleString():"—"]));
@@ -515,7 +524,258 @@ function install(root){
     });
   }else offline.textContent="This browser does not support offline storage.";
 }
+async function attendance(root){
+  const records=checked(await db.rpc("placement_attendance"));
+  const days=new Set(records.map(row=>row.attendance_day));
+  root.append(node("h3","Sign-in attendance · "+days.size+" days"),node("p","One entry per student per day, based on site sign-ins in India time."));
+  const search=field(root,"Filter by date or student","search");
+  const results=node("section");
+  function draw(){
+    results.replaceChildren();
+    const rows=records.filter(r=>(r.student+" "+r.attendance_day).toLowerCase().includes(search.value.toLowerCase()));
+    table(results,["Student","Date"],rows.map(row=>[row.student,row.attendance_day]));
+  }
+  search.oninput=draw;root.append(results);draw();
+}
+async function mentorTasks(root){
+  const students=checked(await db.rpc("assigned_students"));
+  const notes=checked(await db.from("mentor_notes").select("*").order("due_on"));
+  root.append(node("h3","Feedback and assigned tasks"));
+  if(students.length){
+    const student=field(root,"Assigned student","select");
+    students.forEach(row=>student.append(new Option(row.label,row.id)));
+    const feedback=field(root,"Feedback","textarea"),task=field(root,"Next task"),due=field(root,"Due date","date");
+    due.min=day();
+    root.append(action("Send feedback and assign task",async()=>{
+      if(!task.value.trim()||!feedback.value.trim()||!due.value||!due.checkValidity())throw Error("Add feedback, a task and a valid due date.");
+      checked(await db.from("mentor_notes").insert({student_id:student.value,feedback:feedback.value.trim(),task:task.value.trim(),due_on:due.value}));
+      mount();
+    }));
+  }
+  if(!notes.length)root.append(node("p","No feedback yet."));
+  for(const note of notes){
+    const card=node("article");
+    const mine=note.student_id===account;
+    const label=mine?"My task":students.find(s=>s.id===note.student_id)?.label;
+    card.append(node("strong",label+" · "+note.due_on+" · "+(note.done?"Completed":"Pending")),node("p",note.feedback),node("p",note.task));
+    if(mine)card.append(action(note.done?"Reopen task":"Mark done",async()=>{
+      checked(await db.from("mentor_notes").update({done:!note.done}).eq("id",note.id));mount();
+    }));
+    root.append(card);
+  }
+}
+async function groups(root){
+  const groups=checked(await db.from("study_circles").select("*").order("name"));
+  const joined=checked(await db.from("circle_members").select("circle_id"));
+  const links=checked(await db.from("circle_links").select("*"));
+  const name=field(root,"New study group");
+  root.append(node("p","Any signed-in student can join. Members can share HTTPS resource links."),action("Create and join",async()=>{
+    const group=checked(await db.from("study_circles").insert({name:name.value.trim()}).select("id").single());
+    checked(await db.from("circle_members").insert({circle_id:group.id}));mount();
+  }));
+  for(const group of groups){
+    const card=node("article");
+    const member=joined.some(m=>m.circle_id===group.id);
+    card.append(node("h3",group.name),action(member?"Leave":"Join",async()=>{
+      const memberships=db.from("circle_members");
+      checked(await (member?memberships.delete().eq("circle_id",group.id):memberships.insert({circle_id:group.id})));mount();
+    }));
+    if(member){
+      for(const item of links.filter(l=>l.circle_id===group.id)){
+        const link=node("a",item.title);link.href=item.url;
+        if(link.protocol!=="https:")continue;
+        link.target="_blank";link.rel="noopener noreferrer";
+        card.append(node("br"),link);
+      }
+      const title=field(card,"Resource title"),url=field(card,"HTTPS link","url");
+      card.append(action("Share resource",async()=>{
+        const address=new URL(url.value);
+        if(address.protocol!=="https:"||!title.value.trim())throw Error("Enter a title and an HTTPS address.");
+        checked(await db.from("circle_links").insert({circle_id:group.id,title:title.value.trim(),url:address.href}));mount();
+      }));
+    }
+    root.append(card);
+  }
+}
+
+async function contests(root){
+  root.append(node("h3","Live coding contests"));
+  if(admin){
+    const title=field(root,"Contest title"),problem=field(root,"Exercise","select",exercises.slice(0,3).map(item=>item[0]));
+    const start=field(root,"Start in local time","datetime-local"),duration=field(root,"Duration in minutes","number");
+    duration.value=30;duration.min=1;duration.max=240;
+    root.append(action("Schedule contest",async()=>{
+      const time=Date.parse(start.value);
+      if(!title.value.trim()||!Number.isFinite(time)||!duration.value||!duration.checkValidity())throw Error("Check title, start and duration.");
+      checked(await db.from("live_challenges").insert({title:title.value.trim(),exercise:problem.selectedIndex,starts_at:new Date(time).toISOString(),ends_at:new Date(time+60000*Number(duration.value)).toISOString()}));mount();
+    }));
+  }
+  const rows=checked(await db.from("live_challenges").select("*").order("starts_at",{ascending:false}).limit(30));
+  if(!rows.length)root.append(node("p","No contests scheduled yet."));
+  for(const contest of rows){
+    const card=node("article"),clock=node("p"),panel=node("section"),board=node("section");
+    const start=Date.parse(contest.starts_at),end=Date.parse(contest.ends_at);
+    const [prompt,tests]=exercises[contest.exercise];
+    card.append(node("h3",contest.title),node("p",new Date(start).toLocaleString()+" · "+prompt),clock,panel,board);
+    root.append(card);
+    async function rankings(){
+      const result=await db.from("challenge_entries").select("nickname,score,submitted_at").eq("challenge_id",contest.id).order("score",{ascending:false}).order("submitted_at");
+      board.replaceChildren();
+      if(result.error){board.textContent=result.error.message;return;}
+      table(board,["Rank","Nickname","Checks passed"],result.data.map((row,i)=>[i+1,row.nickname,row.score+"/3"]));
+    }
+    let started=false;
+    function tick(){
+      const now=Date.now();
+      if(now>=end){panel.hidden=true;clock.textContent="Contest ended";return false;}
+      clock.textContent=(now<start?"Starts in ":"Remaining ")+Math.ceil(((now<start?start:end)-now)/1000)+" seconds";
+      if(now>=start&&!started&&!admin){
+        started=true;
+        panel.append(node("p","One submission. Rankings use returned values, then submission time. Your nickname and score are visible to participants."));
+        const alias=field(panel,"Nickname"),editor=field(panel,"JavaScript","textarea");
+        alias.maxLength=32;editor.value="function solve(input) {\n  return input;\n}";
+        panel.append(action("Submit solution",async()=>{
+          if(alias.value.trim().length<2)throw Error("Use at least two characters.");
+          const outputs=await runExercise(editor.value,tests.map(test=>test[0]));
+          const points=checked(await db.rpc("submit_live_challenge",{p_id:contest.id,p_name:alias.value,p_results:outputs}));
+          panel.replaceChildren(node("p","Submitted · "+points+"/3 checks passed"));await rankings();
+        }));
+      }
+      return true;
+    }
+    rankings();
+    if(tick()){
+      let last=Date.now();
+      const timer=setInterval(()=>{
+        if(!card.isConnected){clearInterval(timer);return;}
+        const active=tick();
+        if(!active||Date.now()-last>=15000){last=Date.now();rankings();}
+        if(!active)clearInterval(timer);
+      },1000);
+    }
+  }
+}
+function pipeline(root){
+  const stages=["Saved","Applied","Assessment","Interview","Offer","Rejected"];
+  const board=node("div",null,"job-board");
+  root.append(action("Add or edit applications",()=>navigate("Application Tracker")),board);
+  const jobs=state.jobs||[];
+  function move(index,status){
+    if(!Number.isInteger(index)||!jobs[index])return;
+    jobs[index].status=status;save();mount();
+  }
+  for(const stage of [...new Set([...stages,...jobs.map(j=>j.status||"Saved")])]){
+    const column=node("section");
+    const cards=jobs.map((job,index)=>({job,index})).filter(({job})=>(job.status||"Saved")===stage);
+    column.append(node("h3",stage+" · "+cards.length));
+    column.ondragover=event=>event.preventDefault();
+    column.ondrop=event=>{
+      event.preventDefault();
+      const id=event.dataTransfer.getData("application/x-fde-job");
+      if(id)move(Number(id),stage);
+    };
+    for(const {job,index} of cards){
+      const card=node("article");
+      card.draggable=true;card.ondragstart=e=>e.dataTransfer.setData("application/x-fde-job",String(index));
+      card.append(node("strong",job.company),node("p",job.role));
+      const select=field(card,"Move to","select",[...new Set([stage,...stages])]);
+      select.onchange=()=>move(index,select.value);
+      column.append(card);
+    }
+    board.append(column);
+  }
+}
+function performanceView(root){
+  const recent=new Set(),prior=new Set();
+  for(let i=0;i<14;i++){
+    const date=new Date();date.setDate(date.getDate()-i);(i<7?recent:prior).add(day(date));
+  }
+  const activity=state.codingActivity||{};
+  const metrics=[
+    ["Problems practiced across days",days=>[...days].reduce((n,key)=>n+(activity[key]?.length||0),0)],
+    ["Daily challenges",days=>[...days].filter(key=>state.challengeDays?.[key]).length],
+    ["Timed mocks",days=>(state.codingMock?.history||[]).filter(item=>days.has(day(new Date(item.finishedAt)))).length],
+    ["AI interview reports",days=>(state.interviewReports||[]).filter(item=>days.has(item.date)).length]
+  ];
+  root.append(node("p","Last seven days including today compared with the preceding seven. Counts use saved practice history."));
+  for(const [title,count] of metrics){
+    const current=count(recent),previous=count(prior);
+    const card=node("article");card.append(node("strong",title));
+    for(const [label,value] of [["Current",current],["Previous",previous]]){
+      const meter=node("progress");meter.max=Math.max(1,current,previous);meter.value=value;
+      meter.setAttribute("aria-label",label+" "+title);
+      card.append(node("p",label+" · "+value),meter);
+    }
+    root.append(card);
+  }
+  root.append(action("Weekly printable report",()=>navigate("Weekly Progress")));
+}
+function reports(root){
+  const history=state.interviewReports||[];
+  root.append(action("Start AI interview",()=>navigate("AI Interview Simulator")));
+  if(!history.length)root.append(node("p","Request feedback in the AI Interview Simulator to save your first report."));
+  for(const item of history){
+    const card=node("article");
+    card.append(node("h3",item.date+" · "+item.round),node("p",item.question),node("p",item.feedback));
+    root.append(card);
+  }
+}
+async function advancedSearch(root){
+  const input=field(root,"Search courses, materials, companies and questions","search");
+  const results=node("div");root.append(results);
+  const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
+  for(const name of ["TCS","Amazon","Microsoft","Infosys"])records.push(["Company",name,"","Company Prep"]);
+  function draw(){
+    results.replaceChildren();
+    const query=input.value.trim().toLowerCase();
+    if(!query)return;
+    const matches=records.filter(row=>row.join(" ").toLowerCase().includes(query));
+    results.append(node("p",matches.length+" results"));
+    for(const [kind,title,description,target] of matches.slice(0,80)){
+      const card=node("article");
+      card.append(node("strong",kind+" · "+title),node("p",description),action("Open "+target,()=>navigate(target)));
+      results.append(card);
+    }
+  }
+  input.oninput=draw;
+  const sources=await Promise.allSettled([
+    db.from("study_materials").select("title,subject"),
+    db.from("placement_drives").select("company,role").eq("published",true),
+    fetch("questions.html").then(response=>response.text())
+  ]);
+  for(const [index,result] of sources.entries()){
+    if(result.status==="rejected"||result.value.error){root.append(node("p",["Materials","Drives","Questions"][index]+" unavailable."));continue;}
+    if(index===0)for(const row of result.value.data)records.push(["Material",row.title,row.subject,"Study Materials"]);
+    if(index===1)for(const row of result.value.data)records.push(["Company",row.company,row.role,"Placement Drives"]);
+    if(index===2){
+      const doc=new DOMParser().parseFromString(result.value,"text/html");
+      for(const item of doc.querySelectorAll("details"))records.push(["Question",item.closest("section").querySelector("h2").textContent,item.querySelector("summary").textContent,"Company Questions"]);
+    }
+  }
+  draw();
+}
+function appearance(root){
+  const palette=field(root,"Theme","select",["Light","Dark","Ocean","Plum"]);
+  const font=field(root,"Font","select",["System","Arial","Georgia","Verdana"]);
+  const size=field(root,"Text size","select",["Standard","Large","Extra large"]);
+  palette.value=state.theme==="dark"?(state.palette||"Dark"):"Light";
+  font.value=state.displayFont||"System";size.value=state.displaySize||"Standard";
+  root.append(action("Apply appearance",()=>{
+    state.theme=palette.value==="Light"?"light":"dark";
+    state.palette=palette.value;state.displayFont=font.value;state.displaySize=size.value;
+    applyTheme();save();
+  }));
+}
+
 const views={
+  "Interview Reports":reports,
+  "Live Contests":contests,
+  "Attendance":attendance,
+  "My Performance":performanceView,
+  "Application Pipeline":pipeline,
+  "Study Groups":groups,
+  "Advanced Search":advancedSearch,
+  "Appearance":appearance,
   "Coding Playground":root=>playground(root),
   "Daily Challenge":root=>playground(root,true),
   "Company Questions":questions,
@@ -545,8 +805,16 @@ function mount(){
   }
   if(view!==simulator)root.append(action("Refresh",mount));
   if(admin){
-    const panel=node("section");root.append(panel);
-    controls(panel).catch(error=>panel.append(node("p",error.message)));
+    for(const [title,renderPanel] of [["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+      const panel=node("details");
+      panel.append(node("summary",title));
+      root.append(panel);
+      panel.ontoggle=()=>{
+        if(!panel.open||panel.dataset.loaded)return;
+        panel.dataset.loaded="true";
+        renderPanel(panel).catch(error=>panel.append(node("p",error.message)));
+      };
+    }
   }
   Promise.resolve(view(root)).catch(error=>root.append(node("p",error.message)));
 }

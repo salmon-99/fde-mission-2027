@@ -1,0 +1,18 @@
+@media screen{
+  body,button,input,select,textarea{font-family:var(--user-font,system-ui)}
+  body,main .card,main .placement-tools,main input,main select,main textarea{font-size:var(--user-size,15px)}
+  html[data-palette="Ocean"]{--night:#07212b;--surface:#103745;--highlight:#08796f}
+  html[data-palette="Plum"]{--night:#211831;--surface:#342548;--highlight:#7541a7}
+  html[data-palette]:not([data-palette=""]) body,html[data-palette]:not([data-palette=""]) aside{background:var(--night)!important;color:#edf6ff!important}
+  html[data-palette]:not([data-palette=""]) main :is(.card,.hero,.job-board section){background:var(--surface)!important;color:#edf6ff!important}
+  html[data-palette]:not([data-palette=""]) :is(nav button.active,main button:not(.danger)){background-color:var(--highlight)!important;color:white}
+}
+.job-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(225px,1fr);overflow:auto;gap:14px;padding:14px 0}
+.job-board section{border:1px solid #94a3b866;border-radius:12px;min-height:210px;padding:12px}
+.job-board article{cursor:grab;padding:12px;border-radius:9px;background:#7d9eb417;margin:10px 0}
+.job-board select{width:100%}
+.fde-resume-paper[data-template="Executive"]{font-family:Georgia,serif}
+.fde-resume-paper[data-template="Executive"] :is(h2,.fde-resume-headline,.fde-resume-meta){text-align:center}
+.fde-resume-paper[data-template="Executive"] h3{border-bottom:3px double #5a534c;text-transform:uppercase;letter-spacing:.09em}
+.fde-resume-paper[data-template="Modern"] h2{border-left:6px solid #087e80;padding-left:12px;font-size:1.75rem;color:#15526b}
+.fde-resume-paper[data-template="Modern"] h3{color:#07656a;letter-spacing:.06em;border-bottom:2px solid #3aa0a4}
