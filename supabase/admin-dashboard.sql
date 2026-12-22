@@ -667,6 +667,8 @@ declare
   v_payload jsonb;
   v_completed integer;
   v_total integer;
+  v_ready_completed integer;
+  v_ready_total integer;
 begin
   if auth.uid() is null then raise exception 'Sign-in required'; end if;
   select p.payload into v_payload
@@ -680,19 +682,14 @@ begin
          then v_payload -> 'checks' else '{}'::jsonb end
   ) item;
 
-  declare
-    v_ready_completed integer;
-    v_ready_total integer;
-  begin
-    select count(*) filter (where item.value = 'true'::jsonb), count(*)
-    into v_ready_completed, v_ready_total
-    from jsonb_each(
-      case when jsonb_typeof(v_payload -> 'readinessChecks') = 'object'
-           then v_payload -> 'readinessChecks' else '{}'::jsonb end
-    ) item;
-    v_completed := coalesce(v_completed, 0) + coalesce(v_ready_completed, 0);
-    v_total := coalesce(v_total, 0) + coalesce(v_ready_total, 0);
-  end;
+  select count(*) filter (where item.value = 'true'::jsonb), count(*)
+  into v_ready_completed, v_ready_total
+  from jsonb_each(
+    case when jsonb_typeof(v_payload -> 'readinessChecks') = 'object'
+         then v_payload -> 'readinessChecks' else '{}'::jsonb end
+  ) item;
+  v_completed := coalesce(v_completed, 0) + coalesce(v_ready_completed, 0);
+  v_total := coalesce(v_total, 0) + coalesce(v_ready_total, 0);
 
   insert into public.user_progress_snapshots(user_id, snapshot_day, completed_items, total_items, updated_at)
   values (auth.uid(), current_date, coalesce(v_completed, 0), coalesce(v_total, 0), now())
