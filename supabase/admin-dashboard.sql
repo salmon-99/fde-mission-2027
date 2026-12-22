@@ -882,3 +882,37 @@ grant execute on function public.admin_inactive_users(integer) to authenticated;
 grant execute on function public.get_active_announcements() to authenticated;
 grant execute on function public.mark_announcement_read(bigint) to authenticated;
 grant execute on function public.admin_announcement_read_counts() to authenticated;
+
+
+create or replace function public.admin_overdue_daily_tasks(p_days integer default 30)
+returns table(user_email text, overdue_items bigint, oldest_due_date text)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_days integer := greatest(1, least(coalesce(p_days, 30), 365));
+begin
+  if not public.is_fde_admin() then raise exception 'Admin access required'; end if;
+
+  return query
+    select coalesce(u.email, '')::text,
+           count(*)::bigint,
+           min(substring(item.key from 2 for 10))
+    from public.user_progress p
+    join auth.users u on u.id = p.user_id
+    cross join lateral jsonb_each(
+      case when jsonb_typeof(p.payload -> 'checks') = 'object'
+           then p.payload -> 'checks' else '{}'::jsonb end
+    ) item
+    where item.key ~ '^d[0-9]{4}-[0-9]{2}-[0-9]{2}[0-9]+$'
+      and item.value = 'false'::jsonb
+      and substring(item.key from 2 for 10) < current_date::text
+      and substring(item.key from 2 for 10) >= (current_date - v_days)::text
+    group by u.id, u.email
+    order by min(substring(item.key from 2 for 10)) asc;
+end;
+$$;
+revoke all on function public.admin_overdue_daily_tasks(integer) from public, anon;
+grant execute on function public.admin_overdue_daily_tasks(integer) to authenticated;
