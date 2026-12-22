@@ -32,3 +32,8 @@ html.fde-authenticated #fde-auth-gate{display:none!important}
 .fde-announcement p{margin:0;font-size:13px;white-space:pre-wrap}
 html[data-theme="dark"] .fde-announcement{background:#192847;border-color:#314a79;color:#e4edff}
 @media print{.fde-announcements{display:none!important}}
+
+.fde-announcement{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.fde-announcement-read{border:1px solid #bdcafa;border-radius:8px;background:#fff;color:#385bcb;padding:7px 10px;font:inherit;font-size:11px;font-weight:750;white-space:nowrap;cursor:pointer}
+.fde-announcement-read:disabled{color:#6b7a91;border-color:#d9e0ec;background:#f7f9fc;cursor:default}
+@media(max-width:650px){.fde-announcement{flex-direction:column}.fde-announcement-read{align-self:flex-start}}
