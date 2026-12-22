@@ -18,7 +18,12 @@ create table if not exists public.study_materials (
   created_at timestamptz not null default now(),
   constraint correct_owner_path check (storage_path like owner_id::text || '/%')
 );
+revoke all privileges on table public.study_materials from anon;
 grant select, insert, delete on table public.study_materials to authenticated;
+
+drop policy if exists "Signed-in users can read study materials" on public.study_materials;
+drop policy if exists "Users can read study materials" on public.study_materials;
+drop policy if exists "Admin manages study materials" on public.study_materials;
 
 create index if not exists study_materials_owner_created_at_idx
   on public.study_materials (owner_id, created_at desc);
