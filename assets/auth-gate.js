@@ -9,7 +9,7 @@ const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
 const auth=valid?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 const gate=document.getElementById("fde-auth-gate");
 const ADMIN_EMAIL="salmonpamidi57@gmail.com";
-async function recordActivity(eventType){if(!auth)return;try{await auth.rpc("log_my_auth_activity",{event_type:eventType});}catch(error){console.warn("Auth activity logging is unavailable until admin-dashboard.sql is applied.",error);}}
+async function recordActivity(eventType){if(!auth)return;try{await auth.rpc("log_my_auth_activity",{p_event_type:eventType});}catch(error){console.warn("Auth activity logging is unavailable until admin-dashboard.sql is applied.",error);}}
 let mode="signin",message="",isError=false,pending=false,identity=null,sequence=0;
 const escapeText=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const notice=(m,bad=false)=>{message=m;isError=bad;paint();};
@@ -22,7 +22,7 @@ function block(){
   const identityEl=document.getElementById("fde-auth-identity");if(identityEl)identityEl.remove();
   paint();
 }
-function allow(user){
+function allow(user,isAdmin=false){
   if(!user){block();return;}
   identity=user;
   document.documentElement.classList.add("fde-authenticated");
@@ -43,7 +43,7 @@ function allow(user){
       });
       bar.appendChild(btn);
     }
-    if(String(user.email||"").toLowerCase()===ADMIN_EMAIL){
+    if(isAdmin || String(user.email||"").toLowerCase()===ADMIN_EMAIL){
       if(!document.getElementById("fde-admin-dashboard-link")){
         const link=document.createElement("a");link.id="fde-admin-dashboard-link";link.className="fde-logout";link.href="admin.html";link.textContent="Admin dashboard";link.title="View registered users and recent sign-in activity";bar.appendChild(link);
       }
@@ -119,8 +119,23 @@ async function verify(){
     if(error)throw error;
     const user=data?.session?.user;
     if(!user){block();return;}
-    // Supabase RLS and authenticated requests enforce access to private data.
-    allow(user);
+    // Check website role and enabled status through a restricted Supabase RPC.
+    let isAdmin=String(user.email||"").toLowerCase()===ADMIN_EMAIL;
+    try{
+      const {data:accessData,error:accessError}=await auth.rpc("get_my_account_access");
+      if(accessError)throw accessError;
+      const access=Array.isArray(accessData)?accessData[0]:accessData;
+      if(access){
+        if(!access.is_enabled){
+          sequence++;await auth.auth.signOut();block();message="Website access for this account is disabled. Contact the administrator.";isError=true;paint();return;
+        }
+        isAdmin=Boolean(access.is_admin);
+      }
+    }catch(accessError){
+      // Keep existing sign-in usable before the optional admin-dashboard SQL has been applied.
+      console.warn("Admin access controls are unavailable; using the standard signed-in view.",accessError);
+    }
+    allow(user,isAdmin);
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
