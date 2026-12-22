@@ -565,6 +565,7 @@ async function mentorTasks(root){
   }
 }
 async function groups(root){
+  root.append(action("Open group chat",()=>navigate("Group Chat")));
   const groups=checked(await db.from("study_circles").select("*").order("name"));
   const joined=checked(await db.from("circle_members").select("circle_id"));
   const links=checked(await db.from("circle_links").select("*"));
@@ -767,7 +768,272 @@ function appearance(root){
   }));
 }
 
+async function careerAdvisor(root){
+  const profile=checked(await db.from("student_profiles").select("skills,education").maybeSingle());
+  const skills=field(root,"Your skills","textarea");skills.value=profile?.skills||"";
+  const interests=field(root,"What do you enjoy building or solving?","textarea");
+  const status=node("p"),result=node("p");
+  root.append(action("Explore career paths",async()=>{
+    if(!skills.value.trim()||!interests.value.trim())throw Error("Enter your skills and interests.");
+    result.textContent=await generateLocal("Act as a career counselor. Suggest three suitable early-career paths. For each give reasons, missing skills, one portfolio project and a first-week plan. Skills: "+skills.value+" Interests: "+interests.value+" Education: "+(profile?.education||""),status);
+  }),action("Ollama setup",()=>navigate("Local AI Assistant")),status,result);
+}
+async function skillGap(root){
+  const profile=checked(await db.from("student_profiles").select("skills").maybeSingle());
+  const targets={
+    "Java backend":"Java, Spring Boot, SQL, REST, Git, Docker",
+    "MERN developer":"MongoDB, Express, React, Node.js, JavaScript, Git",
+    "AI engineer":"Python, SQL, Machine Learning, PyTorch, Git, Docker",
+    "Forward deployed engineer":"Python, SQL, REST, System design, Docker, Communication",
+    "Custom role":""
+  };
+  const role=field(root,"Target role","select",Object.keys(targets));
+  const have=field(root,"Current skills, comma separated","textarea");
+  have.value=profile?.skills||"";
+  const need=field(root,"Required skills, comma separated","textarea");
+  const result=node("section");
+  const split=text=>text.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);
+  const normalize=text=>text.toLowerCase().replace(/[.\s-]/g,"");
+  function compare(){
+    const known=new Set(split(have.value).map(normalize));
+    const required=[...new Map(split(need.value).map(s=>[normalize(s),s])).values()];
+    const gaps=required.filter(term=>!known.has(normalize(term)));
+    result.replaceChildren(node("h3",(required.length-gaps.length)+" / "+required.length+" skills matched"));
+    if(gaps.length)result.append(node("p","Practice next · "+gaps.join(", ")),action("Open study planner",()=>navigate("AI Study Planner")));
+    else if(required.length)result.append(node("p","All listed skills matched. Add evidence to your resume."));
+  }
+  role.onchange=()=>{need.value=targets[role.value];compare();};
+  have.oninput=need.oninput=compare;root.append(result);role.onchange();
+}
+function focusTimer(root){
+  const owner=account,key="fde.focus."+owner;
+  let data=JSON.parse(localStorage.getItem(key)||"null")||{mode:"Focus",seconds:1500,days:{}};
+  const clock=node("h2"),summary=node("p"),notice=node("p");
+  function store(){localStorage.setItem(key,JSON.stringify(data));}
+  function tick(){
+    if(data.end){
+      data.seconds=Math.max(0,Math.ceil((data.end-Date.now())/1000));
+      if(!data.seconds){
+        if(data.mode==="Focus"){
+          const date=day(new Date(data.end));
+          data.days[date]=(data.days[date]||0)+25;
+          data.mode="Break";data.seconds=300;
+        }else{data.mode="Focus";data.seconds=1500;}
+        delete data.end;store();notice.textContent="Session complete. Start your "+data.mode.toLowerCase()+" when ready.";
+      }
+    }
+    clock.textContent=data.mode+" · "+Math.floor(data.seconds/60)+":"+String(data.seconds%60).padStart(2,"0");
+    toggle.textContent=data.end?"Pause":"Start";
+    const minutes=data.days[day()]||0;
+    summary.textContent="Today · "+Math.floor(minutes/60)+" h "+minutes%60+" min of completed focus time on this device.";
+  }
+  const toggle=action("Start",()=>{
+    tick();
+    if(data.end)delete data.end;else data.end=Date.now()+1000*data.seconds;
+    notice.textContent="";store();tick();
+  });
+  root.append(node("p","25 minutes of focus followed by a 5-minute break."),clock,toggle,action("Reset current session",()=>{
+    delete data.end;data.seconds=data.mode==="Focus"?1500:300;store();tick();
+  }),notice,summary);
+  tick();
+  const timer=setInterval(()=>{
+    if(!root.isConnected||account!==owner){clearInterval(timer);return;}
+    data=JSON.parse(localStorage.getItem(key)||"null")||data;tick();
+  },500);
+}
+function readinessEstimate(root){
+  const scores=(state.readinessAttempts||[]).slice(-5).map(a=>Number(a.score)).filter(n=>n>=0&&n<=100);
+  const solved=Math.min(14,Object.values(state.codingPractice||{}).filter(v=>v===true).length);
+  const drills=(state.codingMock?.history||[]).slice(-5);
+  const average=values=>values.reduce((a,b)=>a+b,0)/values.length;
+  const factors=[
+    ["Readiness quizzes",scores.length?average(scores):null,40,"Placement Readiness"],
+    ["Coding library",100*solved/14,30,"Daily Practice"],
+    ["Timed mock completion",drills.length?average(drills.map(d=>100*d.solved/3)):null,30,"Timed Coding Mock"]
+  ];
+  const total=factors.reduce((sum,[,score,weight])=>sum+(score||0)*weight/100,0);
+  const ready=scores.length&&drills.length;
+  root.append(node("h3",ready?"Practice readiness · "+Math.round(total)+"/100":"Complete a readiness quiz and a timed coding mock to unlock your estimate."),
+    node("p","This practice score uses your latest five attempts per assessment type and the 14-problem library. It does not predict the probability of a job offer."));
+  for(const [label,score,weight,pageName] of factors){
+    const card=node("article");
+    card.append(node("strong",label+" · "+weight+"% weight"),node("p",score===null?"Waiting for an attempt":Math.round(score)+"%"),action(pageName,()=>navigate(pageName)));
+    root.append(card);
+  }
+}
+async function compareCompanies(root){
+  const drives=checked(await db.from("placement_drives").select("*").eq("published",true).order("company"));
+  if(!drives.length){root.append(node("p","No published drives yet."));return;}
+  const picks=node("div",null,"tool-row"),output=node("section");
+  const choices=drives.map((drive,i)=>{
+    const input=field(picks,drive.company+" · "+drive.role,"checkbox");
+    input.checked=i<2;input.onchange=draw;return input;
+  });
+  function draw(){
+    output.replaceChildren();
+    const selected=drives.filter((_,i)=>choices[i].checked);
+    table(output,["Company","Role","Salary","Eligibility","Selection rounds","Deadline"],selected.map(d=>[
+      d.company,d.role,d.salary_range||"Unlisted",[d.eligibility,d.branches,d.graduation_year,d.minimum_cgpa!=null?"CGPA ≥ "+d.minimum_cgpa:""].filter(Boolean).join(" · "),d.selection_rounds||"Unlisted",d.deadline
+    ]));
+  }
+  root.append(picks,output);draw();
+}
+async function notebook(root){
+  const items=checked(await db.from("study_notebook").select("*").order("pinned",{ascending:false}).order("updated_at",{ascending:false}));
+  const subject=field(root,"Subject"),body=field(root,"Note","textarea");
+  let editing=null;
+  const submit=action("Save note",async()=>{
+    if(!body.value.trim()||!subject.value.trim())throw Error("Enter a subject and note.");
+    const values={subject:subject.value.trim(),body:body.value.trim(),updated_at:new Date().toISOString()};
+    const query=db.from("study_notebook");
+    checked(await (editing?query.update(values).eq("id",editing):query.insert(values)));mount();
+  });
+  root.append(submit,action("Clear editor",()=>{editing=null;subject.value=body.value="";submit.textContent="Save note";}));
+  const search=field(root,"Search subject or text","search"),list=node("section");root.append(list);
+  function draw(){
+    list.replaceChildren();
+    for(const item of items.filter(n=>(n.subject+" "+n.body).toLowerCase().includes(search.value.toLowerCase()))){
+      const row=node("article");
+      row.append(node("h3",item.subject),node("p",item.body),action("Edit",()=>{
+        editing=item.id;subject.value=item.subject;body.value=item.body;submit.textContent="Update note";subject.focus();
+      }),action(item.pinned?"Unpin":"Pin",async()=>{
+        checked(await db.from("study_notebook").update({pinned:!item.pinned}).eq("id",item.id));item.pinned=!item.pinned;
+        items.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated_at.localeCompare(a.updated_at));draw();
+      }),action("Delete",async()=>{
+        if(confirm("Delete this note?")){checked(await db.from("study_notebook").delete().eq("id",item.id));mount();}
+      }));
+      list.append(row);
+    }
+  }
+  search.oninput=draw;draw();
+}
+async function chat(root){
+  const joined=checked(await db.from("circle_members").select("circle_id"));
+  const groups=checked(await db.from("study_circles").select("*")).filter(g=>joined.some(m=>m.circle_id===g.id));
+  if(!groups.length){root.append(action("Join a study group",()=>navigate("Study Groups")));return;}
+  const choose=field(root,"Study group","select");
+  groups.forEach(g=>choose.append(new Option(g.name,g.id)));
+  const list=node("section"),status=node("p");
+  list.style.cssText="max-height:380px;overflow:auto";
+  root.append(status,list);
+  const nick=field(root,"Chat nickname"),message=field(root,"Message","textarea");
+  nick.maxLength=40;message.maxLength=1500;
+  let channel,serial=0;
+  async function refresh(){
+    const current=++serial;
+    const result=await db.from("circle_chat").select("nickname,body,sent_at").eq("circle_id",choose.value).order("sent_at",{ascending:false}).limit(80);
+    if(current!==serial||!root.isConnected)return;
+    if(result.error){status.textContent=result.error.message;return;}
+    const bottom=list.scrollTop+list.clientHeight>=list.scrollHeight-20;
+    list.replaceChildren();
+    for(const row of result.data.reverse()){
+      const entry=node("article");
+      entry.append(node("strong",row.nickname+" · "+new Date(row.sent_at).toLocaleString()),node("p",row.body));list.append(entry);
+    }
+    if(bottom)list.scrollTop=list.scrollHeight;
+  }
+  function subscribe(){
+    if(channel)db.removeChannel(channel);
+    list.replaceChildren();status.textContent="Connecting…";
+    const id=choose.value;
+    channel=db.channel("study-"+id+"-"+crypto.randomUUID()).on("postgres_changes",
+      {event:"INSERT",schema:"public",table:"circle_chat",filter:"circle_id=eq."+id},refresh)
+      .subscribe(value=>{
+        if(choose.value!==id)return;
+        status.textContent=value==="SUBSCRIBED"?"Connected · Latest 80 messages":"Refreshing periodically";
+        if(value==="SUBSCRIBED")refresh();
+      });
+    refresh();
+  }
+  choose.onchange=subscribe;subscribe();
+  root.append(action("Send",async()=>{
+    if(!nick.value.trim()||!message.value.trim())throw Error("Enter a nickname and message.");
+    checked(await db.from("circle_chat").insert({circle_id:choose.value,nickname:nick.value.trim(),body:message.value.trim()}));
+    message.value="";await refresh();list.scrollTop=list.scrollHeight;
+  }));
+  const timer=setInterval(()=>{
+    if(!root.isConnected){clearInterval(timer);db.removeChannel(channel);}
+    else refresh();
+  },12000);
+}
+function shareLink(root,kind,id){
+  const url=new URL("share.html",location.href);
+  url.searchParams.set(kind,id);
+  const link=node("a",kind==="certificate"?"View / print certificate":"View published portfolio");
+  link.href=url.href;link.target="_blank";link.rel="noopener";
+  root.append(link,action("Copy link",async button=>{
+    await navigator.clipboard.writeText(url.href);button.textContent="Copied";
+  }));
+}
+async function digitalCertificates(root){
+  root.append(node("p","Pass all three checks in a live practice contest to earn a completion certificate. Anyone with the verification link can view the recipient, contest and issue date."));
+  checked(await db.rpc("claim_practice_certificates"));
+  const records=checked(await db.from("practice_certificates").select("*").order("issued_at",{ascending:false}));
+  for(const record of records){
+    const card=node("article");
+    card.append(node("h3",record.title),node("p",record.recipient+" · "+record.id));
+    shareLink(card,"certificate",record.id);root.append(card);
+  }
+  root.append(action("Open contests",()=>navigate("Live Contests")));
+  const id=field(root,"Verify a certificate ID");
+  root.append(action("Verify",()=>{
+    if(!/^[0-9a-f-]{36}$/i.test(id.value.trim()))throw Error("Enter a certificate ID.");
+    location.href="share.html?certificate="+encodeURIComponent(id.value.trim());
+  }));
+}
+async function portfolio(root){
+  const profile=checked(await db.from("student_profiles").select("*").maybeSingle())||{};
+  const published=checked(await db.from("portfolio_pages").select("*").maybeSingle());
+  root.append(node("p","Review the fields below. Publishing makes these details visible to anyone with your link."));
+  if(published)shareLink(root,"portfolio",published.share_id);
+  const fields={};
+  for(const key of ["display_name","education","skills","projects","github","linkedin"]){
+    const input=field(root,key.replace("_"," "),key==="projects"?"textarea":"text");
+    input.value=published?.[key]??(key==="display_name"?profile.name:profile[key])??"";
+    fields[key]=input;
+  }
+  root.append(action("Use saved resume projects",()=>{
+    const version=JSON.parse(localStorage.getItem("fde27.resume.v1")||"{}");
+    if(!version.projects)throw Error("Add projects to the General resume first.");
+    fields.projects.value=version.projects;
+  }),action(published?"Update public page":"Publish portfolio",async()=>{
+    const values=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]));
+    if(!values.display_name)throw Error("Add a display name.");
+    for(const url of [values.github,values.linkedin])if(url&&new URL(url).protocol!=="https:")throw Error("Use HTTPS profile links.");
+    checked(await db.from("portfolio_pages").upsert({...values,owner_id:account}));mount();
+  }));
+  if(published)root.append(action("Unpublish",async()=>{
+    checked(await db.from("portfolio_pages").delete().eq("owner_id",account));mount();
+  }));
+}
+function reportCenter(root){
+  for(const [title,rpc] of [["Attendance","placement_attendance"],["Student performance","admin_user_progress_overview"],["Placement outcomes","admin_placement_outcomes"]]){
+    root.append(action("Export "+title+" CSV",async()=>{
+      const rows=checked(await db.rpc(rpc));
+      if(!rows.length)throw Error("No records yet.");
+      const columns=Object.keys(rows[0]);
+      const quote=value=>{
+        let text=String(value??"");
+        if(/^\s*[=+@-]/.test(text))text="'"+text;
+        return '"'+text.replaceAll('"','""')+'"';
+      };
+      const csv=[columns,...rows.map(row=>columns.map(key=>row[key]))].map(row=>row.map(quote).join(",")).join("\r\n");
+      const a=node("a");a.href=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+      a.download=rpc+"-"+day()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    }));
+  }
+}
+
 const views={
+  "AI Career Counselor":careerAdvisor,
+  "Skill Gap Analyzer":skillGap,
+  "Pomodoro Timer":focusTimer,
+  "Digital Certificates":digitalCertificates,
+  "Group Chat":chat,
+  "Placement Readiness Estimate":readinessEstimate,
+  "Company Comparison":compareCompanies,
+  "Personal Notes":notebook,
+  "Public Portfolio":portfolio,
   "Interview Reports":reports,
   "Live Contests":contests,
   "Attendance":attendance,
@@ -805,14 +1071,14 @@ function mount(){
   }
   if(view!==simulator)root.append(action("Refresh",mount));
   if(admin){
-    for(const [title,renderPanel] of [["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       panel.append(node("summary",title));
       root.append(panel);
       panel.ontoggle=()=>{
         if(!panel.open||panel.dataset.loaded)return;
         panel.dataset.loaded="true";
-        renderPanel(panel).catch(error=>panel.append(node("p",error.message)));
+        Promise.resolve(renderPanel(panel)).catch(error=>panel.append(node("p",error.message)));
       };
     }
   }

@@ -176,6 +176,10 @@ function adminForm() {
     label.append(input);
     form.append(label);
   }
+  for(const [key,title] of [["salary_range","Salary range (optional)"],["selection_rounds","Selection rounds (optional)"]]){
+    const label=element("label",title);
+    const input=element("input");input.name=key;input.maxLength=250;label.append(input);form.append(label);
+  }
   eligibilityFields(form,true);
   const submit = element("button", "Publish drive");
   submit.type = "submit";
@@ -190,7 +194,7 @@ function adminForm() {
       return;
     }
     submit.disabled = true;
-    for(const key of ["branches","graduation_year","minimum_cgpa"])if(!values[key])delete values[key];
+    for(const key of ["branches","graduation_year","minimum_cgpa","salary_range","selection_rounds"])if(!values[key])delete values[key];
     const {error} = await client.from("placement_drives").insert(values);
     if (error) { status.textContent = error.message; submit.disabled = false; }
     else await load();

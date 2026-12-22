@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FDE Mission 2027 · Shared page</title>
+<style>
+body{font:17px/1.65 system-ui;margin:0;background:#edf4f7;color:#183149}
+main{max-width:760px;margin:6vh auto;padding:clamp(20px,6vw,72px);background:white;border-top:8px solid #09766c;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,6vw,54px);line-height:1.1}h2,small,a{color:#07635e}p{white-space:pre-wrap}
+button{background:#153b54;color:white;border:0;padding:12px 18px;border-radius:8px}
+@media print{button{display:none}main{margin:0}}
+</style>
+<main><small>FDE MISSION 2027</small><section>Loading…</section></main>
+<script src="assets/supabase-config.js"></script>
+<script type="module">
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const root=document.querySelector("section");
+const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;root.append(el);return el;};
+try{
+ const params=new URLSearchParams(location.search);
+ const certificate=params.has("certificate");
+ const id=params.get(certificate?"certificate":"portfolio");
+ const config=window.FDE_SUPABASE;
+ const db=createClient(config.url,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const {data,error}=await db.rpc(certificate?"verify_practice_certificate":"view_shared_portfolio",{p_id:id});
+ if(error)throw error;
+ const item=data?.[0];
+ root.replaceChildren();
+ if(!item)add("p",certificate?"Certificate ID not found.":"This portfolio is unavailable.");
+ else if(certificate){
+   add("h1","Certificate of completion");add("h2",item.recipient);
+   add("p","Completed all three practice checks in "+item.title+".");
+   add("p","Verified issue date · "+new Date(item.issued_at).toLocaleDateString());
+   add("p","Verification ID · "+id);add("p",location.href);
+   add("button","Print / Save as PDF").onclick=()=>window.print();
+ }else{
+   add("h1",item.display_name);
+   for(const label of ["Education","Skills","Projects"]){
+     const text=item[label.toLowerCase()];
+     if(text){add("h2",label);add("p",text);}
+   }
+   for(const label of ["GitHub","LinkedIn"]){
+     const url=item[label.toLowerCase()];
+     if(url&&/^https:\/\//i.test(url)){const a=add("a",label);a.href=url;a.rel="noopener noreferrer";add("br","");}
+   }
+ }
+}catch{root.textContent="Unable to load this link. Check the address and try again.";}
+</script></html>
