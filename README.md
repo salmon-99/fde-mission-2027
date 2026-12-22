@@ -68,3 +68,14 @@ The browser config is set in `assets/supabase-config.js`. Confirm Email authenti
 **Security limitation:** GitHub Pages is static public hosting. This is a client-side login gate that restricts the rendered interface, **not** a server-side access barrier to GitHub Pages HTML/JS, bundled PDFs or other public repository files. Don't put confidential content in the static website source. Supabase database/files must use RLS/private Storage policies for actual security.
 
 Planner, roadmap, readiness, course notes, calendar items and revision schedules sync across devices after you run `supabase/readiness-progress.sql` in the Supabase SQL Editor. Without the migration, those features stay local to the browser. Application details, resume text and interview answers stay in the current browser. Local AI interview feedback requires Ollama running on your PC; a built-in checklist is available without Ollama.
+
+
+## New study features
+
+- **AI Quiz Generator:** Creates multiple-choice quizzes from selected subjects using local Ollama. Ollama must be running on the same computer; no hosted AI key is needed.
+- **Study Streak Calendar:** Shows completed study days and the current/longest streak from your tracked activity.
+- **Interview voice input:** Use Start Listening in interview practice when your browser supports speech recognition. The browser's speech service may process microphone audio; the transcript is saved in this browser only.
+- **Application follow-up reminders:** Opt in from the Applications page. Notifications require browser permission and are checked only while the website remains open.
+- **Progress backup and restore:** Use Settings to download a JSON backup or restore one. Restore replaces the progress currently saved in this browser.
+
+Generated quiz attempts sync across devices after applying `supabase/readiness-progress.sql`. Application details, resume text and interview transcripts remain in browser storage.
