@@ -643,3 +643,242 @@ revoke all on function public.admin_recent_user_activity(integer, integer)
   from public, anon;
 grant execute on function public.admin_recent_user_activity(integer, integer)
   to authenticated;
+
+
+-- Daily progress history stores counts only, not notes or other private payload fields.
+create table if not exists public.user_progress_snapshots (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  snapshot_day date not null default current_date,
+  completed_items integer not null default 0,
+  total_items integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key(user_id, snapshot_day)
+);
+alter table public.user_progress_snapshots enable row level security;
+revoke all on public.user_progress_snapshots from anon, authenticated;
+
+create or replace function public.record_my_progress_snapshot()
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_payload jsonb;
+  v_completed integer;
+  v_total integer;
+begin
+  if auth.uid() is null then raise exception 'Sign-in required'; end if;
+  select p.payload into v_payload
+    from public.user_progress p where p.user_id = auth.uid();
+  if v_payload is null then return; end if;
+
+  select count(*) filter (where item.value = 'true'::jsonb), count(*)
+  into v_completed, v_total
+  from jsonb_each(
+    case when jsonb_typeof(v_payload -> 'checks') = 'object'
+         then v_payload -> 'checks' else '{}'::jsonb end
+  ) item;
+
+  declare
+    v_ready_completed integer;
+    v_ready_total integer;
+  begin
+    select count(*) filter (where item.value = 'true'::jsonb), count(*)
+    into v_ready_completed, v_ready_total
+    from jsonb_each(
+      case when jsonb_typeof(v_payload -> 'readinessChecks') = 'object'
+           then v_payload -> 'readinessChecks' else '{}'::jsonb end
+    ) item;
+    v_completed := coalesce(v_completed, 0) + coalesce(v_ready_completed, 0);
+    v_total := coalesce(v_total, 0) + coalesce(v_ready_total, 0);
+  end;
+
+  insert into public.user_progress_snapshots(user_id, snapshot_day, completed_items, total_items, updated_at)
+  values (auth.uid(), current_date, coalesce(v_completed, 0), coalesce(v_total, 0), now())
+  on conflict (user_id, snapshot_day) do update
+    set completed_items = excluded.completed_items,
+        total_items = excluded.total_items,
+        updated_at = now()
+    where public.user_progress_snapshots.updated_at < now() - interval '1 hour';
+end;
+$$;
+
+create or replace function public.admin_user_progress_trend(
+  p_user_email text,
+  p_days integer default 30
+)
+returns table(day date, completed_items integer, total_items integer, progress_percent integer)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_days integer := greatest(7, least(coalesce(p_days, 30), 90));
+  v_user_id uuid;
+begin
+  if not public.is_fde_admin() then raise exception 'Admin access required'; end if;
+  select u.id into v_user_id
+    from auth.users u where lower(u.email) = lower(p_user_email) limit 1;
+  if v_user_id is null then return; end if;
+
+  return query
+    select s.snapshot_day, s.completed_items, s.total_items,
+           case when s.total_items = 0 then 0
+                else round(s.completed_items::numeric * 100 / s.total_items)::integer end
+    from public.user_progress_snapshots s
+    where s.user_id = v_user_id
+      and s.snapshot_day >= current_date - (v_days - 1)
+    order by s.snapshot_day;
+end;
+$$;
+
+create or replace function public.admin_inactive_users(p_days integer default 14)
+returns table(user_email text, last_sign_in_at timestamptz, progress_updated_at timestamptz, inactive_days integer)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_days integer := greatest(1, least(coalesce(p_days, 14), 365));
+begin
+  if not public.is_fde_admin() then raise exception 'Admin access required'; end if;
+
+  return query
+    select coalesce(u.email, '')::text,
+           u.last_sign_in_at,
+           p.updated_at,
+           greatest(0, floor(extract(epoch from (now() - greatest(
+             coalesce(u.last_sign_in_at, u.created_at),
+             coalesce(p.updated_at, u.created_at)
+           ))) / 86400)::integer)
+    from auth.users u
+    left join public.user_progress p on p.user_id = u.id
+    where greatest(
+      coalesce(u.last_sign_in_at, u.created_at),
+      coalesce(p.updated_at, u.created_at)
+    ) < now() - make_interval(days => v_days)
+    order by greatest(
+      coalesce(u.last_sign_in_at, u.created_at),
+      coalesce(p.updated_at, u.created_at)
+    ) asc
+    limit 500;
+end;
+$$;
+
+-- Invitation status is derived from Supabase Auth invitation and confirmation timestamps.
+drop function if exists public.admin_list_users();
+create function public.admin_list_users()
+returns table(
+  user_id uuid,
+  user_email text,
+  created_at timestamptz,
+  last_sign_in_at timestamptz,
+  app_role text,
+  is_enabled boolean,
+  invite_status text
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then raise exception 'Admin access required'; end if;
+  return query
+    select u.id,
+           coalesce(u.email, '')::text,
+           u.created_at,
+           u.last_sign_in_at,
+           case when lower(coalesce(u.email, '')) = 'salmonpamidi57@gmail.com'
+                then 'admin' else coalesce(c.app_role, 'student') end::text,
+           coalesce(c.is_enabled, true),
+           case
+             when u.confirmed_at is not null then 'Accepted'
+             when u.invited_at is not null and u.invited_at < now() - interval '7 days' then 'Expired'
+             when u.invited_at is not null then 'Pending'
+             else 'Unconfirmed'
+           end::text
+    from auth.users u
+    left join public.app_user_controls c on c.user_id = u.id
+    order by u.created_at desc;
+end;
+$$;
+grant execute on function public.admin_list_users() to authenticated;
+
+-- Announcement reads are attributed to the signed-in user.
+create table if not exists public.admin_announcement_reads (
+  announcement_id bigint not null references public.admin_announcements(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  read_at timestamptz not null default now(),
+  primary key(announcement_id, user_id)
+);
+alter table public.admin_announcement_reads enable row level security;
+revoke all on public.admin_announcement_reads from anon, authenticated;
+
+drop function if exists public.get_active_announcements();
+create function public.get_active_announcements()
+returns table(id bigint, title text, body text, created_at timestamptz, is_read boolean)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+  select a.id, a.title, a.body, a.created_at, (r.user_id is not null)
+  from public.admin_announcements a
+  left join public.admin_announcement_reads r
+    on r.announcement_id = a.id and r.user_id = auth.uid()
+  where a.is_active
+  order by a.created_at desc
+  limit 10;
+$$;
+
+create or replace function public.mark_announcement_read(p_announcement_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if auth.uid() is null then raise exception 'Sign-in required'; end if;
+  if not exists (
+    select 1 from public.admin_announcements
+    where id = p_announcement_id and is_active
+  ) then raise exception 'Announcement is not active'; end if;
+
+  insert into public.admin_announcement_reads(announcement_id, user_id)
+  values (p_announcement_id, auth.uid())
+  on conflict (announcement_id, user_id) do nothing;
+end;
+$$;
+
+create or replace function public.admin_announcement_read_counts()
+returns table(announcement_id bigint, readers bigint)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then raise exception 'Admin access required'; end if;
+  return query
+    select a.id, count(r.user_id)
+    from public.admin_announcements a
+    left join public.admin_announcement_reads r on r.announcement_id = a.id
+    group by a.id
+    order by a.id desc;
+end;
+$$;
+
+revoke all on function public.record_my_progress_snapshot() from public, anon;
+revoke all on function public.admin_user_progress_trend(text, integer) from public, anon;
+revoke all on function public.admin_inactive_users(integer) from public, anon;
+revoke all on function public.mark_announcement_read(bigint) from public, anon;
+revoke all on function public.admin_announcement_read_counts() from public, anon;
+grant execute on function public.record_my_progress_snapshot() to authenticated;
+grant execute on function public.admin_user_progress_trend(text, integer) to authenticated;
+grant execute on function public.admin_inactive_users(integer) to authenticated;
+grant execute on function public.mark_announcement_read(bigint) to authenticated;
+grant execute on function public.admin_announcement_read_counts() to authenticated;
