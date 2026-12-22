@@ -3,7 +3,12 @@
 -- Regular users keep read/upload access to their own files. The admin email can
 -- read all material rows and delete any material row or private Storage object.
 
+revoke all privileges on table public.study_materials from anon;
 grant select, insert, delete on table public.study_materials to authenticated;
+
+drop policy if exists "Signed-in users can read study materials" on public.study_materials;
+drop policy if exists "Users can read study materials" on public.study_materials;
+drop policy if exists "Admin manages study materials" on public.study_materials;
 
 drop policy if exists "Users read their own material rows" on public.study_materials;
 create policy "Users read their own material rows"
