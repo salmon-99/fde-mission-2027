@@ -173,6 +173,28 @@ $("announcement-form").addEventListener("submit",async event=>{
  }catch(error){$("announcement-error").textContent="Could not save announcement: "+errorText(error);$("announcement-error").hidden=false}
  finally{button.disabled=false;button.textContent="Post announcement"}
 });
+$("add-user-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget,button=$("add-user-submit"),message=$("add-user-message");
+ message.textContent="";message.className="empty-state";
+ button.disabled=true;button.textContent="Sending invite…";
+ try{
+  const {data,error}=await client.functions.invoke("admin-create-user",{body:{
+   name:$("new-user-name").value.trim(),
+   email:$("new-user-email").value.trim(),
+   role:$("new-user-role").value
+  }});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  message.textContent="Invitation sent to "+(data?.email||$("new-user-email").value.trim())+".";
+  message.className="empty-state success";
+  form.reset();$("new-user-role").value="student";
+  await loadDashboard();
+ }catch(error){
+  message.textContent="Could not add user: "+String(error?.message||error);
+  message.className="empty-state error";
+ }finally{button.disabled=false;button.textContent="Send invite"}
+});
 $("admin-signout").addEventListener("click",async()=>{
  const button=$("admin-signout");button.disabled=true;
  try{await client.rpc("log_my_auth_activity",{p_event_type:"logout"});await client.auth.signOut();location.replace("./")}
