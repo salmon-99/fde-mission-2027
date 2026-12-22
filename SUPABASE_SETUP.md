@@ -40,7 +40,15 @@ The SQL creates the database, indexes, a private Storage bucket, and policies so
 
 If you see an error when running the SQL, do not disable RLS to work around it. Share the exact error (without secrets).
 
-## 4. Enable login for your personal account
+## 4. Enable cross-device progress sync
+
+Open [supabase/readiness-progress.sql](supabase/readiness-progress.sql), copy and run it once in **Supabase Dashboard → SQL Editor**. It creates a per-user progress table with Row Level Security. Track completion, notes, tasks, custom courses, and theme preferences then sync for the signed-in user across devices. Until the SQL is applied, the site keeps working locally and shows **Run progress sync SQL** in the header.
+
+## 5. Browser reminders and PDF export
+
+In a track, open **Pending Tasks** and select **Enable due-date reminders**. The browser asks for notification permission after that click. Reminders appear while the website is open. Use **Export PDF** on the readiness dashboard; the browser print dialog lets you save the report as a PDF.
+
+## 6. Enable login for your personal account
 
 1. Supabase Dashboard → **Authentication → Providers → Email** → enable email/password login.
 2. In Authentication URL configuration, add your live site as an allowed redirect:
@@ -51,7 +59,7 @@ If you see an error when running the SQL, do not disable RLS to work around it. 
 
 Do not share your password with ChatGPT. Authentication is handled entirely by Supabase.
 
-## 5. Test an upload
+## 7. Test an upload
 
 1. Refresh https://salmon-99.github.io/fde-mission-2027/ and select **Study Materials**.
 2. Sign in.
@@ -61,16 +69,16 @@ Do not share your password with ChatGPT. Authentication is handled entirely by S
 
 The upload button shows a busy state; Supabase's standard JavaScript upload API used here does **not** expose true upload percentage tracking. Files are private and preview URLs expire after approximately 90 seconds.
 
-## 6. Important limits and behavior
+## 8. Important limits and behavior
 
 - Free storage is **not unlimited**. Check current file storage, bandwidth, project inactivity policies and file limits in your Supabase dashboard.
 - This implementation imposes a 50 MB per-file cap.
 - Large videos can exhaust storage and bandwidth quickly. Use YouTube on the **Free Link Library** page for large lessons.
 - Private Storage signed URLs are valid temporarily; anyone with a signed URL can access a file until that URL expires.
-- Browser-stored preparation progress and the Google Drive link library remain unchanged.
+- Dashboard progress stays in local browser storage and syncs across signed-in devices after you apply `supabase/readiness-progress.sql`; the Free Link Library remains browser-stored.
 - You can publish the same static website on GitHub Pages and/or Firebase Hosting; your Supabase backend works with either once authentication redirect URLs are configured.
 
-## 7. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
@@ -88,4 +96,4 @@ The upload button shows a busy state; Supabase's standard JavaScript upload API 
 
 Browser hosted on GitHub Pages → Supabase Auth → private Storage bucket + PostgreSQL table (RLS enabled).
 
-No custom Node.js or Spring Boot server is needed for this feature. Other parts of the FDE website continue to work independently.
+No custom Node.js or Spring Boot server is needed. Apply `supabase/readiness-progress.sql` once to enable cross-device progress sync; all other features continue to work locally without that migration.
