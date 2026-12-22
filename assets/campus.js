@@ -107,6 +107,7 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
    }
  }
  async function take(root,exam){
+   if(!confirm("During this exam the placement office records when the exam tab becomes hidden. A recorded event is only a review signal. Continue?"))return;
    const data=checked(await db.rpc("campus_take_exam",{p_exam:exam.id}));
    const end=Date.now()+data.remaining*1000;
    const clock=node("strong"),status=node("p"),paper=node("section");
@@ -137,11 +138,13 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
      try{await save(true);closed=true;await reload(root,exams);}
      catch(error){radios.forEach(r=>r.disabled=false);throw error;}
    }));
+   function signal(){if(document.hidden&&paper.isConnected&&!closed)db.rpc("pro_exam_signal",{exam_id:exam.id}).then(()=>{})}
+   document.addEventListener("visibilitychange",signal);
    const timer=setInterval(()=>{
-     if(!clock.isConnected||closed){clearInterval(timer);return;}
+     if(!clock.isConnected||closed){document.removeEventListener("visibilitychange",signal);clearInterval(timer);return;}
      const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));
      clock.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" remaining";
-     if(!seconds){closed=true;clearInterval(timer);paper.replaceChildren(node("p","Time is up. The last saved answers count."));}
+     if(!seconds){document.removeEventListener("visibilitychange",signal);closed=true;clearInterval(timer);paper.replaceChildren(node("p","Time is up. The last saved answers count."));}
    },500);
  }
 

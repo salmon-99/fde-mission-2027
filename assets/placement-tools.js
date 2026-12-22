@@ -5,7 +5,8 @@ import {campusTools} from "./campus.js";
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
 const admin=document.getElementById("placement-analytics");
-let account=null,stopWatch;
+import {careerRelease,maintenance} from "./career-release.js";
+let account=null,stopWatch,stopMaintenance;
 const hire=hiring(db);
 const bands=["0–19","20–39","40–59","60–79","80–100"];
 async function baselines(root){
@@ -342,7 +343,12 @@ function playground(root,daily=false){
   const points=node("p");
   function refresh(){
     const days=state.challengeDays||{};
-    points.textContent=streak()+" day streak · "+Object.keys(days).length*10+" challenge points"+(days[key]?" · Today completed":"");
+    const reward=Object.keys(days).filter(key=>days[key]).reduce((sum,key)=>{
+      const end=Date.parse(key);let n=0;
+      while(Number.isFinite(end)&&days[new Date(end-n*86400000).toISOString().slice(0,10)])n++;
+      return sum+(n&&n%7===0?50:0);
+    },0);
+    points.textContent=streak()+" day streak · "+(Object.keys(days).length*10+reward)+" challenge points · "+reward+" weekly bonus points"+(days[key]?" · Today completed":"");
   }
   if(daily){refresh();root.append(points);}
   const example=node("p");
@@ -1031,6 +1037,9 @@ async function portfolio(root){
     input.value=published?.[key]??(key==="display_name"?profile.name:profile[key])??"";
     fields[key]=input;
   }
+  if(state.githubDraft?.account===account)root.append(action("Load GitHub draft",()=>{
+    fields.github.value=state.githubDraft.github;fields.projects.value=state.githubDraft.projects;
+  }));
   root.append(action("Use saved resume projects",()=>{
     const version=JSON.parse(localStorage.getItem("fde27.resume.v1")||"{}");
     if(!version.projects)throw Error("Add projects to the General resume first.");
@@ -1718,7 +1727,11 @@ async function dashboardExtras(root){
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
-  for(const name of ["Hiring Desk","Company Roadmap","Placement Readiness Estimate","Voice Interview","AI Resume Scoring","Daily Challenge","Digital Certificates"])quick.append(action(name,()=>navigate(name)));
+  if(state.placementGoal?.account===account){
+    const goal=state.placementGoal,days=Math.ceil((Date.parse(goal.date+"T23:59:59+05:30")-Date.now())/86400000);
+    quick.append(node("p",goal.title+" · "+(days>0?days+" days left":"Deadline passed")));
+  }
+  for(const name of ["AI Practice Studio","Career Toolkit","Code Lab","Career Requests","Weekly Reports","Hiring Desk","Company Roadmap","Placement Readiness Estimate","Voice Interview","AI Resume Scoring","Daily Challenge","Digital Certificates"])quick.append(action(name,()=>navigate(name)));
   for(const platform of ["LeetCode","GeeksforGeeks"]){
     const solved=Object.entries(state.codingPractice||{}).filter(([k,v])=>k.startsWith(platform+":")&&v===true).length;
     quick.append(action(platform+" · "+solved+" solved",()=>navigate(platform)));
@@ -1800,6 +1813,7 @@ document.documentElement.lang=languages[lang];
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
+ ["Career tools",/^(AI Practice Studio|Career Toolkit|Code Lab|Career Requests|Weekly Reports)$/],
  ["Campus",/^(Campus Registration|Campus Exams|Hiring Desk|Company Roadmap|Grievances|AI Interview Coach)$/],
  ["Interviews",/Interview|Company Questions/],
  ["Community",/Mentor|Study Groups|Chat|Study Rooms|Discussion/],
@@ -1940,7 +1954,8 @@ function mount(){
   const root=node("div");
   host.replaceChildren(root);
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
-  const view=admin?analytics:(views[page]||campus.views[page]);
+  const pro=careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
+  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -1948,7 +1963,7 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
-    for(const [title,renderPanel] of [["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
@@ -1969,9 +1984,10 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
   sessionName=session?.user?.email?.split("@")[0]||"";
   if(account!==id){
-    stopWatch?.();account=id;setTimeout(()=>{
+    stopWatch?.();stopMaintenance?.();account=id;setTimeout(()=>{
      if(account!==id)return;
      mount();updateShell();
+     if(id&&!admin)db.rpc("is_fde_admin").then(r=>{if(account===id)stopMaintenance=maintenance(db,r.data===true)});
      if(id)stopWatch=hire.watch(id,title=>{
       if(account!==id)return;
       toast(title);updateShell();

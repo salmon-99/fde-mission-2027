@@ -1,3 +1,12 @@
+import {careerRelease,maintenance} from "./career-release.js";
+let stopMaintenance;
+function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+function field(root,label,type="text",choices=[]){
+ const l=node("label",label),n=node(["select","textarea"].includes(type)?type:"input");
+ if(n.tagName==="INPUT")n.type=type;for(const c of choices)n.append(new Option(c,c));l.append(n);root.append(l);return n;
+}
+function action(label,fn){const b=node("button",label);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){message.textContent=e.message}finally{b.disabled=false}};return b}
+function checked(r){if(r.error)throw r.error;return r.data}
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {hiring} from "./hiring.js";
 const cfg=window.FDE_SUPABASE;
@@ -6,7 +15,7 @@ const app=hiring(db),form=document.querySelector("form"),root=document.querySele
 let stop,current;
 async function display(){
  const {data:{session}}=await db.auth.getSession();
- stop?.();root.replaceChildren();current=session?.user.id;form.hidden=!!session;controls.hidden=!session;message.textContent="";
+ stop?.();stopMaintenance?.();root.replaceChildren();current=session?.user.id;form.hidden=!!session;controls.hidden=!session;message.textContent="";
  if(!session)return;
  try{
   const {data,error}=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(error)throw error;
@@ -18,7 +27,16 @@ async function display(){
    if(verified.error)throw verified.error;
   }
   message.textContent=session.user.email;const panel=document.createElement("div");root.append(panel);
-  await app.staff(panel);if(panel.isConnected)stop=app.watch(current,()=>{});
+  const isAdmin=(await db.rpc("is_fde_admin")).data===true;
+  stopMaintenance=maintenance(db,isAdmin);
+  await app.staff(panel);
+  if(panel.isConnected){
+   stop=app.watch(current,()=>{});
+   const assignments=checked(await db.from("hiring_access").select("drive").eq("member",current));
+   if(!isAdmin&&!assignments.some(a=>a.drive))return;
+   const queue=node("section",null,"hire-box");queue.append(node("h2","Resume and interview requests"));root.prepend(queue);
+   await careerRelease({db,account:current,admin:false,node,field,action,checked}).reviews(queue);
+  }
  }catch(e){message.textContent=e.message}
 }
 form.onsubmit=async e=>{
