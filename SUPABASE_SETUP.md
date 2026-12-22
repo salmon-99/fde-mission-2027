@@ -108,3 +108,13 @@ No custom Node.js or Spring Boot server is needed. Apply `supabase/readiness-pro
 - In **Settings**, export a JSON progress backup or restore one. Restore replaces the progress in the current browser, so export first if you need a copy of its current state.
 
 Generated quiz attempts are included in cross-device progress sync after applying `supabase/readiness-progress.sql`. Application records, resume text and interview transcripts stay local to the browser.
+
+
+## 11. Admin user count and sign-in activity
+
+1. Sign in using the administrator account `salmonpamidi57@gmail.com`.
+2. Open the **Admin dashboard** link in the website header.
+3. For the total account count and login/logout event log, open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy the full SQL, and run it once in Supabase Dashboard → SQL Editor.
+4. Refresh the admin dashboard. It shows the total Supabase account count and the latest 100 recorded sign-ins/sign-outs. The event log starts after this SQL is installed; it cannot show earlier activity.
+
+The SQL uses restricted database functions: only the allowlisted administrator email can query user totals and account activity. Each signed-in user can submit only their own login/logout event. No service-role key is placed in the website. Sign-in/logout event records are retained until the corresponding Supabase user is deleted. The user total counts accounts present in Supabase Auth, including accounts that may not have confirmed email.
