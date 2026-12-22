@@ -8,6 +8,8 @@ const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
   typeof cfg.publishableKey==="string" && cfg.publishableKey.length>10 && !cfg.publishableKey.includes("REPLACE_WITH");
 const auth=valid?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 const gate=document.getElementById("fde-auth-gate");
+const ADMIN_EMAIL="salmonpamidi57@gmail.com";
+async function recordActivity(eventType){if(!auth)return;try{await auth.rpc("log_my_auth_activity",{event_type:eventType});}catch(error){console.warn("Auth activity logging is unavailable until admin-dashboard.sql is applied.",error);}}
 let mode="signin",message="",isError=false,pending=false,identity=null,sequence=0;
 const escapeText=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const notice=(m,bad=false)=>{message=m;isError=bad;paint();};
@@ -16,6 +18,7 @@ function block(){
   document.documentElement.classList.remove("fde-authenticated");
   identity=null;
   const navButton=document.getElementById("fde-global-signout");if(navButton)navButton.remove();
+  const adminLink=document.getElementById("fde-admin-dashboard-link");if(adminLink)adminLink.remove();
   const identityEl=document.getElementById("fde-auth-identity");if(identityEl)identityEl.remove();
   paint();
 }
@@ -35,11 +38,16 @@ function allow(user){
       btn.type="button";btn.textContent="↪ Sign out";btn.title="Sign out of the entire website";
       btn.addEventListener("click",async()=>{
         btn.disabled=true;
-        try{const {error}=await auth.auth.signOut();if(error)throw error;sequence++;block();message="You have signed out.";paint();}
+        try{await recordActivity("logout");const {error}=await auth.auth.signOut();if(error)throw error;sequence++;block();message="You have signed out.";paint();}
         catch(e){btn.disabled=false;window.alert("Could not sign out: "+feedback(e));}
       });
       bar.appendChild(btn);
     }
+    if(String(user.email||"").toLowerCase()===ADMIN_EMAIL){
+      if(!document.getElementById("fde-admin-dashboard-link")){
+        const link=document.createElement("a");link.id="fde-admin-dashboard-link";link.className="fde-logout";link.href="admin.html";link.textContent="Admin dashboard";link.title="View registered users and recent sign-in activity";bar.appendChild(link);
+      }
+    }else{const adminLink=document.getElementById("fde-admin-dashboard-link");if(adminLink)adminLink.remove();}
   }
 }
 function paint(){
@@ -94,6 +102,7 @@ async function submit(e){
       const {data,error}=await auth.auth.signInWithPassword({email,password});
       if(error)throw error;
       if(!data?.user)throw new Error("The account could not be verified.");
+      await recordActivity("login");
       // Validate user with Auth server instead of trusting client-side cached session.
       await verify();
     }
