@@ -14,6 +14,22 @@ async function recordActivity(eventType){if(!auth)return;try{await auth.rpc("log
 let mode="signin",message="",isError=false,pending=false,identity=null,sequence=0;
 const escapeText=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const notice=(m,bad=false)=>{message=m;isError=bad;paint();};
+async function loadUserAnnouncements(){
+  if(!auth)return;
+  try{
+    const {data,error}=await auth.rpc("get_active_announcements");
+    if(error||!data?.length)return;
+    let wrap=document.getElementById("fde-announcements");
+    if(!wrap){wrap=document.createElement("section");wrap.id="fde-announcements";wrap.className="fde-announcements";wrap.setAttribute("aria-label","Site announcements");document.body.prepend(wrap);}
+    wrap.replaceChildren();
+    data.forEach(item=>{
+      const article=document.createElement("article");article.className="fde-announcement";
+      const heading=document.createElement("strong");heading.textContent=item.title||"Announcement";
+      const body=document.createElement("p");body.textContent=item.body||"";
+      article.append(heading,body);wrap.append(article);
+    });
+  }catch(error){console.info("Announcements are unavailable until admin-dashboard.sql is applied.");}
+}
 const feedback=e=>{const t=String(e?.message||"Authentication request failed");if(/invalid login credentials/i.test(t))return "Incorrect email or password.";if(/email not confirmed/i.test(t))return "Confirm your email address before signing in.";if(/failed to fetch|network/i.test(t))return "Cannot connect to Supabase. Check your internet connection.";return t.slice(0,280);};
 function block(){
   document.documentElement.classList.remove("fde-authenticated");
@@ -139,6 +155,7 @@ async function verify(){
     if(id!==sequence)return;
     allow(user,isAdmin);
     startUserActivityTracking(auth);
+    loadUserAnnouncements();
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
