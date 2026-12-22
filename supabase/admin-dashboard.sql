@@ -585,3 +585,61 @@ grant execute on function public.get_active_announcements() to authenticated;
 grant execute on function public.admin_list_announcements() to authenticated;
 grant execute on function public.admin_save_announcement(bigint, text, text, boolean) to authenticated;
 grant execute on function public.admin_delete_announcement(bigint) to authenticated;
+
+
+-- Offset pagination lets the admin browse older events without a fixed history cap.
+create or replace function public.admin_recent_user_activity(
+  p_limit integer,
+  p_offset integer
+)
+returns table(
+  user_email text,
+  event_type text,
+  page_name text,
+  action_label text,
+  occurred_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  if not public.is_fde_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+    select events.user_email,
+           events.event_type,
+           events.page_name,
+           events.action_label,
+           events.occurred_at
+    from (
+      select coalesce(u.email, 'Deleted account')::text as user_email,
+             a.event_type::text as event_type,
+             'Authentication'::text as page_name,
+             case when a.event_type = 'login' then 'Signed in'
+                  else 'Signed out' end::text as action_label,
+             a.occurred_at as occurred_at
+      from public.admin_auth_activity a
+      left join auth.users u on u.id = a.user_id
+      union all
+      select coalesce(u.email, 'Deleted account')::text as user_email,
+             e.event_type::text as event_type,
+             e.page_name,
+             e.action_label,
+             e.occurred_at
+      from public.user_activity_events e
+      left join auth.users u on u.id = e.user_id
+    ) events
+    order by events.occurred_at desc
+    limit greatest(1, least(coalesce(p_limit, 100), 500))
+    offset greatest(0, coalesce(p_offset, 0));
+end;
+$$;
+
+revoke all on function public.admin_recent_user_activity(integer, integer)
+  from public, anon;
+grant execute on function public.admin_recent_user_activity(integer, integer)
+  to authenticated;
