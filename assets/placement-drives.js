@@ -28,6 +28,41 @@ function openPage(name) {
   if (index !== -1) go(index);
 }
 
+function roundPlanner(drive) {
+  const rounds = state.driveRounds ||= {};
+  const prior = rounds[drive.id] || {};
+  const details = element("details");
+  details.append(element("summary", prior.date ? "Next round · " + prior.date : "Plan next interview round"));
+  const form = element("form");
+  const date = element("input");
+  date.type = "date"; date.required = true; date.value = prior.date || "";
+  const dateLabel = element("label", "Round date "); dateLabel.append(date);
+  const round = element("select");
+  ["Assessment", "Technical interview", "HR interview", "Final interview"].forEach(name => round.append(element("option",name)));
+  round.value = prior.type || "Assessment";
+  const roundLabel = element("label", "Round type "); roundLabel.append(round);
+  const notes = element("textarea");
+  notes.maxLength = 1000; notes.value = prior.notes || "";
+  const notesLabel = element("label","Preparation notes "); notesLabel.append(notes);
+  const taskNames = ["Review the job description", "Practice likely questions", "Prepare examples and questions"];
+  const tasks = taskNames.map((name,index) => {
+    const box = element("input"); box.type = "checkbox"; box.checked = Boolean(prior.tasks?.[index]);
+    const label = element("label"); label.append(box, document.createTextNode(" " + name));
+    return {box,label};
+  });
+  const submit = element("button", "Save interview round"); submit.type = "submit";
+  const remove = element("button", "Clear round"); remove.type = "button"; remove.hidden = !prior.date;
+  form.append(dateLabel,roundLabel,notesLabel,...tasks.map(task => task.label),submit,remove);
+  form.addEventListener("submit",event => {
+    event.preventDefault();
+    rounds[drive.id] = {date:date.value,type:round.value,notes:notes.value.trim(),tasks:tasks.map(task => task.box.checked)};
+    save(); mount();
+  });
+  remove.addEventListener("click", () => { delete rounds[drive.id]; save(); mount(); });
+  details.append(form);
+  return details;
+}
+
 function driveCard(drive, admin = false) {
   const row = element("article");
   row.className = "card";
@@ -68,7 +103,7 @@ function driveCard(drive, admin = false) {
       save();
     });
     label.append(select);
-    row.append(label);
+    row.append(label, roundPlanner(drive));
     if (companyPacks.some(name => name.toLowerCase() === drive.company.toLowerCase())) {
       const prep = element("button", "Open Company Prep");
       prep.addEventListener("click", () => openPage("Company Prep"));
@@ -139,6 +174,36 @@ function mount() {
       const items = element("ul");
       upcoming.forEach(drive => items.append(element("li", drive.deadline + " · " + drive.company + " · " + drive.role)));
       deadlines.append(items);
+    }
+    const todayKey = today();
+    // ISO date arithmetic keeps calendar days independent of daylight saving changes.
+    const cutoff = new Date(Date.parse(todayKey) + 3 * 86400000).toISOString().slice(0,10);
+    const due = drives.filter(drive => state.driveApplications?.[drive.id] === "Saved" &&
+      drive.deadline >= todayKey && drive.deadline <= cutoff);
+    if (due.length) {
+      deadlines.append(element("h3", "Due soon · saved applications"));
+      const reminders = element("ul");
+      due.forEach(drive => {
+        const item = element("li", drive.deadline + " · " + drive.company + " · ");
+        let url;
+        try { url = new URL(drive.application_url); } catch {}
+        if (url?.protocol === "https:") {
+          const link = element("a", "Apply"); link.href = url.href;
+          link.target = "_blank"; link.rel = "noopener noreferrer"; item.append(link);
+        }
+        reminders.append(item);
+      });
+      deadlines.append(reminders);
+    }
+    const upcomingRounds = drives.flatMap(drive => {
+      const round = state.driveRounds?.[drive.id];
+      return round?.date >= todayKey ? [{drive,round}] : [];
+    }).sort((a,b) => a.round.date.localeCompare(b.round.date)).slice(0,5);
+    if (upcomingRounds.length) {
+      deadlines.append(element("h3","Upcoming interview rounds"));
+      const interviews = element("ul");
+      upcomingRounds.forEach(({drive,round}) => interviews.append(element("li",round.date + " · " + drive.company + " · " + round.type)));
+      deadlines.append(interviews);
     }
     const view = element("button", "View placement drives");
     view.addEventListener("click", () => openPage("Placement Drives"));

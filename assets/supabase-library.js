@@ -7,6 +7,8 @@ const MAX=50*1024*1024, accepted={"application/pdf":"PDF","image/jpeg":"Image","
 const ext={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"};
 const ADMIN_EMAIL="salmonpamidi57@gmail.com";
 const isAdminUser=u=>String(u?.email||"").toLowerCase()===ADMIN_EMAIL;
+let materialReports=[], reportError="";
+const reportReasons={outdated:"Outdated material",broken:"Broken or unreadable file",duplicate:"Duplicate material"};
 let user=null,isAdmin=false,root=null,rows=[],filter="All",search="",notice="",error=false,busy=false,percent=0,preview=null,started=false,mode="signin";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const human=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.ceil(n/1024))+" KB";
@@ -47,14 +49,24 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 <section class="sb-panel"><h3>${isAdmin?"Review study materials":"Approved resources and my submissions"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
 <select id="sb-filter" aria-label="File type">${["All","PDF","Image","Video"].map(x=>`<option ${x===filter?"selected":""}>${x}</option>`).join("")}</select></div>
-<div id="sb-file-list"></div></section></div></div>`;
+<div id="sb-file-list"></div></section>${isAdmin ? reportPanel() : ""}</div></div>`;
+}
+function reportPanel(){
+ const panel = materialReports.map(report =>
+   '<div class="sb-file"><div><strong>'+esc(report.study_materials?.title || "Study material")+
+   '</strong><p>'+esc(reportReasons[report.reason] || report.reason)+
+   '</p></div><button class="sb-btn alt" data-resolve-report="'+esc(report.id)+'">Resolve</button></div>'
+ ).join("");
+ return '<section class="sb-panel"><h3>Open material reports</h3>'+
+   (reportError ? '<p role="status">'+esc(reportError)+'</p>' : panel || '<p>No open reports.</p>')+'</section>';
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
 <div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)} · ${x.approved_at ? "Approved" : "Pending review"}</small></div></div>
-<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${isAdmin && !x.approved_at ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
+<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && x.approved_at ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
 function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list)return;
  const subset=rows.filter(x=>(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
+ list.querySelectorAll("[data-report-material]").forEach(button=>button.onclick=()=>reportMaterial(button));
  list.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>viewFile(b.dataset.view));
  list.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>downloadFile(b.dataset.download));
  list.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approveFile(b));
@@ -67,7 +79,18 @@ async function loadRows(){if(!sb||!user)return;
  if(!access.error)isAdmin=Boolean(access.data?.[0]?.is_admin);
  const {data,error:e}=await sb.from(TABLE).select("id,title,subject,category,file_size,storage_path,created_at,approved_at").order("created_at",{ascending:false}).limit(500);
  if(user?.id!==uid)return;
- if(e)msg(errText(e),true);else{rows=data||[];draw()}
+ if(e){msg(errText(e),true);return}
+ rows=data||[];
+ materialReports=[]; reportError="";
+ if(isAdmin){
+   const result=await sb.from("study_material_reports")
+     .select("id,reason,study_materials(title)").is("resolved_at",null)
+     .order("created_at",{ascending:true}).limit(100);
+   if(user?.id!==uid)return;
+   if(result.error)reportError=errText(result.error);
+   else materialReports=result.data||[];
+ }
+ draw();
 }
 async function begin(){if(!configured||started)return;started=true;
  sb.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==user?.id){user=session?.user||null;isAdmin=isAdminUser(user);rows=[];notice="";draw();if(user)setTimeout(()=>loadRows(),0)}});
@@ -87,6 +110,32 @@ function bind(){if(!root)return;
  root.querySelector("#sb-search")?.addEventListener("input",e=>{search=e.target.value;refreshFiles()});
  root.querySelector("#sb-filter")?.addEventListener("change",e=>{filter=e.target.value;refreshFiles()});
  root.querySelector("#sb-upload-form")?.addEventListener("submit",uploadFile);
+ root.querySelectorAll("[data-resolve-report]").forEach(button=>button.onclick=async()=>{
+   button.disabled=true;
+   const {error:e}=await sb.rpc("resolve_study_material_report",{p_id:button.dataset.resolveReport});
+   if(e)msg(errText(e),true);else await loadRows();
+ });
+}
+function reportMaterial(button){
+ if(button.parentElement.querySelector("form"))return;
+ const form=document.createElement("form");
+ const select=document.createElement("select");
+ select.setAttribute("aria-label","Report reason");
+ for(const [value,label] of Object.entries(reportReasons))select.add(new Option(label,value));
+ const submit=document.createElement("button");
+ submit.type="submit";submit.textContent="Send report";submit.className="sb-btn";
+ form.append(select,submit);
+ button.after(form);
+ select.focus();
+ form.addEventListener("submit",async event=>{
+   event.preventDefault();
+   submit.disabled=true;
+   const {error:e}=await sb.from("study_material_reports").insert({
+     material_id:button.dataset.reportMaterial,reason:select.value
+   });
+   if(e)msg(e.code==="23505"?"You already have an open report for this material.":errText(e),true);
+   else msg("Report sent for admin review.");
+ });
 }
 async function uploadFile(e){e.preventDefault();if(busy||!user)return;
  const ownerId=user.id;
@@ -143,7 +192,7 @@ function closePreview(){preview?.remove();preview=null}
 async function downloadFile(id){const x=byId(id);if(!x)return;try{const url=await signed(x,true);const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.download=x.title;document.body.appendChild(a);a.click();a.remove()}catch(ex){msg(errText(ex),true)}}
 async function removeFile(id){if(!isAdmin)return msg("Only the admin can delete study materials.",true);const x=byId(id);if(!x||!confirm("Permanently delete "+x.title+"?"))return;
  try{const {error:fileError}=await sb.storage.from(BUCKET).remove([x.storage_path]);if(fileError)throw fileError;
- const {error:dbError}=await sb.from(TABLE).delete().eq("id",x.id);if(dbError)throw dbError;rows=rows.filter(y=>y.id!==x.id);msg("File deleted.");}
+ const {error:dbError}=await sb.from(TABLE).delete().eq("id",x.id);if(dbError)throw dbError;rows=rows.filter(y=>y.id!==x.id);msg("File deleted.");await loadRows();}
  catch(ex){msg(errText(ex),true)}
 }
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape")closePreview()});

@@ -444,9 +444,127 @@
     }
     root.append(grid);
   }
+  function weeklyProgress(root) {
+    header(root, "PROGRESS REPORT", "Weekly Progress", "Coding mocks from the last seven calendar days, plus your current practice and portfolio progress.");
+    const from = new Date();
+    from.setHours(0,0,0,0);
+    from.setDate(from.getDate()-6);
+    const mocks = (state.codingMock?.history || []).filter(attempt => attempt.finishedAt >= from.getTime());
+    const practice = practiceState("codingPractice",practiceKey);
+    const portfolio = Object.values(state.projectDemoChecks || {}).reduce((total,project) =>
+      total + Object.values(project).filter(Boolean).length,0);
+    const card = el("section","","card fde-career-card");
+    card.append(
+      el("h2","Placement preparation report"),
+      el("p",from.toLocaleDateString()+" – "+new Date().toLocaleDateString()),
+      el("p","Coding mocks this week: "+mocks.length),
+      el("p","Problems marked solved in this week’s mocks: "+mocks.reduce((sum,attempt)=>sum+attempt.solved,0)),
+      el("p","Coding library problems solved to date: "+Object.values(practice).filter(value=>value===true).length),
+      el("p","Questions waiting in the Mistake Notebook: "+Object.keys(state.readinessMistakes || {}).length),
+      el("p","Company prep tasks completed to date: "+Object.values(state.companyPrep || {}).filter(Boolean).length),
+      el("p","Portfolio demo tasks completed to date: "+portfolio)
+    );
+    if (mocks.length) {
+      const list = el("ul");
+      for (const result of mocks) list.append(el("li",new Date(result.finishedAt).toLocaleDateString()+" · "+result.solved+"/3 solved"));
+      card.append(list);
+    }
+    const print = el("button","Print / Save as PDF");
+    print.addEventListener("click", () => {
+      const copy = card.cloneNode(true);
+      copy.id = "fde-resume-print";
+      document.getElementById(copy.id)?.remove();
+      document.body.append(copy);
+      window.addEventListener("afterprint",()=>copy.remove(),{once:true});
+      window.print();
+    });
+    root.append(card,print);
+  }
+
+  let stopInterviewRecording = null;
+  let interviewRecording = null;
+  function interviewRecorder(root) {
+    header(root,"INTERVIEW PRACTICE","Interview Answer Recorder","Record up to two minutes, listen to your answer, and review it. Download the recording to keep it after reloading.");
+    const card = el("section","","card fde-career-card");
+    const promptLabel = el("label","Practice prompt ");
+    const prompt = el("select");
+    for (const question of ["Tell me about yourself.","Describe a project you’re proud of.","Tell me about a difficult technical problem you solved."]) {
+      prompt.append(el("option",question));
+    }
+    promptLabel.append(prompt);
+    const start = el("button","Start recording");
+    const stop = el("button","Stop"); stop.disabled = true;
+    const status = el("p"); status.setAttribute("role","status");
+    const player = el("audio"); player.controls = true; player.hidden = true;
+    const download = el("a","Download recording","fde-career-link"); download.hidden = true;
+    function showRecording() {
+      if (!interviewRecording) return;
+      player.src = interviewRecording.url; player.hidden = false;
+      download.href = interviewRecording.url; download.download = interviewRecording.filename; download.hidden = false;
+    }
+    showRecording();
+    start.addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        status.textContent = "Microphone recording is unavailable in this browser.";
+        return;
+      }
+      start.disabled = true;
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        if (!root.isConnected) { stream.getTracks().forEach(track=>track.stop()); return; }
+        const recorder = new MediaRecorder(stream);
+        const chunks = [];
+        let timer;
+        const finish = () => {
+          clearTimeout(timer);
+          if (recorder.state !== "inactive") recorder.stop();
+          stream.getTracks().forEach(track=>track.stop());
+        };
+        recorder.ondataavailable = event => { if(event.data.size) chunks.push(event.data); };
+        recorder.onstop = () => {
+          clearTimeout(timer);
+          stream.getTracks().forEach(track=>track.stop());
+          if (stopInterviewRecording === finish) stopInterviewRecording = null;
+          if (chunks.length) {
+            if (interviewRecording) URL.revokeObjectURL(interviewRecording.url);
+            const blob = new Blob(chunks,{type:recorder.mimeType || chunks[0].type});
+            const extension = /mp4|aac/.test(blob.type) ? "m4a" : /ogg/.test(blob.type) ? "ogg" : "webm";
+            interviewRecording = {url:URL.createObjectURL(blob),filename:"interview-answer."+extension};
+            showRecording();
+          }
+          start.disabled = false; stop.disabled = true; prompt.disabled = false;
+          status.textContent = chunks.length ? "Recording ready to replay." : "No audio was captured.";
+        };
+        recorder.start();
+        stopInterviewRecording = finish;
+        stop.onclick = finish;
+        timer = setTimeout(finish,120000);
+        status.textContent = "Recording…";
+        prompt.disabled = true; stop.disabled = false;
+        player.pause();
+      } catch {
+        stream?.getTracks().forEach(track=>track.stop());
+        status.textContent = "Microphone access failed. Check your browser permissions.";
+        start.disabled = false;
+      }
+    });
+    card.append(promptLabel,start,stop,status,player,download,el("h2","Self-review"));
+    const review = state.interviewReview ||= {};
+    for (const criterion of ["I answered the question clearly","My answer had a clear beginning, middle, and end","I included a concrete example"]) {
+      const label = el("label","","fde-career-check");
+      const box = el("input"); box.type = "checkbox"; box.checked = Boolean(review[criterion]);
+      box.addEventListener("change",()=>{review[criterion]=box.checked; persistPractice();});
+      label.append(box,document.createTextNode(" "+criterion));
+      card.append(label);
+    }
+    root.append(card);
+  }
+
   window.FDECareer = {
     mount(page) {
       clearInterval(mockClock);
+      if (stopInterviewRecording) stopInterviewRecording();
       const root = document.getElementById("fde-career-root");
       if (!root) return;
       root.replaceChildren();
@@ -456,6 +574,8 @@
       else if (page === "Company Prep") companyPrep(root);
       else if (page === "Timed Coding Mock") timedMock(root);
       else if (page === "Project Demo Checklist") projectDemo(root);
+      else if (page === "Weekly Progress") weeklyProgress(root);
+      else if (page === "Interview Recorder") interviewRecorder(root);
     }
   };
 })();
