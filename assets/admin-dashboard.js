@@ -35,7 +35,8 @@ function filteredActivity(){
 }
 function renderActivity(){
  const rows=filteredActivity();
- $("activity-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td><span class="event-pill '+(row.event_type==="login"?"login":"logout")+'">'+(row.event_type==="login"?"● Signed in":"↪ Signed out")+'</span></td><td>'+esc(dateFmt(row.occurred_at,{dateStyle:"medium",timeStyle:"short"}))+'</td></tr>').join("");
+ const names={login:"● Signed in",logout:"↪ Signed out",page_view:"Page viewed",click:"Clicked",form_submit:"Submitted",toggle:"Changed setting",selection:"Changed selection"};
+ $("activity-rows").innerHTML=rows.map(row=>'<tr><td class="activity-user">'+esc(row.user_email||"Unknown account")+'</td><td><span class="event-pill '+(row.event_type==="login"?"login":row.event_type==="logout"?"logout":"other")+'">'+esc(names[row.event_type]||row.event_type)+'</span></td><td>'+esc(row.page_name||"—")+'</td><td>'+esc(row.action_label||"—")+'</td><td>'+esc(dateFmt(row.occurred_at,{dateStyle:"medium",timeStyle:"short"}))+'</td></tr>').join("");
  $("activity-empty").hidden=rows.length>0;
 }
 function renderChart(targetId,series,primaryKey,secondaryKey){
@@ -49,16 +50,16 @@ function renderChart(targetId,series,primaryKey,secondaryKey){
  }).join("");
 }
 function exportCsv(){
- const rows=filteredActivity(),lines=[["Email","Activity","Timestamp (local)"],...rows.map(r=>[r.user_email,r.event_type,dateFmt(r.occurred_at,{dateStyle:"short",timeStyle:"medium"})])];
+ const rows=filteredActivity(),lines=[["Email","Activity","Page","Action","Timestamp (local)"],...rows.map(r=>[r.user_email,r.event_type,r.page_name,r.action_label,dateFmt(r.occurred_at,{dateStyle:"short",timeStyle:"medium"})])];
  const csv=lines.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fde-auth-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fde-user-activity.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function loadDashboard(){
  $("refresh-activity").disabled=true;$("refresh-activity").textContent="Loading…";$("activity-error").hidden=true;
  try{
   const [countR,usersR,activityR,trendsR,growthR]=await Promise.all([
-   client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_auth_activity",{p_limit:1000}),
+   client.rpc("admin_user_count"),client.rpc("admin_list_users"),client.rpc("admin_recent_user_activity",{p_limit:1000}),
    client.rpc("admin_auth_activity_trends",{p_days:30}),client.rpc("admin_user_growth",{p_days:30})
   ]);
   for(const r of [countR,usersR,activityR,trendsR,growthR])if(r.error)throw r.error;
