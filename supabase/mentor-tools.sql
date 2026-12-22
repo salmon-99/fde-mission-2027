@@ -70,16 +70,16 @@ end;
 $$;
 revoke all on function public.log_placement_moderation() from public,anon,authenticated;
 create or replace function public.admin_remove_forum_post(p_id uuid)
-returns void language plpgsql security definer set search_path=pg_catalog as $
+returns void language plpgsql security definer set search_path=pg_catalog as $remove_post$
 begin
  if not public.is_fde_admin() then raise exception 'Admin access required' using errcode='42501'; end if;
  delete from public.placement_forum where id=p_id;
 end;
-$;
+$remove_post$;
 revoke all on function public.admin_remove_forum_post(uuid) from public,anon;
 grant execute on function public.admin_remove_forum_post(uuid) to authenticated;
 
-do $
+do $install_triggers$
 declare rel text;
 begin
  foreach rel in array array['mentor_assignments','app_user_controls','admin_announcements','study_materials','study_material_reports','interview_experiences','placement_drives','placement_forum'] loop
@@ -90,6 +90,6 @@ begin
    end if;
  end loop;
 end;
-$$;
+$install_triggers$;
 notify pgrst,'reload schema';
 commit;
