@@ -24,9 +24,21 @@ async function loadUserAnnouncements(){
     wrap.replaceChildren();
     data.forEach(item=>{
       const article=document.createElement("article");article.className="fde-announcement";
+      const content=document.createElement("div");
       const heading=document.createElement("strong");heading.textContent=item.title||"Announcement";
       const body=document.createElement("p");body.textContent=item.body||"";
-      article.append(heading,body);wrap.append(article);
+      content.append(heading,body);
+      const button=document.createElement("button");
+      button.type="button";button.className="fde-announcement-read";
+      button.textContent=item.is_read?"Read":"Mark as read";
+      button.disabled=Boolean(item.is_read);
+      button.addEventListener("click",async()=>{
+        button.disabled=true;button.textContent="Saving…";
+        const {error:markError}=await auth.rpc("mark_announcement_read",{p_announcement_id:item.id});
+        if(markError){button.disabled=false;button.textContent="Mark as read";return;}
+        button.textContent="Read";article.classList.add("is-read");
+      });
+      article.append(content,button);wrap.append(article);
     });
   }catch(error){console.info("Announcements are unavailable until admin-dashboard.sql is applied.");}
 }
