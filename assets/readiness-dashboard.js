@@ -133,19 +133,20 @@ function markReadinessActivity(){
   const today=new Date().toISOString().slice(0,10);
   if(!state.readinessDays.includes(today))state.readinessDays.push(today);
 }
+function readinessSafeText(value){return String(value||'').replace(/[<>"']/g,'').trim()}
 function readinessTrackList(){
   const edits=state.readinessTrackEdits||{};
   return readinessBaseTracks.map(function(track){return Object.assign({},track,edits[track.id]||{});}).concat(state.customReadinessTracks||[]);
 }
 window.addReadinessTrack=function(){
-  const title=prompt("New track name");if(!title||!title.trim())return;
+  const title=prompt("New track name");if(!title||!readinessSafeText(title))return;
   const summary=prompt("What should this track help you prepare?","");if(summary===null)return;
   const raw=prompt("Topics, separated by commas","Topic 1, Topic 2");if(raw===null)return;
-  const topics=raw.split(",").map(function(name){return name.trim();}).filter(Boolean).map(function(name){return {name:name,level:"Easy",count:0};});
+  const topics=raw.split(",").map(function(name){return readinessSafeText(name);}).filter(Boolean).map(function(name){return {name:name,level:"Easy",count:0};});
   if(!topics.length){alert("Add at least one topic.");return;}
   const id="custom-"+Date.now();
   state.customReadinessTracks=state.customReadinessTracks||[];
-  state.customReadinessTracks.push({id:id,badge:"Custom",title:title.trim(),summary:summary.trim(),topics:topics,focus:[],companies:[],questions:[]});
+  state.customReadinessTracks.push({id:id,badge:"Custom",title:readinessSafeText(title),summary:readinessSafeText(summary),topics:topics,focus:[],companies:[],questions:[]});
   save();render();
 };
 window.editReadinessTrack=function(id){
@@ -153,9 +154,9 @@ window.editReadinessTrack=function(id){
   const title=prompt("Track name",current.title);if(title===null)return;
   const summary=prompt("Track description",current.summary||"");if(summary===null)return;
   const raw=prompt("Topics, separated by commas",current.topics.map(function(topic){return topic.name;}).join(", "));if(raw===null)return;
-  const topics=raw.split(",").map(function(name){return name.trim();}).filter(Boolean).map(function(name){const old=current.topics.find(function(topic){return topic.name===name;});return old||{name:name,level:"Easy",count:0};});
+  const topics=raw.split(",").map(function(name){return readinessSafeText(name);}).filter(Boolean).map(function(name){const old=current.topics.find(function(topic){return topic.name===name;});return old||{name:name,level:"Easy",count:0};});
   if(!topics.length){alert("A track must contain at least one topic.");return;}
-  const patch={title:title.trim()||current.title,summary:summary.trim(),topics:topics};
+  const patch={title:readinessSafeText(title)||current.title,summary:readinessSafeText(summary),topics:topics};
   if(readinessBaseTracks.some(function(track){return track.id===id;})){
     state.readinessTrackEdits=state.readinessTrackEdits||{};state.readinessTrackEdits[id]=Object.assign({},state.readinessTrackEdits[id]||{},patch);
   }else{
@@ -187,7 +188,7 @@ function readinessSummary(){
 }
 window.placementReadiness=function(){
   const s=readinessSummary();
-  return '<section class="readiness-summary"><div class="readiness-overall"><div class="readiness-label">OVERALL PLACEMENT READINESS</div><div class="readiness-number">'+s.pct+'%</div><progress value="'+s.done+'" max="'+s.total+'"></progress><small>'+s.done+' of '+s.total+' topics completed across '+readinessTrackList().length+' tracks</small></div><div class="readiness-quick"><div class="readiness-chip streak-chip"><span>🔥</span><div><small>STUDY STREAK</small><b>'+s.streak+' Day Streak</b></div></div><div class="readiness-chip mock-chip"><span>◉</span><div><small>MOCK TESTS</small><b>'+s.attempts+' Attempted · Avg '+s.avg+'</b></div></div><button class="readiness-reset" onclick="resetReadiness()">⟳ Reset Progress</button></div></section>'+
+  return '<section class="readiness-summary"><div class="readiness-overall"><div class="readiness-label">OVERALL PLACEMENT READINESS</div><div class="readiness-number">'+s.pct+'%</div><progress value="'+s.done+'" max="'+s.total+'"></progress><small>'+s.done+' of '+s.total+' topics completed across '+readinessTrackList().length+' tracks</small></div><div class="readiness-quick"><div class="readiness-chip streak-chip"><span>🔥</span><div><small>STUDY STREAK</small><b>'+s.streak+' Day Streak</b></div></div><div class="readiness-chip mock-chip"><span>◉</span><div><small>MOCK TESTS</small><b>'+s.attempts+' Attempted · Avg '+s.avg+'</b></div></div><button class="readiness-reset" onclick="resetReadiness()">⟳ Reset Progress</button><button onclick="exportReadinessProgress()">⇩ Export PDF</button><button onclick="addReadinessTrack()">+ Add Track</button></div></section>'+
   '<section class="readiness-track-grid">'+readinessTrackList().map(function(t){const p=readinessProgress(t);return '<article class="readiness-track-card" role="link" tabindex="0" aria-label="Open track: '+t.title+'" onclick="openReadinessTrack(\''+t.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openReadinessTrack(\''+t.id+'\')}"><div class="readiness-track-art art-'+t.id+'"><span class="readiness-badge">'+t.badge+'</span>'+readinessArt(t.id)+'</div><div class="readiness-track-info"><div class="readiness-title-row"><h2>'+t.title+'</h2><span>'+p.pct+'% '+(p.pct===100?'✓':'•')+'</span></div><p>'+t.summary+'</p><div class="readiness-meter"><span style="width:'+p.pct+'%"></span></div><div class="readiness-open-track"><span>Open track</span><span>→</span></div></div></article>';}).join('')+'</section>';
 };
 window.openReadinessTrack=function(id){activeReadinessTrackId=id;readinessTab='overview';page='Placement Readiness';render();};
