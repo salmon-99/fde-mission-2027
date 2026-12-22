@@ -19,14 +19,14 @@ function checked(result){
   return result.data;
 }
 function action(label,run){
-  const button=node("button",label);
+  const button=node("button",tr(label));
   button.type="button";
   const error=node("span");
   error.setAttribute("role","status");
   button.onclick=async()=>{
     button.disabled=true;error.textContent="";
     try{await run(button);}
-    catch(e){error.textContent=e.message;button.after(error);}
+    catch(e){reportError(e);error.textContent=e.message;button.after(error);}
     finally{button.disabled=false;}
   };
   return button;
@@ -134,13 +134,13 @@ async function offers(root){
     root.append(row);
   }
 }
-async function certificates(root){
-  const bucket=db.storage.from("fde-certificates");
+async function certificates(root,vault=false){
+  const bucket=db.storage.from(vault?"fde-vault":"fde-certificates");
   const owner=account;
   const file=field(root,"PDF, JPG or PNG · 10 MB maximum","file");
   file.accept=".pdf,.jpg,.jpeg,.png";
-  const title=field(root,"Certificate name or category");title.maxLength=80;
-  root.append(action("Upload certificate",async()=>{
+  const title=field(root,vault?"Document name (resume, marksheet or offer)":"Certificate name or category");title.maxLength=80;
+  root.append(action(vault?"Upload document":"Upload certificate",async()=>{
     const src=file.files[0];
     if(!src||src.size>10485760||!title.value.trim())throw Error("Choose a file up to 10 MB and enter a name.");
     const ext={"image/png":"png","image/jpeg":"jpg","application/pdf":"pdf"}[src.type];
@@ -158,10 +158,10 @@ async function certificates(root){
       if(!title.toLowerCase().includes(filter.value.toLowerCase()))continue;
       const path=owner+"/"+item.name;
       const row=node("article");
-      row.append(node("strong",title),action("Download",async()=>{
+      row.append(node("strong",title),action(tr("Download"),async()=>{
         const blob=checked(await bucket.download(path));
         const a=node("a");a.download=title;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      }),action("Delete",async()=>{if(confirm("Delete "+title+"?")){checked(await bucket.remove([path]));mount();}}));
+      }),action(tr("Delete"),async()=>{if(confirm("Delete "+title+"?")){checked(await bucket.remove([path]));mount();}}));
       list.append(row);
     }
   }
@@ -232,7 +232,7 @@ async function planner(root,roadmap){
       const article=node("article");
       article.append(node("strong",item.title),node("p",item.body));
       if(!item.is_read)article.append(action("Mark read",async()=>{
-        checked(await db.rpc("mark_announcement_read",{p_announcement_id:item.id}));mount();
+        checked(await db.rpc("mark_announcement_read",{p_announcement_id:item.id}));updateShell();mount();
       }));
       else article.append(node("small","Read"));
       root.append(article);
@@ -430,6 +430,7 @@ async function profile(root){
   root.append(node("p","Your assigned mentor can see your name, skills and practice summary."),form,status);
 }
 async function mentors(root){
+  root.append(action("Mentor appointments",()=>navigate("Mentor Appointments")));
   root.append(action("Review submitted resumes",()=>navigate("Resume Review")));
   await mentorTasks(root);
   const rows=checked(await db.rpc("mentor_student_summary"));
@@ -1206,7 +1207,7 @@ async function inbox(root){
     const card=node("article");
     card.append(node("strong",item.title),node("p",item.message),node("small",new Date(item.created_at).toLocaleString()));
     if(!item.is_read)card.append(action("Mark read",async button=>{
-      checked(await db.from("student_broadcasts").update({is_read:true}).eq("id",item.id));
+      checked(await db.from("student_broadcasts").update({is_read:true}).eq("id",item.id));updateShell();
       button.replaceWith(node("span"," Read"));
     }));
     panel.append(card);
@@ -1255,7 +1256,207 @@ function dashboardLayout(){
   bar.append(buttons,edit);view.prepend(bar);draw();
 }
 
+async function careerPlan(root){
+ const info=checked(await db.from("student_profiles").select("skills,education").maybeSingle());
+ const target=field(root,"Target role"),skills=field(root,"Current skills","textarea");
+ skills.value=info?.skills||"";
+ const length=field(root,"Days","select",["30","60","90"]);
+ const hours=field(root,"Hours per day","number");hours.min=1;hours.max=12;hours.value=2;
+ const status=node("p"),result=node("p",state.careerPlan||"");
+ root.append(action("Generate roadmap",async()=>{
+   if(!target.value.trim()||!hours.checkValidity()||!hours.value)throw Error("Enter a target role and daily study time.");
+   const plan=await generateLocal("Build a "+length.value+" day career roadmap in weekly blocks with milestones, projects and interview practice. Include the final partial week. Role: "+target.value+". Skills: "+skills.value+". Hours per day: "+hours.value,status);
+   if(root.isConnected){state.careerPlan=plan;save();result.textContent=plan;}
+ }),action("Ollama setup",()=>navigate("Local AI Assistant")),status,result);
+}
+function voiceInterview(root){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const lang=field(root,"Interview language","select",["English","Hindi","Telugu","Gujarati"]);
+ const role=field(root,"Role");role.value="Software engineer";
+ const question=node("p"),status=node("p"),answer=field(root,"Answer transcript","textarea"),review=node("p");
+ const locale=()=>["en-IN","hi-IN","te-IN","gu-IN"][lang.selectedIndex];
+ const speak=text=>{
+   if(!root.isConnected||!window.speechSynthesis)return;
+   speechSynthesis.cancel();
+   const speech=new SpeechSynthesisUtterance(text);speech.lang=locale();speechSynthesis.speak(speech);
+ };
+ const stop=()=>{window.speechSynthesis?.cancel();recognition?.abort();};
+ const recognition=Recognition?new Recognition():null;
+ if(recognition){
+   recognition.onresult=e=>{answer.value+=" "+e.results[e.resultIndex][0].transcript;};
+   recognition.onerror=e=>{status.textContent="Speech recognition: "+e.error;};
+   recognition.onend=()=>{if(status.textContent==="Listening…")status.textContent="Check the transcript before submitting.";};
+ }
+ const observer=new MutationObserver(()=>{if(!root.isConnected){stop();observer.disconnect();}});
+ observer.observe(document.getElementById("view"),{childList:true,subtree:true});
+ root.append(action("Ask question",async()=>{
+   stop();
+   const prompt=await generateLocal("Ask one short interview question in "+lang.value+" for "+role.value+". Give only the question.",status);
+   question.textContent=prompt;review.textContent="";answer.value="";speak(prompt);
+ }),question);
+ if(recognition)root.append(action("Speak answer",()=>{
+   window.speechSynthesis?.cancel();recognition.lang=locale();recognition.start();status.textContent="Listening…";
+ }));
+ else root.append(node("p","Speech recognition is unavailable. Type an answer or use a browser with speech recognition."));
+ root.append(action("Stop audio",stop),action("Review answer",async()=>{
+   if(!question.textContent||!answer.value.trim())throw Error("Generate a question and answer it first.");
+   const result=await generateLocal("In "+lang.value+", give brief feedback with a strength and improvement. Question: "+question.textContent+" Answer: "+answer.value,status);
+   review.textContent=result;speak(result);
+ }),status,review);
+}
+async function digitalID(root){
+ const profile=checked(await db.from("student_profiles").select("name,education").maybeSingle());
+ if(!profile){root.append(action("Complete student profile",()=>navigate("Student Profile")));return;}
+ const code="FDE-"+account.replaceAll("-","").slice(0,12).toUpperCase();
+ const card=node("article",null,"mission-id");
+ card.append(node("small","FDE MISSION 2027 · STUDENT"),node("h2",profile.name),node("p",profile.education),node("strong",code));
+ root.append(card,node("p","This portal card encodes your member number only."));
+ const QR=(await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm")).default;
+ const canvas=node("canvas");await QR.toCanvas(canvas,code,{width:160,margin:2});card.append(canvas);
+ root.append(action("Print / Save as PDF",()=>{
+   const copy=card.cloneNode(true);copy.id="fde-resume-print";
+   copy.querySelector("canvas").getContext("2d").drawImage(canvas,0,0);
+   document.body.append(copy);window.addEventListener("afterprint",()=>copy.remove(),{once:true});window.print();
+ }));
+}
+async function internships(root){
+ const source=()=>db.from("internship_tracker");
+ const company=field(root,"Company"),position=field(root,"Internship role"),stipend=field(root,"Monthly stipend (INR)","number"),deadline=field(root,"Deadline","date");
+ stipend.min=0;stipend.step="0.01";
+ root.append(action("Add internship",async()=>{
+   if(!company.value.trim()||!position.value.trim()||!deadline.value||!stipend.checkValidity())throw Error("Check the company, role, deadline and stipend.");
+   checked(await source().insert({company:company.value.trim(),position:position.value.trim(),stipend:stipend.value||null,deadline:deadline.value}));mount();
+ }));
+ for(const item of checked(await source().select("*").order("deadline"))){
+   const row=node("article");
+   row.append(node("h3",item.company+" · "+item.position),node("p","Deadline "+item.deadline+" · "+(item.stipend==null?"Stipend unknown":"₹"+item.stipend+"/month")));
+   const stage=field(row,"Stage","select",["Interested","Applied","Interview","Selected","Declined"]);stage.value=item.stage;
+   row.append(action("Save stage",async()=>{checked(await source().update({stage:stage.value}).eq("id",item.id));mount();}),
+     action("Remove",async()=>{if(confirm("Remove internship?")){checked(await source().delete().eq("id",item.id));mount();}}));
+   root.append(row);
+ }
+}
+async function flashcards(root){
+ const front=field(root,"Question"),back=field(root,"Answer","textarea");
+ const source=()=>db.from("revision_cards");
+ root.append(action("Add flashcard",async()=>{
+   if(!front.value.trim()||!back.value.trim())throw Error("Enter both sides of the card.");
+   checked(await source().insert({front:front.value.trim(),back:back.value.trim(),due_on:day()}));mount();
+ }));
+ const cards=checked(await source().select("*").order("due_on"));
+ root.append(node("h3",cards.filter(c=>c.due_on<=day()).length+" due today or earlier"));
+ for(const card of cards){
+   const detail=node("details");
+   detail.append(node("summary",card.due_on+" · "+card.front),node("p",card.back));
+   for(const [title,gap] of [["Again",1],["Good",Math.max(2,card.gap_days*2)],["Easy",Math.max(4,card.gap_days*3)]]){
+     const interval=Math.min(180,gap);
+     detail.append(action(title+" · "+interval+"d",async()=>{
+       const next=new Date();next.setDate(next.getDate()+interval);
+       checked(await source().update({gap_days:interval,due_on:day(next)}).eq("id",card.id));mount();
+     }));
+   }
+   detail.append(action("Delete",async()=>{if(confirm("Delete card?")){checked(await source().delete().eq("id",card.id));mount();}}));root.append(detail);
+ }
+}
+async function appointments(root){
+ const students=checked(await db.rpc("assigned_students"));
+ if(students.length){
+   const select=field(root,"Student","select"),time=field(root,"Offer a start time (local)","datetime-local");
+   students.forEach(s=>select.append(new Option(s.label,s.id)));
+   root.append(action("Offer appointment",async()=>{
+     if(!time.value||Date.parse(time.value)<=Date.now())throw Error("Select a future time.");
+     checked(await db.from("guidance_slots").insert({student_id:select.value,starts_at:new Date(time.value).toISOString()}));mount();
+   }));
+ }
+ const slots=checked(await db.from("guidance_slots").select("*").order("starts_at"));
+ if(!slots.length)root.append(node("p","No appointment times offered yet."));
+ for(const slot of slots){
+   const mine=slot.student_id===account,card=node("article");
+   card.append(node("h3",new Date(slot.starts_at).toLocaleString()),node("p",(mine?"My mentor":students.find(s=>s.id===slot.student_id)?.label)+" · "+(slot.confirmed?"Booked":"Offered")));
+   if(Date.parse(slot.starts_at)>Date.now()){
+     if(mine)card.append(action(slot.confirmed?"Cancel booking":"Book appointment",async()=>{
+       checked(await db.rpc("confirm_guidance",{p_slot:slot.id,p_confirm:!slot.confirmed}));mount();
+     }));
+     else if(!slot.confirmed)card.append(action("Withdraw offer",async()=>{checked(await db.from("guidance_slots").delete().eq("id",slot.id));mount();}));
+   }
+   root.append(card);
+ }
+}
+async function battle(root){
+ const code=field(root,"Opponent invite code");
+ root.append(action("Create invite",async()=>{
+   const id=checked(await db.rpc("create_duel"));code.value=id;await sync();
+ }),action("Join battle",async()=>{checked(await db.rpc("join_duel",{p_code:code.value.trim()}));await sync();}));
+ root.append(node("p","Share an invite code with a classmate. Joining starts a five-minute JavaScript round. Each player submits once. Rankings use browser-returned answers."));
+ const list=node("section");root.append(list);
+ const cards=new Map();
+ let busy=false;
+ async function sync(){
+   if(busy||!root.isConnected)return;
+   busy=true;
+   try{
+     const rows=checked(await db.from("coding_duels").select("*").order("created_at",{ascending:false}).limit(20));
+     for(const row of rows){
+       if(!cards.has(row.id)){
+         const panel=node("article"),label=node("p"),body=node("section");
+         panel.append(label,body);list.append(panel);cards.set(row.id,{label,body});
+       }
+       const {label,body}=cards.get(row.id);
+       if(!row.started){
+         label.textContent=Date.now()-Date.parse(row.created_at)>86400000?"Invite expired":"Waiting · "+row.id;continue;
+       }
+       const remaining=Math.ceil((Date.parse(row.started)+300000-Date.now())/1000);
+       const me=row.host===account?row.host_score:row.guest_score;
+       const other=row.host===account?row.guest_score:row.host_score;
+       const done=remaining<=0||(me!=null&&other!=null);
+       const difference=(me??0)-(other??0);
+       label.textContent=(done?(difference===0?"Draw":difference>0?"You won":"Opponent won"):remaining+" seconds left")+" · You "+(me??"—")+" / Opponent "+(other??"—");
+       if(done||me!=null){body.replaceChildren();continue;}
+       if(body.children.length)continue;
+       const [prompt,tests]=exercises[row.exercise];
+       body.append(node("strong",prompt));
+       const editor=field(body,"JavaScript","textarea");editor.value="function solve(input) {\n  return input;\n}";
+       body.append(action("Submit once",async()=>{
+         const result=await runExercise(editor.value,tests.map(t=>t[0]));
+         checked(await db.rpc("score_duel",{p_code:row.id,p_output:result}));body.replaceChildren();await sync();
+       }));
+     }
+   }finally{busy=false;}
+ }
+ await sync();
+ const timer=setInterval(()=>{
+   if(!root.isConnected){clearInterval(timer);return;}
+   sync().catch(()=>{clearInterval(timer);root.append(node("p","Battle updates paused. Refresh to reconnect."));});
+ },4000);
+}
+async function systemHealth(root){
+ const start=performance.now();
+ const result=await db.rpc("storage_health");
+ if(result.error){root.append(node("p","Health check failed: "+result.error.message));return;}
+ root.append(node("p","Database connected · "+Math.round(performance.now()-start)+" ms · "+new Date().toLocaleString()));
+ table(root,["Storage bucket","Files","MB"],result.data.map(item=>[item.bucket,item.files,(Number(item.bytes)/1048576).toFixed(2)]));
+ const errors=checked(await db.from("site_errors").select("created_at,area,code").order("created_at",{ascending:false}).limit(100));
+ root.append(node("h3","Recent browser errors"));
+ table(root,["Time","Page","Error"],errors.map(item=>[new Date(item.created_at).toLocaleString(),item.area,item.code]));
+}
+let lastErrorAt=0;
+function reportError(error){
+ if(!account||Date.now()-lastErrorAt<10000)return;
+ lastErrorAt=Date.now();
+ const code=String(error?.code||error?.name||"BrowserError").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,40);
+ db.from("site_errors").insert({area:admin?"Admin dashboard":page,code}).then(()=>{},()=>{});
+}
+window.addEventListener("error",event=>reportError(event.error));
+window.addEventListener("unhandledrejection",event=>reportError(event.reason));
 const views={
+  "Career Roadmap":careerPlan,
+  "Coding Battle":battle,
+  "Student ID Card":digitalID,
+  "Internships":internships,
+  "Voice Interview":voiceInterview,
+  "Flashcards":flashcards,
+  "Document Vault":root=>certificates(root,true),
+  "Mentor Appointments":appointments,
   "AI Cover Letter":root=>writingAssistant(root,'letter'),
   "AI Doubt Solver":root=>writingAssistant(root,'doubt'),
   "Interview Questions":root=>writingAssistant(root,'questions'),
@@ -1297,21 +1498,140 @@ const views={
   "Discussion Forum":forum,
   "Learning Roadmap":root=>planner(root,true)
 };
+const labels=new Map("Dashboard|डैशबोर्ड|డ్యాష్‌బోర్డ్|ડેશબોર્ડ\nPlacement Readiness|प्लेसमेंट तैयारी|ప్లేస్‌మెంట్ సన్నద్ధత|પ્લેસમેન્ટ તૈયારી\nAdvanced Interview Practice|उन्नत साक्षात्कार अभ्यास|అధునాతన ఇంటర్వ్యూ సాధన|અદ્યતન ઇન્ટરવ્યૂ અભ્યાસ\nAI Quiz Generator|AI प्रश्नोत्तरी|AI క్విజ్|AI ક્વિઝ\nStudy Streak Calendar|अध्ययन निरंतरता|చదువు క్రమం|અભ્યાસ સાતત્ય\nWeak Topic Analytics|कमज़ोर विषय|బలహీన అంశాలు|નબળા વિષયો\nWeekly Calendar|साप्ताहिक कैलेंडर|వారపు క్యాలెండర్|સાપ્તાહિક કેલેન્ડર\nApplication Tracker|आवेदन ट्रैकर|దరఖాస్తుల ట్రాకర్|અરજી ટ્રેકર\nResume Checker|रिज्यूमे जाँच|రెజ్యూమె తనిఖీ|રેઝ્યૂમે તપાસ\nSpaced Revision|अंतराल पुनरावृत्ति|విరామ పునశ్చరణ|અંતરાલ પુનરાવર્તન\n22-week roadmap|22 सप्ताह की योजना|22 వారాల ప్రణాళిక|22 અઠવાડિયાની યોજના\nComplete syllabus|पूरा पाठ्यक्रम|పూర్తి సిలబస్|સંપૂર્ણ અભ્યાસક્રમ\nDSA tracker|DSA प्रगति|DSA పురోగతి|DSA પ્રગતિ\nDaily planner|दैनिक योजना|రోజువారీ ప్రణాళిక|દૈનિક આયોજન\n150-day timetable|150 दिन की समय सारणी|150 రోజుల పట్టిక|150 દિવસનું સમયપત્રક\nProjects|परियोजनाएँ|ప్రాజెక్టులు|પ્રોજેક્ટ\nInterview prep|साक्षात्कार तैयारी|ఇంటర్వ్యూ తయారీ|ઇન્ટરવ્યૂ તૈયારી\nJob applications|नौकरी आवेदन|ఉద్యోగ దరఖాస్తులు|નોકરીની અરજીઓ\nResources|संसाधन|వనరులు|સંસાધનો\nSettings|सेटिंग्स|సెట్టింగ్‌లు|સેટિંગ્સ\nSystem Design|सिस्टम डिज़ाइन|సిస్టమ్ డిజైన్|સિસ્ટમ ડિઝાઇન\nDoing Projects|चालू परियोजनाएँ|ప్రస్తుత ప్రాజెక్టులు|ચાલુ પ્રોજેક્ટ\nCourses|कोर्स|కోర్సులు|કોર્સ\nStudy Materials|अध्ययन सामग्री|అధ్యయన సామగ్రి|અભ્યાસ સામગ્રી\nFree Link Library|मुफ़्त लिंक|ఉచిత లింకులు|મફત લિંક્સ\nLocal AI Assistant|स्थानीय AI सहायक|స్థానిక AI సహాయకుడు|સ્થાનિક AI સહાયક\nResume Builder|रिज्यूमे बनाएँ|రెజ్యూమె తయారీ|રેઝ્યૂમે બનાવો\nDaily Practice|दैनिक अभ्यास|రోజువారీ సాధన|દૈનિક અભ્યાસ\nCompany Prep|कंपनी तैयारी|కంపెనీ తయారీ|કંપની તૈયારી\nTimed Coding Mock|समयबद्ध कोडिंग|సమయబద్ధ కోడింగ్|સમયબદ્ધ કોડિંગ\nProject Demo Checklist|प्रोजेक्ट डेमो सूची|ప్రాజెక్టు డెమో జాబితా|પ્રોજેક્ટ ડેમો યાદી\nPlacement Drives|प्लेसमेंट ड्राइव|ప్లేస్‌మెంట్ డ్రైవ్‌లు|પ્લેસમેન્ટ ડ્રાઇવ\nWeekly Progress|साप्ताहिक प्रगति|వారపు పురోగతి|સાપ્તાહિક પ્રગતિ\nInterview Recorder|साक्षात्कार रिकॉर्डर|ఇంటర్వ్యూ రికార్డర్|ઇન્ટરવ્યૂ રેકોર્ડર\nPersonal Revision|व्यक्तिगत पुनरावृत्ति|వ్యక్తిగత పునశ్చరణ|વ્યક્તિગત પુનરાવર્તન\nInterview Experiences|साक्षात्कार अनुभव|ఇంటర్వ్యూ అనుభవాలు|ઇન્ટરવ્યૂ અનુભવ\nMock Interview Booking|मॉक इंटरव्यू बुकिंग|మాక్ ఇంటర్వ్యూ బుకింగ్|મોક ઇન્ટરવ્યૂ બુકિંગ\nPlacement Calendar|प्लेसमेंट कैलेंडर|ప్లేస్‌మెంట్ క్యాలెండర్|પ્લેસમેન્ટ કેલેન્ડર\nJob Checklist|नौकरी सूची|ఉద్యోగ తనిఖీ జాబితా|નોકરી ચકાસણી\nATS Resume Analyzer|ATS विश्लेषण|ATS విశ్లేషణ|ATS વિશ્લેષણ\nAI Interview Simulator|AI साक्षात्कार|AI ఇంటర్వ్యూ|AI ઇન્ટરવ્યૂ\nStudent Leaderboard|छात्र रैंकिंग|విద్యార్థి ర్యాంకులు|વિદ્યાર્થી ક્રમ\nCoding Heatmap|कोडिंग गतिविधि|కోడింగ్ చురుకుదనం|કોડિંગ પ્રવૃત્તિ\nOffer Tracker|ऑफ़र ट्रैकर|ఆఫర్ ట్రాకర్|ઓફર ટ્રેકર\nCertificates|प्रमाणपत्र|ధ్రువపత్రాలు|પ્રમાણપત્રો\nNotification Center|सूचनाएँ|నోటిఫికేషన్లు|સૂચનાઓ\nDiscussion Forum|चर्चा मंच|చర్చా వేదిక|ચર્ચા મંચ\nLearning Roadmap|अध्ययन योजना|అభ్యాస ప్రణాళిక|અભ્યાસ યોજના\nCoding Playground|कोडिंग अभ्यास|కోడింగ్ సాధన|કોડિંગ અભ્યાસ\nDaily Challenge|दैनिक चुनौती|రోజువారీ సవాలు|દૈનિક પડકાર\nCompany Questions|कंपनी प्रश्न|కంపెనీ ప్రశ్నలు|કંપની પ્રશ્નો\nAchievements|उपलब्धियाँ|విజయాలు|સિદ્ધિઓ\nStudent Profile|छात्र प्रोफ़ाइल|విద్యార్థి ప్రొఫైల్|વિદ્યાર્થી પ્રોફાઇલ\nMentor Dashboard|मेंटर डैशबोर्ड|మెంటర్ డ్యాష్‌బోర్డ్|માર્ગદર્શક ડેશબોર્ડ\nAI Study Planner|AI अध्ययन योजना|AI అధ్యయన ప్రణాళిక|AI અભ્યાસ યોજના\nInstall App|ऐप इंस्टॉल करें|యాప్ ఇన్‌స్టాల్ చేయండి|એપ ઇન્સ્ટોલ કરો\nInterview Reports|साक्षात्कार रिपोर्ट|ఇంటర్వ్యూ నివేదికలు|ઇન્ટરવ્યૂ અહેવાલ\nLive Contests|लाइव प्रतियोगिताएँ|ప్రత్యక్ష పోటీలు|લાઇવ સ્પર્ધાઓ\nAttendance|उपस्थिति|హాజరు|હાજરી\nMy Performance|मेरा प्रदर्शन|నా పనితీరు|મારું પ્રદર્શન\nApplication Pipeline|आवेदन चरण|దరఖాస్తు దశలు|અરજી તબક્કા\nStudy Groups|अध्ययन समूह|అధ్యయన సమూహాలు|અભ્યાસ જૂથો\nAdvanced Search|उन्नत खोज|అధునాతన శోధన|અદ્યતન શોધ\nAppearance|थीम|రూపం|દેખાવ\nAI Career Counselor|AI करियर सलाह|AI కెరీర్ సలహా|AI કારકિર્દી સલાહ\nSkill Gap Analyzer|कौशल विश्लेषण|నైపుణ్య విశ్లేషణ|કૌશલ્ય વિશ્લેષણ\nPomodoro Timer|पोमोडोरो टाइमर|పోమోడోరో టైమర్|પોમોડોરો ટાઇમર\nDigital Certificates|डिजिटल प्रमाणपत्र|డిజిటల్ ధ్రువపత్రాలు|ડિજિટલ પ્રમાણપત્રો\nGroup Chat|समूह चैट|సమూహ చాట్|જૂથ ચેટ\nPlacement Readiness Estimate|तैयारी अनुमान|సన్నద్ధత అంచనా|તૈયારી અંદાજ\nCompany Comparison|कंपनी तुलना|కంపెనీల పోలిక|કંપની તુલના\nPersonal Notes|निजी नोट्स|వ్యక్తిగత నోట్స్|વ્યક્તિગત નોંધો\nPublic Portfolio|सार्वजनिक पोर्टफोलियो|పబ్లిక్ పోర్ట్‌ఫోలియో|જાહેર પોર્ટફોલિયો\nAI Cover Letter|AI आवेदन पत्र|AI కవర్ లెటర్|AI અરજી પત્ર\nAI Doubt Solver|AI प्रश्न समाधान|AI సందేహ నివృత్తి|AI પ્રશ્ન ઉકેલ\nInterview Questions|साक्षात्कार प्रश्न|ఇంటర్వ్యూ ప్రశ్నలు|ઇન્ટરવ્યૂ પ્રશ્નો\nStudy Rooms|अध्ययन कक्ष|అధ్యయన గదులు|અભ્યાસ કક્ષ\nChallenge Rankings|चुनौती रैंकिंग|సవాలు ర్యాంకులు|પડકાર ક્રમ\nResume Review|रिज्यूमे समीक्षा|రెజ్యూమె సమీక్ష|રેઝ્યૂમે સમીક્ષા\nMonthly Comparison|मासिक तुलना|నెలవారీ పోలిక|માસિક તુલના\nLinks|लिंक|లింకులు|લિંક્સ\nCareer Roadmap|करियर योजना|కెరీర్ ప్రణాళిక|કારકિર્દી યોજના\nCoding Battle|कोडिंग मुकाबला|కోడింగ్ పోరు|કોડિંગ મુકાબલો\nStudent ID Card|छात्र पहचान पत्र|విద్యార్థి గుర్తింపు కార్డు|વિદ્યાર્થી ઓળખપત્ર\nInternships|इंटर्नशिप|ఇంటర్న్‌షిప్‌లు|ઇન્ટર્નશિપ\nVoice Interview|आवाज़ से साक्षात्कार|వాయిస్ ఇంటర్వ్యూ|વૉઇસ ઇન્ટરવ્યૂ\nFlashcards|फ्लैशकार्ड|ఫ్లాష్‌కార్డులు|ફ્લેશકાર્ડ\nDocument Vault|दस्तावेज़ संग्रह|పత్రాల భద్రపెట్టె|દસ્તાવેજ સંગ્રહ\nMentor Appointments|मेंटर से मुलाकात|మెంటర్ సమావేశాలు|માર્ગદર્શક મુલાકાત\nWelcome|स्वागत है|స్వాగతం|સ્વાગત છે\nSearch pages and resources|पृष्ठ और सामग्री खोजें|పేజీలు, వనరులు వెతకండి|પૃષ્ઠો અને સામગ્રી શોધો\nHome|मुख्य पृष्ठ|హోమ్|મુખ્ય પૃષ્ઠ\nLearn|अध्ययन|అభ్యాసం|અભ્યાસ\nPractice|अभ्यास|సాధన|પ્રેક્ટિસ\nInterviews|साक्षात्कार|ఇంటర్వ్యూలు|ઇન્ટરવ્યૂ\nCareers|करियर|కెరీర్|કારકિર્દી\nCommunity|समुदाय|సమాజం|સમુદાય\nAccount|खाता|ఖాతా|ખાતું\nRefresh|रीफ़्रेश|రిఫ్రెష్|રીફ્રેશ\nDownload|डाउनलोड|డౌన్‌లోడ్|ડાઉનલોડ\nDelete|हटाएँ|తొలగించు|કાઢી નાખો\nSave|सहेजें|సేవ్|સાચવો\nAdmin dashboard|एडमिन डैशबोर्ड|అడ్మిన్ డ్యాష్‌బోర్డ్|એડમિન ડેશબોર્ડ\nSystem health|सिस्टम स्वास्थ्य|సిస్టమ్ స్థితి|સિસ્ટમ સ્થિતિ".split("\n").map(line=>{const parts=line.split("|");return [parts[0],parts];}));
+for(const line of "Sign out|साइन आउट|సైన్ అవుట్|સાઇન આઉટ\nTarget role|लक्षित भूमिका|లక్ష్య ఉద్యోగం|લક્ષ્ય ભૂમિકા\nCurrent skills|वर्तमान कौशल|ప్రస్తుత నైపుణ్యాలు|વર્તમાન કુશળતા\nDays|दिन|రోజులు|દિવસો\nHours per day|प्रतिदिन घंटे|రోజుకు గంటలు|દિવસના કલાકો\nGenerate roadmap|योजना बनाएँ|ప్రణాళిక రూపొందించు|યોજના બનાવો\nCompany|कंपनी|కంపెనీ|કંપની\nInternship role|इंटर्नशिप भूमिका|ఇంటర్న్‌షిప్ పాత్ర|ઇન્ટર્નશિપ ભૂમિકા\nMonthly stipend (INR)|मासिक वजीफा (₹)|నెలవారీ స్టైపెండ్ (₹)|માસિક સ્ટાઇપેન્ડ (₹)\nDeadline|अंतिम तिथि|చివరి తేదీ|છેલ્લી તારીખ\nAdd internship|इंटर्नशिप जोड़ें|ఇంటర్న్‌షిప్ జోడించు|ઇન્ટર્નશિપ ઉમેરો\nStage|चरण|దశ|તબક્કો\nRemove|हटाएँ|తొలగించు|દૂર કરો\nSave stage|चरण सहेजें|దశను సేవ్ చేయి|તબક્કો સાચવો\nQuestion|प्रश्न|ప్రశ్న|પ્રશ્ન\nAnswer|उत्तर|సమాధానం|જવાબ\nAdd flashcard|फ्लैशकार्ड जोड़ें|ఫ్లాష్‌కార్డ్ జోడించు|ફ્લેશકાર્ડ ઉમેરો\nBook appointment|मुलाकात बुक करें|సమావేశాన్ని బుక్ చేయండి|મુલાકાત બુક કરો\nCancel booking|बुकिंग रद्द करें|బుకింగ్ రద్దు చేయండి|બુકિંગ રદ કરો\nCreate invite|निमंत्रण बनाएँ|ఆహ్వానం సృష్టించండి|આમંત્રણ બનાવો\nJoin battle|मुकाबले में शामिल हों|పోటీలో చేరండి|મુકાબલામાં જોડાઓ\nUpload document|दस्तावेज़ अपलोड करें|పత్రం అప్‌లోడ్ చేయండి|દસ્તાવેજ અપલોડ કરો\nAsk question|प्रश्न पूछें|ప్రశ్న అడగండి|પ્રશ્ન પૂછો\nSpeak answer|उत्तर बोलें|సమాధానం చెప్పండి|જવાબ બોલો\nStop audio|ऑडियो रोकें|ఆడియో ఆపండి|ઓડિયો રોકો\nReview answer|उत्तर की समीक्षा|సమాధానం సమీక్షించు|જવાબ સમીક્ષા\nInterview language|साक्षात्कार की भाषा|ఇంటర్వ్యూ భాష|ઇન્ટરવ્યૂ ભાષા\nRole|भूमिका|పాత్ర|ભૂમિકા\nAnswer transcript|उत्तर का पाठ|సమాధాన పాఠం|જવાબનું લખાણ\nPrint / Save as PDF|प्रिंट / PDF सहेजें|ప్రింట్ / PDF సేవ్|પ્રિન્ટ / PDF સાચવો".split("\n")){const parts=line.split("|");labels.set(parts[0],parts);}
+const languages=["en","hi","te","gu"];
+const lang=Math.max(0,languages.indexOf(localStorage.getItem("fde.language")));
+document.documentElement.lang=languages[lang];
+const tr=key=>labels.get(key)?.[lang]||key;
+const categories=[
+ ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
+ ["Interviews",/Interview|Company Questions/],
+ ["Community",/Mentor|Study Groups|Chat|Study Rooms|Discussion/],
+ ["Careers",/Company|Career|Job|Application|Placement|Resume|Offer|Portfolio|Cover|Skill|Internship/i],
+ ["Practice",/Coding|Contest|Challenge|Leaderboard|DSA|Practice|LeetCode|GeeksforGeeks|Quiz|Flashcards|Revision/],
+ ["Account",/Profile|Settings|Appearance|ID Card|Vault|Certificates|Install App|Achievements/],
+ ["Learn",/.*/]
+];
+function studentNav(){
+  const nav=document.getElementById("nav");
+  const groups=new Map();
+  for(const name of pages){
+    const category=categories.find(([,pattern])=>pattern.test(name))[0];
+    if(!groups.has(category))groups.set(category,[]);
+    groups.get(category).push(name);
+  }
+  nav.replaceChildren();
+  for(const [name] of categories){
+    const section=node("details");
+    const members=groups.get(name)||[];
+    section.open=members.includes(page)||name==="Home";
+    section.append(node("summary",tr(name)));
+    for(const title of members){
+      const button=node("button",tr(title),page===title?"active":"");
+      button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
+      section.append(button);
+    }
+    nav.append(section);
+  }
+  document.getElementById("title").textContent=tr(page);
+}
+function setupShell(){
+  const header=document.querySelector(admin?".admin-header":"main header");
+  const toolbar=node("div",null,"mission-toolbar");
+  const language=node("select");language.setAttribute("aria-label","Language");
+  ["English","हिन्दी","తెలుగు","ગુજરાતી"].forEach((name,i)=>language.append(new Option(name,languages[i])));
+  language.selectedIndex=lang;
+  language.onchange=()=>{localStorage.setItem("fde.language",language.value);location.reload();};
+  const search=node("input");search.type="search";search.placeholder=tr("Search pages and resources");
+  search.setAttribute("aria-label",search.placeholder);
+  const choices=node("datalist");choices.id="mission-choices";search.setAttribute("list",choices.id);
+  const welcome=node("strong",tr("Welcome"));
+  const menu=node("details",null,"mission-profile");menu.append(node("summary",tr("Account")));
+  const bell=node("button","🔔");bell.title=tr("Notification Center");
+  if(!admin){
+    const toggle=node("button","☰");toggle.setAttribute("aria-label","Toggle menu");
+    toggle.onclick=()=>document.body.classList.toggle(matchMedia("(max-width:900px)").matches?"drawer-visible":"sidebar-hidden");
+    const close=node("button","×","mission-close");close.onclick=()=>document.body.classList.remove("drawer-visible");
+    document.querySelector("aside").prepend(close);
+    toolbar.append(toggle);
+    for(const name of pages)choices.append(new Option(name,tr(name)));
+    function findPage(){
+      const value=search.value.trim().toLowerCase();
+      if(!value)return;
+      const match=pages.find(p=>[p,tr(p)].some(n=>n.toLowerCase()===value));
+      navigate(match||"Advanced Search");
+      if(!match){
+        const field=document.querySelector("#placement-tools input[type=search]");
+        if(field){field.value=search.value.trim();field.dispatchEvent(new Event("input"));}
+      }
+      search.value="";
+    }
+    search.onkeydown=e=>{if(e.key==="Enter")findPage();};
+    search.onchange=()=>{if(pages.some(p=>tr(p)===search.value))findPage();};
+    bell.onclick=()=>navigate("Notification Center");
+    for(const name of ["Student Profile","Student ID Card","Appearance","Settings"]){
+      const button=node("button",tr(name));button.onclick=()=>{menu.open=false;navigate(name);};menu.append(button);
+    }
+    studentNav();
+  }else{
+    const content=document.getElementById("admin-content");
+    content.prepend(content.querySelector(".metric-grid"));
+    const headings=Array.from(content.querySelectorAll("h2"));
+    for(const heading of headings)choices.append(new Option(heading.textContent));
+    search.oninput=()=>{
+      if(!search.value.trim())return;
+      const target=Array.from(content.querySelectorAll("h2,summary")).find(h=>h.textContent.toLowerCase().includes(search.value.toLowerCase()));
+      if(target)target.scrollIntoView({block:"center"});
+    };
+    header.querySelector("h1").textContent=tr("Admin dashboard");
+    const home=node("a",tr("Dashboard"));home.href="./";menu.append(home);
+    const health=node("button",tr("System health"));
+    health.onclick=()=>{const section=document.getElementById("mission-health");if(section){section.open=true;section.scrollIntoView();}};
+    toolbar.append(health);
+    bell.onclick=()=>location.href="./#notifications";
+  }
+  const signOut=node("button",tr("Sign out"));
+  signOut.onclick=()=>document.getElementById(admin?"admin-signout":"fde-global-signout")?.click();
+  menu.append(signOut);
+  toolbar.append(welcome,search,choices,language,bell,menu);header.before(toolbar);
+  document.addEventListener("click",event=>{if(!menu.contains(event.target))menu.open=false;});
+  async function update(){
+    const uid=account;
+    if(!uid){welcome.textContent=tr("Welcome");bell.textContent="🔔";return;}
+    const [profile,notices,broadcasts]=await Promise.all([
+      db.from("student_profiles").select("name").eq("user_id",uid).maybeSingle(),
+      db.rpc("get_active_announcements"),
+      db.from("student_broadcasts").select("id",{count:"exact",head:true}).eq("is_read",false)
+    ]);
+    if(account!==uid)return;
+    const name=profile.data?.name||sessionName;
+    welcome.textContent=tr("Welcome")+(name?", "+name:"");
+    const count=(notices.data||[]).filter(item=>!item.is_read).length+(broadcasts.count||0);
+    bell.textContent="🔔 "+count;
+  }
+  window.addEventListener("focus",update);
+  setInterval(()=>{if(!document.hidden)update();},60000);
+  return update;
+}
+let sessionName="";
+const updateShell=setupShell();
 function mount(){
-  if(!admin)dashboardLayout();
+  if(!admin){studentNav();dashboardLayout();}
   const host=admin||document.getElementById("placement-tools");
   if(!host)return;
   const root=node("div");
   host.replaceChildren(root);
   const view=admin?analytics:views[page];
-  root.append(node("h2",admin?"Placement analytics":page));
+  root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
   }
-  if(view!==simulator)root.append(action("Refresh",mount));
+  if(view!==simulator)root.append(action(tr("Refresh"),mount));
   if(admin){
-    for(const [title,renderPanel] of [["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
+      if(renderPanel===systemHealth)panel.id="mission-health";
       panel.append(node("summary",title));
       root.append(panel);
       panel.ontoggle=()=>{
@@ -1321,11 +1641,12 @@ function mount(){
       };
     }
   }
-  Promise.resolve(view(root)).catch(error=>root.append(node("p",error.message)));
+  Promise.resolve(view(root)).catch(error=>{reportError(error);root.append(node("p",error.message));});
 }
 window.placementTools={mount,generate:generateLocal};
 mount();
 if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
-  if(account!==id){account=id;setTimeout(mount,0);}
+  sessionName=session?.user?.email?.split("@")[0]||"";
+  if(account!==id){account=id;setTimeout(()=>{mount();updateShell();},0);}
 });
