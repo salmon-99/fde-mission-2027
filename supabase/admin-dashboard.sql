@@ -802,7 +802,7 @@ begin
     left join public.app_user_controls c on c.user_id = u.id
     order by u.created_at desc;
 end;
-$;
+$$;
 revoke all on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
 
