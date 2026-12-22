@@ -152,6 +152,13 @@
       status.addEventListener("change", () => {
         if (status.value === "To Do") delete data[key];
         else data[key] = status.value === "Solved" ? true : "Attempted";
+        if (status.value !== "To Do") {
+          const now = new Date();
+          const day = [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+          const activity = state.codingActivity ||= {};
+          const problems = activity[day] ||= [];
+          if (!problems.includes(key)) problems.push(key);
+        }
         update(unsolved);
       });
       bookmark.addEventListener("click", () => {
@@ -641,8 +648,8 @@
     draw();
   }
 
-  function jobChecklist(root) {
-    header(root, "RESUME BUILDER", "Resume-to-job checklist", "Compare a job description with a saved draft. Check each keyword against your projects and experience.");
+  function jobChecklist(root, analyze = false) {
+    header(root, "RESUME BUILDER", analyze ? "ATS Resume Analyzer" : "Resume-to-job checklist", "Compare a job description with a saved draft. Check each keyword against your projects and experience.");
     const card = el("section", "", "card fde-career-card");
     const version = el("select");
     for (const name of ["General","Java","MERN","AI"]) version.append(el("option",name));
@@ -670,6 +677,18 @@
       result.replaceChildren();
       if (!Object.values(draft).some(Boolean)) {result.append(el("p","Save a draft for this version in Resume Builder first."));return;}
       if (!required.size) result.append(el("p","No recognized skills. Enter the required skills above."));
+      if (analyze) {
+        const terms = [...required];
+        const matched = terms.filter(skill => contains(Object.values(draft).join(" "),skill));
+        if (terms.length) result.append(el("h2", Math.round(100*matched.length/terms.length)+"% keyword coverage"),
+          el("p",matched.length+" of "+terms.length+" selected terms found. This is a keyword comparison, not an employer score."));
+        for (const [key,title] of fields) {
+          if (["email","phone","education","skills","projects"].includes(key) && !draft[key]?.trim()) result.append(el("p","Add "+title+" to the draft."));
+        }
+        if (!/\d/.test([draft.projects,draft.experience].join(" "))) result.append(el("p","Add a measurable project outcome where you have evidence."));
+        const missing=terms.filter(term=>!matched.includes(term));
+        if(missing.length) result.append(el("p","Review missing terms: "+missing.join(", ")));
+      }
       for (const skill of required) {
         const evidence = contains([draft.projects,draft.experience].join(" "),skill);
         const mentioned = contains(Object.values(draft).join(" "),skill);
@@ -693,6 +712,7 @@
       if (Object.prototype.hasOwnProperty.call(packs, page)) practice(root, page);
       else if (page === "Resume Builder") resume(root);
       else if (page === "Job Checklist") jobChecklist(root);
+      else if (page === "ATS Resume Analyzer") jobChecklist(root,true);
       else if (page === "Daily Practice") dailyPractice(root);
       else if (page === "Company Prep") companyPrep(root);
       else if (page === "Timed Coding Mock") timedMock(root);

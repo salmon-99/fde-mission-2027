@@ -1,0 +1,13 @@
+.placement-tools {line-height:1.55;overflow-wrap:anywhere}
+.placement-tools form,.placement-tools .tool-row{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}
+.placement-tools label{display:grid;gap:5px;flex:1 1 180px}
+.placement-tools textarea{min-height:100px;width:100%;box-sizing:border-box}
+.placement-tools input,.placement-tools select{min-width:0;max-width:100%;box-sizing:border-box}
+.placement-tools article{border-top:1px solid #90a4b844;padding:14px 0}
+.placement-tools p{white-space:pre-wrap}
+.placement-tools .activity-grid{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:4px;max-width:650px;margin:16px 0}
+.placement-tools .activity-grid button{aspect-ratio:1;padding:0;min-width:0;border-radius:4px;border:1px solid #7892a344}
+.placement-tools .tool-table{overflow:auto}
+.placement-tools table{width:100%;text-align:left}
+.placement-tools td,.placement-tools th{padding:8px;border-bottom:1px solid #90a4b844}
+.placement-tools .reply{margin-left:18px;border-left:3px solid #15998b;padding-left:12px}
