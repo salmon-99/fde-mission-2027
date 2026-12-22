@@ -8,7 +8,10 @@ A 150-day Forward Deployed Engineer study portal covering Java, DSA, Spring Boot
 - Two priority resume projects and 20 reference project ideas
 - System Design, Courses and curated Learning Links
 - Course study notes: 15 PDFs embedded in `index.html` for offline download
-- Local browser progress saving; no account, database or server needed
+- Editable courses/tracks, adaptive readiness recommendations, mock analytics and spaced revision
+- Weekly study calendar, application pipeline and local resume checklist
+- Interview practice with optional local Ollama feedback
+- Theme switch, print-to-PDF progress export and browser reminders
 
 ## Run locally
 Open `index.html` in a browser, or run:
@@ -27,7 +30,7 @@ Then open http://localhost:8000.
 No environment variables are required.
 
 ## Data and privacy
-Progress is kept in your current browser's localStorage and is not synchronized between devices. Export progress before changing browsers or sites. This is a static study portal, not a backend application.
+Progress saves in browser localStorage. After applying `supabase/readiness-progress.sql`, signed-in users can sync progress across devices using an RLS-protected Supabase table. Browser notifications require permission and only appear while the site is open. This is a static study portal.
 
 ## Note
 Course PDFs are embedded in the HTML and generated as downloads when clicked, so no separate PDF files are required for basic functionality.
@@ -58,10 +61,10 @@ See [LOCAL_AI_SETUP.md](LOCAL_AI_SETUP.md) for Windows installation, model downl
 
 ## Full-site Supabase login (current)
 
-All website pages now display a Supabase email/password login gate before the normal navigation is visible, including Dashboard, Roadmap, DSA Tracker, Courses, Study Materials, Free Link Library, and Local AI Assistant. The login remembers the Supabase session, verifies it with Supabase, supports password reset, and adds a **Sign out** button. No public sign-up option appears on this page: create and confirm your own account in Supabase Authentication → Users before logging in.
+All website pages now display a Supabase email/password login gate before the normal navigation is visible, including Dashboard, Roadmap, DSA Tracker, Courses, Study Materials, Free Link Library, and Local AI Assistant. The login restores the saved Supabase browser session, supports password reset, and adds a **Sign out** button. No public sign-up option appears on this page: create and confirm your own account in Supabase Authentication → Users before logging in.
 
 The browser config is set in `assets/supabase-config.js`. Confirm Email authentication is enabled, and add the website's exact URL to Supabase Authentication → URL Configuration allowed redirects.
 
 **Security limitation:** GitHub Pages is static public hosting. This is a client-side login gate that restricts the rendered interface, **not** a server-side access barrier to GitHub Pages HTML/JS, bundled PDFs or other public repository files. Don't put confidential content in the static website source. Supabase database/files must use RLS/private Storage policies for actual security.
 
-Existing planner/roadmap/DSA progress remains browser-local; signing in does **not** automatically sync those values across devices. Local AI still requires Ollama running on your PC.
+Planner, roadmap, readiness, course notes, application tracking, calendar items and revision schedules sync across devices after you run `supabase/readiness-progress.sql` in the Supabase SQL Editor. Without the migration, those features stay local to the browser. Local AI interview feedback still requires Ollama running on your PC; a built-in checklist is available without Ollama.
