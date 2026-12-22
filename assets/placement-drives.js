@@ -263,6 +263,17 @@ function calendar(){
     box.onchange=()=>{if(box.checked)selected.add(event);else selected.delete(event);button.disabled=!selected.size;};
     label.append(box,document.createTextNode(" "+(event.minutes?event.start.toLocaleString():event.start.toLocaleDateString())+" · "+event.title));
     root.append(label);
+    const calendarLink=element("a","Add to Google Calendar");
+    const stamp=date=>date.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z/,"Z");
+    const dateOnly=date=>date.toISOString().slice(0,10).replaceAll("-","");
+    const dates=event.minutes
+      ? stamp(event.start)+"/"+stamp(new Date(event.start.getTime()+event.minutes*60000))
+      : event.date.replaceAll("-","")+"/"+dateOnly(new Date(Date.parse(event.date)+86400000));
+    const params=new URLSearchParams({action:"TEMPLATE",text:event.title,dates});
+    calendarLink.href="https://calendar.google.com/calendar/render?"+params;
+    calendarLink.target="_blank";
+    calendarLink.rel="noopener noreferrer";
+    root.append(calendarLink);
   }
   button.disabled=!selected.size;button.onclick=()=>exportCalendar([...selected]);root.append(button);
 }

@@ -190,6 +190,7 @@ async function forum(root){
   }
 }
 async function planner(root,roadmap){
+  if(!roadmap)await inbox(root);
   const [drives,announcements,mocks]=await Promise.all([
     db.from("placement_drives").select("id,company,role,deadline").eq("published",true),
     roadmap?Promise.resolve({data:[]}):db.rpc("get_active_announcements"),
@@ -429,6 +430,7 @@ async function profile(root){
   root.append(node("p","Your assigned mentor can see your name, skills and practice summary."),form,status);
 }
 async function mentors(root){
+  root.append(action("Review submitted resumes",()=>navigate("Resume Review")));
   await mentorTasks(root);
   const rows=checked(await db.rpc("mentor_student_summary"));
   if(!rows.length)root.append(node("p","No students assigned. Administrators can assign students in the admin dashboard."));
@@ -565,6 +567,7 @@ async function mentorTasks(root){
   }
 }
 async function groups(root){
+  root.append(action("Start a study room",()=>navigate("Study Rooms")));
   root.append(action("Open group chat",()=>navigate("Group Chat")));
   const groups=checked(await db.from("study_circles").select("*").order("name"));
   const joined=checked(await db.from("circle_members").select("circle_id"));
@@ -687,6 +690,7 @@ function pipeline(root){
   }
 }
 function performanceView(root){
+  root.append(action("Monthly comparison",()=>navigate("Monthly Comparison")));
   const recent=new Set(),prior=new Set();
   for(let i=0;i<14;i++){
     const date=new Date();date.setDate(date.getDate()-i);(i<7?recent:prior).add(day(date));
@@ -1024,7 +1028,241 @@ function reportCenter(root){
   }
 }
 
+function resumePicker(root,privateFields=false){
+  const version=field(root,"Saved resume","select",["General","Java","MERN","AI"]);
+  const text=field(root,"Review or edit the text used for this request","textarea");
+  text.rows=9;
+  function fill(){
+    const key="fde27.resume.v1"+(version.value==="General"?"":"."+version.value);
+    const draft=JSON.parse(localStorage.getItem(key)||"{}");
+    const keys=["headline","summary","skills","projects","experience","education","certifications"];
+    if(privateFields)keys.unshift("name","email","phone","location","links");
+    text.value=keys.filter(key=>draft[key]).map(key=>key+" — "+draft[key]).join("\n");
+  }
+  version.onchange=fill;fill();
+  return {version,text};
+}
+function writingAssistant(root,mode){
+  const doubt=mode==="doubt";
+  const resume=doubt?null:resumePicker(root);
+  const company=doubt?null:field(root,"Target company");
+  const topic=doubt?field(root,"Topic","select",["Coding","Aptitude","Computer science","System design"]):null;
+  const query=field(root,doubt?"Your question or code":"Job description or target role","textarea");
+  const status=node("p");
+  const output=field(root,"Result","textarea");output.rows=12;
+  const copy=action("Copy result",async button=>{
+    await navigator.clipboard.writeText(output.value);
+    button.textContent="Copied";
+  });
+  copy.hidden=true;
+  root.append(action(doubt?"Explain":mode==="letter"?"Draft cover letter":"Generate interview questions",async()=>{
+    if(!query.value.trim()||(!doubt&&(!resume.text.value.trim()||!company.value.trim())))throw Error(doubt?"Enter your question.":"Enter a company, role and resume text.");
+    const instruction=mode==="letter"?"Draft a concise, tailored cover letter under 300 words. Use only facts in the resume. Never invent metrics or experience. Leave a placeholder for a missing name.":
+      "Generate eight practice interview questions for the given role and company. Include technical, project and behavioral questions grounded in this resume, each with a short answer outline. Do not claim these are actual company questions.";
+    const prompt=doubt?"Teach this "+topic.value+" question step by step. Explain assumptions, show a worked example and finish with a practice question.\n"+query.value:
+      instruction+"\nCompany: "+company.value+"\nRole: "+query.value+"\nResume: "+resume.text.value;
+    output.value=await generateLocal(prompt,status);copy.hidden=false;copy.textContent="Copy result";
+  }),copy,action("Ollama setup",()=>navigate("Local AI Assistant")),status);
+}
+async function focusRoom(root){
+  const memberships=checked(await db.from("circle_members").select("circle_id"));
+  const groups=checked(await db.from("study_circles").select("*")).filter(group=>memberships.some(m=>m.circle_id===group.id));
+  if(!groups.length){root.append(action("Join a study group",()=>navigate("Study Groups")));return;}
+  const room=field(root,"Study room","select");
+  groups.forEach(group=>room.append(new Option(group.name,group.id)));
+  const goal=field(root,"Shared session goal"),duration=field(root,"Minutes (5–120)","number");
+  goal.maxLength=200;duration.value=25;duration.min=5;duration.max=120;
+  const info=node("h3"),clock=node("p");
+  let current=null,request=0;
+  const start=action("Start shared session",async()=>{
+    if(!goal.value.trim()||!duration.value||!duration.checkValidity())throw Error("Enter a goal and a duration from 5 to 120 minutes.");
+    checked(await db.rpc("begin_group_focus",{p_circle:room.value,p_goal:goal.value,p_minutes:Number(duration.value)}));
+    await refresh();
+  });
+  root.append(start,info,clock,action("Group chat",()=>navigate("Group Chat")));
+  function tick(){
+    const seconds=current?Math.max(0,Math.ceil((Date.parse(current.started_at)+60000*current.minutes-Date.now())/1000)):0;
+    start.disabled=seconds>0;
+    info.textContent=current?current.goal:"No active session";
+    clock.textContent=seconds?Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" remaining":current?"Session complete":"";
+  }
+  async function refresh(){
+    const serial=++request;
+    const result=await db.from("group_focus_sessions").select("*").eq("circle_id",room.value).order("started_at",{ascending:false}).limit(1);
+    if(serial!==request)return;
+    if(result.error){current=null;info.textContent=result.error.message;clock.textContent="";return;}
+    current=result.data[0];tick();
+  }
+  room.onchange=()=>{current=null;tick();refresh();};
+  await refresh();
+  let count=0;
+  const timer=setInterval(()=>{
+    if(!root.isConnected){clearInterval(timer);return;}
+    if(current)tick();
+    if(++count%5===0)refresh();
+  },1000);
+}
+async function challengeRanks(root){
+  root.append(node("p","10 points per completed challenge day. Rankings use synced progress for students who joined the leaderboard. Weeks begin Monday. Periods use India time."));
+  const period=field(root,"Period","select",["This week","This month"]);
+  const results=node("section");
+  root.append(results,action("Manage nickname",()=>navigate("Student Leaderboard")),action("Daily challenge",()=>navigate("Daily Challenge")));
+  async function draw(){
+    const selected=period.selectedIndex;
+    const result=await db.rpc("challenge_period_rankings",{p_period:selected?"month":"week"});
+    if(selected!==period.selectedIndex)return;
+    results.replaceChildren();
+    if(result.error){results.textContent=result.error.message;return;}
+    if(!result.data.length){results.textContent="No recorded challenge days in this period.";return;}
+    let rank=0;
+    table(results,["Rank","Nickname","Days","Points"],result.data.map((r,i)=>{
+      if(i===0||result.data[i-1].points!==r.points)rank=i+1;
+      return [rank,r.nickname,r.days_completed,r.points];
+    }));
+  }
+  period.onchange=draw;await draw();
+}
+async function resumeReviews(root){
+  const {version,text}=resumePicker(root,true);
+  root.append(node("p","Submitting sends the text shown above, including any contact details, to your assigned mentor. You can remove details before submitting."));
+  const result=node("p");
+  root.append(action("Submit for review",async()=>{
+    if(!text.value.trim())throw Error("Enter or select a resume first.");
+    checked(await db.rpc("request_resume_review",{p_version:version.value,p_text:text.value.trim()}));
+    result.textContent="Submitted for review.";await draw();
+  }),result);
+  const list=node("section");root.append(list);
+  async function draw(){
+    const rows=checked(await db.from("resume_submissions").select("*").order("submitted_at",{ascending:false}));
+    list.replaceChildren(node("h3","Review history"));
+    if(!rows.length)list.append(node("p","No submissions yet."));
+    for(const row of rows){
+      const mine=row.student_id===account;
+      const entry=node("details");
+      entry.append(node("summary",(mine?"Your submission":"Mentor review")+" · "+row.version_name+" · "+new Date(row.submitted_at).toLocaleString()+" · "+row.decision),node("p",row.resume_text));
+      if(mine)entry.append(node("p",row.feedback||"Awaiting feedback"));
+      else{
+        const comment=field(entry,"Mentor feedback","textarea");comment.value=row.feedback||"";
+        for(const decision of ["Approved","Changes requested"]){
+          entry.append(action(decision==="Approved"?"Approve":"Request changes",async()=>{
+            if(!comment.value.trim())throw Error("Enter feedback for the student.");
+            checked(await db.from("resume_submissions").update({decision,feedback:comment.value.trim()}).eq("id",row.id).select("id").single());
+            await draw();
+          }));
+        }
+      }
+      list.append(entry);
+    }
+  }
+  await draw();
+}
+function monthlyPerformance(root){
+  const now=new Date();
+  const months=[0,1].map(offset=>new Date(now.getFullYear(),now.getMonth()-offset,1));
+  const labels=months.map(date=>date.toLocaleDateString(undefined,{month:"long",year:"numeric"}));
+  function summarize(month){
+    const prefix=day(month).slice(0,7);
+    const matches=date=>String(date).startsWith(prefix);
+    const activity=Object.entries(state.codingActivity||{}).filter(([key])=>matches(key));
+    const mocks=(state.codingMock?.history||[]).filter(item=>matches(day(new Date(item.finishedAt))));
+    return [activity.length,activity.reduce((sum,[,values])=>sum+values.length,0),Object.keys(state.challengeDays||{}).filter(matches).length,mocks.length,mocks.reduce((sum,item)=>sum+Number(item.solved),0),(state.interviewReports||[]).filter(item=>matches(item.date)).length];
+  }
+  const [current,previous]=months.map(summarize);
+  root.append(node("p","Current month to date compared with the previous calendar month. Mock and interview counts use retained history (20 mocks and 30 reports)."));
+  table(root,["Activity",...labels,"Change"],["Coding days","Problems practiced across days","Daily challenges","Timed mocks","Mock problems solved","AI reports"].map((name,i)=>{
+    const delta=current[i]-previous[i];
+    return [name,current[i],previous[i],(delta>0?"+":"")+delta];
+  }));
+}
+async function broadcastPanel(root){
+  const users=checked(await db.rpc("admin_list_users"));
+  const groups=checked(await db.from("study_circles").select("*"));
+  const recipients=field(root,"Active students","select"),circles=field(root,"Study groups","select");
+  recipients.multiple=circles.multiple=true;
+  for(const user of users.filter(user=>user.is_enabled&&user.app_role==="student"))recipients.append(new Option(user.user_email,user.user_id));
+  for(const group of groups)circles.append(new Option(group.name,group.id));
+  const title=field(root,"Title"),message=field(root,"Message","textarea");
+  title.maxLength=120;message.maxLength=2000;
+  const status=node("p");
+  const values=select=>Array.from(select.selectedOptions,option=>option.value);
+  const names=select=>Array.from(select.selectedOptions,option=>option.textContent).join(", ");
+  root.append(node("p","Use Ctrl or Command to select several recipients. Group members receive one copy even if selected twice."),action("Send in-app announcement",async()=>{
+    const people=values(recipients),groups=values(circles);
+    if(!people.length&&!groups.length)throw Error("Select at least one student or group.");
+    if(!title.value.trim()||!message.value.trim())throw Error("Add a title and message.");
+    if(!confirm("Send to "+[names(recipients),names(circles)].filter(Boolean).join(", ")+"?\n\n"+title.value+"\n"+message.value))return;
+    const count=checked(await db.rpc("broadcast_to_students",{p_users:people,p_groups:groups,p_title:title.value.trim(),p_message:message.value.trim()}));
+    status.textContent="Delivered to "+count+" accounts.";
+    title.value=message.value="";recipients.selectedIndex=circles.selectedIndex=-1;
+  }),status);
+}
+async function inbox(root){
+  const panel=node("section");root.append(panel);
+  const result=await db.from("student_broadcasts").select("*").order("created_at",{ascending:false}).limit(100);
+  if(result.error){panel.textContent=result.error.message;return;}
+  if(!result.data.length)return;
+  panel.append(node("h3","Messages for you"));
+  for(const item of result.data){
+    const card=node("article");
+    card.append(node("strong",item.title),node("p",item.message),node("small",new Date(item.created_at).toLocaleString()));
+    if(!item.is_read)card.append(action("Mark read",async button=>{
+      checked(await db.from("student_broadcasts").update({is_read:true}).eq("id",item.id));
+      button.replaceWith(node("span"," Read"));
+    }));
+    panel.append(card);
+  }
+}
+const widgetNames=["Overview","Progress totals","Drive deadlines","Mock interviews","Study plan","Roadmap","Recommended next"];
+function dashboardLayout(){
+  const view=document.getElementById("view");
+  if(!view||page!=="Dashboard"||view.querySelector("#quick-access"))return;
+  const widgets=Array.from(view.children).slice(0,widgetNames.length);
+  const config=state.dashboardLayout||{};
+  const order=[...new Set([...(config.order||[]),...widgetNames])].filter(name=>widgetNames.includes(name));
+  const hidden=new Set(config.hidden||[]);
+  const links=new Set((config.links||["Daily Practice","Placement Calendar","Notification Center"]).filter(name=>pages.includes(name)));
+  const bar=node("section",null,"card placement-tools");bar.id="quick-access";
+  const buttons=node("div",null,"tool-row");
+  const edit=node("details");edit.append(node("summary","Customize dashboard"));
+  const controls=node("div");
+  const shortcut=field(edit,"Add quick link","select",pages.filter(name=>name!=="Dashboard"));
+  function persist(){
+    state.dashboardLayout={order,hidden:[...hidden],links:[...links]};save();
+  }
+  function draw(){
+    controls.replaceChildren();buttons.replaceChildren();
+    for(const name of links)buttons.append(action(name,()=>navigate(name)));
+    for(const [i,name] of order.entries()){
+      const widget=widgets[widgetNames.indexOf(name)];
+      if(!widget)continue;
+      widget.hidden=hidden.has(name);widget.style.display=widget.hidden?"none":"";
+      view.append(widget);
+      const row=node("div",null,"tool-row");
+      const check=field(row,name,"checkbox");check.checked=!hidden.has(name);
+      check.onchange=()=>{if(check.checked)hidden.delete(name);else hidden.add(name);persist();draw();};
+      for(const offset of [-1,1]){
+        const target=i+offset;
+        const move=action(offset<0?"Move up":"Move down",()=>{
+          [order[target],order[i]]=[order[i],order[target]];persist();draw();
+        });
+        move.disabled=target<0||target>=order.length;row.append(move);
+      }
+      controls.append(row);
+    }
+    for(const name of links)controls.append(action("Remove "+name,()=>{links.delete(name);persist();draw();}));
+  }
+  edit.append(action("Add shortcut",()=>{links.add(shortcut.value);persist();draw();}),controls,action("Restore defaults",()=>{state.dashboardLayout={};save();render();}));
+  bar.append(buttons,edit);view.prepend(bar);draw();
+}
+
 const views={
+  "AI Cover Letter":root=>writingAssistant(root,'letter'),
+  "AI Doubt Solver":root=>writingAssistant(root,'doubt'),
+  "Interview Questions":root=>writingAssistant(root,'questions'),
+  "Study Rooms":focusRoom,
+  "Challenge Rankings":challengeRanks,
+  "Resume Review":resumeReviews,
+  "Monthly Comparison":monthlyPerformance,
   "AI Career Counselor":careerAdvisor,
   "Skill Gap Analyzer":skillGap,
   "Pomodoro Timer":focusTimer,
@@ -1060,6 +1298,7 @@ const views={
   "Learning Roadmap":root=>planner(root,true)
 };
 function mount(){
+  if(!admin)dashboardLayout();
   const host=admin||document.getElementById("placement-tools");
   if(!host)return;
   const root=node("div");
@@ -1071,7 +1310,7 @@ function mount(){
   }
   if(view!==simulator)root.append(action("Refresh",mount));
   if(admin){
-    for(const [title,renderPanel] of [["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       panel.append(node("summary",title));
       root.append(panel);
