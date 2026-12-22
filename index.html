@@ -22,7 +22,7 @@ const linkRows=[
 function linksPage(){return `<div class="hero"><div>RESOURCE DIRECTORY</div><h1>Learning & Career Links</h1><p>${linkRows.length} resources for your 150-day mission and two resume projects.</p></div><div class="card"><div class="row"><input id="linkSearch" placeholder="Search subject or resource" oninput="filterLinks()"><select id="linkCategory" onchange="filterLinks()"><option value="">All categories</option>${[...new Set(linkRows.map(r=>r[0]))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><p class="muted">External resources open in a new tab. Some may require an account or payment.</p><div class="tablewrap"><table><thead><tr><th>Category</th><th>Subject</th><th>Resource</th><th>Links</th><th>Reviewed</th></tr></thead><tbody>${linkRows.map((r,i)=>`<tr data-link-category="${esc(r[0])}" data-link-search="${esc(r.join(' ').toLowerCase())}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><a href="${esc(r[3])}" target="_blank" rel="noopener noreferrer">Open website ↗</a></td><td>${check('link-'+i,'Reviewed')}</td></tr>`).join('')}</tbody></table></div><p id="linkEmpty" hidden>No matching resources.</p></div>`}
 function filterLinks(){let q=$('linkSearch').value.toLowerCase(),c=$('linkCategory').value,n=0;document.querySelectorAll('[data-link-category]').forEach(e=>{e.hidden=!(e.dataset.linkSearch.includes(q)&&(!c||e.dataset.linkCategory===c));if(!e.hidden)n++});$('linkEmpty').hidden=!!n}
 
-render();
+applyTheme();render();
 
 function courseName(i){return state.courseRenames?.[i]||courseData[i].name}
 function renameBaseCourse(i){const value=prompt("Course name",courseName(i));if(value&&value.trim()){state.courseRenames=state.courseRenames||{};state.courseRenames[i]=value.trim();save();render()}}
