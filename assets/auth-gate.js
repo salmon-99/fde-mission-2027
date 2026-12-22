@@ -45,7 +45,7 @@ function allow(user,isAdmin=false){
     }
     if(isAdmin || String(user.email||"").toLowerCase()===ADMIN_EMAIL){
       if(!document.getElementById("fde-admin-dashboard-link")){
-        const link=document.createElement("a");link.id="fde-admin-dashboard-link";link.className="fde-logout";link.href="admin.html";link.textContent="Admin dashboard";link.title="View registered users and recent sign-in activity";bar.appendChild(link);
+        const link=document.createElement("a");link.id="fde-admin-dashboard-link";link.className="fde-logout fde-admin-link";link.href="admin.html";link.textContent="Admin dashboard";link.title="View registered users and recent sign-in activity";bar.appendChild(link);
       }
     }else{const adminLink=document.getElementById("fde-admin-dashboard-link");if(adminLink)adminLink.remove();}
   }
@@ -135,6 +135,7 @@ async function verify(){
       // Keep existing sign-in usable before the optional admin-dashboard SQL has been applied.
       console.warn("Admin access controls are unavailable; using the standard signed-in view.",accessError);
     }
+    if(id!==sequence)return;
     allow(user,isAdmin);
   }catch(ex){
     if(id!==sequence)return;
