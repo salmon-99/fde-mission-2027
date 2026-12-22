@@ -5,7 +5,9 @@ const sb=configured?createClient(conf.url,conf.publishableKey,{auth:{persistSess
 const BUCKET="fde-study-materials", TABLE="study_materials";
 const MAX=50*1024*1024, accepted={"application/pdf":"PDF","image/jpeg":"Image","image/png":"Image","image/webp":"Image","video/mp4":"Video","video/webm":"Video"};
 const ext={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"};
-let user=null,root=null,rows=[],filter="All",search="",notice="",error=false,busy=false,percent=0,preview=null,started=false,mode="signin";
+const ADMIN_EMAIL="salmonpamidi57@gmail.com";
+const isAdminUser=u=>String(u?.email||"").toLowerCase()===ADMIN_EMAIL;
+let user=null,isAdmin=false,root=null,rows=[],filter="All",search="",notice="",error=false,busy=false,percent=0,preview=null,started=false,mode="signin";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const human=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.ceil(n/1024))+" KB";
 const currentRoot=()=>document.getElementById("fde-supabase-root");
@@ -29,7 +31,7 @@ ${mode==="signin"?'<button class="sb-btn alt" type="button" id="sb-reset">Forgot
 <p class="sb-note">For a single-user site, after your account is created, disable new signups in Supabase Authentication settings. Private storage access is enforced by database and Storage policies, not by this page.</p></div>`}
 function dashboard(){
  const counts={PDF:rows.filter(x=>x.category==="PDF").length,Image:rows.filter(x=>x.category==="Image").length,Video:rows.filter(x=>x.category==="Video").length};
- return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">AUTHENTICATED CLOUD STORAGE</div><h2>Study Materials</h2><p>Upload study notes, project diagrams and short tutorial videos directly from your device.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
+ return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">${isAdmin?"ADMIN MATERIALS":"AUTHENTICATED CLOUD STORAGE"}</div><h2>Study Materials</h2><p>Upload study notes, project diagrams and short tutorial videos directly from your device.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
 <div class="sb-row" style="margin-bottom:14px"><span class="sb-note">🔒 Signed in: <b>${esc(user.email)}</b></span><span class="sb-note">Private storage · 50 MB maximum per file</span></div>
 ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)}</div>`:""}
 <div class="sb-grid"><div><section class="sb-panel"><h3>☁ Upload material</h3>
@@ -40,16 +42,16 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 <button type="submit" class="sb-btn" id="sb-upload-button" ${busy?"disabled":""}>${busy?"Uploading…":"Upload to Supabase"}</button>
 <div id="sb-progress" ${busy?"":"hidden"}><div class="sb-row"><small>Uploading file</small><b id="sb-progress-value">${percent}%</b></div><div class="sb-meter"><span id="sb-progress-bar" style="width:${percent}%"></span></div></div>
 </form><p class="sb-note">File extensions and MIME types must match the allowed formats. Large videos may exceed the Supabase Free allowance.</p>
-</section><section class="sb-panel"><h3>Security & pricing</h3><p class="sb-note">Files are stored in a private bucket and accessible only to the matching authenticated user ID. Storage and bandwidth remain subject to your Supabase plan limits.</p></section></div>
+</section><section class="sb-panel"><h3>Security & pricing</h3><p class="sb-note">Files remain in a private bucket. Regular users can access their own folder; the designated admin can view and delete all study materials. Storage and bandwidth remain subject to your Supabase plan limits.</p></section></div>
 <div><div class="sb-stats"><div class="sb-stat"><b>${rows.length}</b><small>Total files</small></div><div class="sb-stat"><b>${counts.PDF}</b><small>PDFs</small></div><div class="sb-stat"><b>${counts.Image+counts.Video}</b><small>Images + videos</small></div></div>
-<section class="sb-panel"><h3>My files</h3><div class="sb-toolbar">
+<section class="sb-panel"><h3>${isAdmin?"All study materials":"My files"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
 <select id="sb-filter" aria-label="File type">${["All","PDF","Image","Video"].map(x=>`<option ${x===filter?"selected":""}>${x}</option>`).join("")}</select></div>
 <div id="sb-file-list"></div></section></div></div>`;
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
 <div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)}</small></div></div>
-<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button><button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button></div></div>`}
+<div class="sb-actions"><button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
 function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list)return;
  const subset=rows.filter(x=>(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
@@ -62,20 +64,20 @@ async function loadRows(){if(!sb||!user)return;
  if(e)msg(errText(e),true);else{rows=data||[];draw()}
 }
 async function begin(){if(!configured||started)return;started=true;
- sb.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==user?.id){user=session?.user||null;rows=[];notice="";draw();if(user)setTimeout(()=>loadRows(),0)}});
+ sb.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==user?.id){user=session?.user||null;isAdmin=isAdminUser(user);rows=[];notice="";draw();if(user)setTimeout(()=>loadRows(),0)}});
  const {data,error:e}=await sb.auth.getUser();if(e&&e.status!==400)console.warn("Supabase session:",e.message);
- if(data?.user&&!user){user=data.user;draw();await loadRows()}else draw();
+ if(data?.user&&!user){user=data.user;isAdmin=isAdminUser(user);draw();await loadRows()}else draw();
 }
 function draw(){const newRoot=currentRoot();if(!newRoot)return;root=newRoot;root.innerHTML=!configured?setupScreen():!user?authScreen():dashboard();bind();if(user)refreshFiles()}
 function bind(){if(!root)return;
  root.querySelector("#sb-auth-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),password=form.elements.password?.value,button=form.querySelector("button");button.disabled=true;
  try{let res;if(mode==="signup")res=await sb.auth.signUp({email,password});else if(mode==="reset")res=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});else res=await sb.auth.signInWithPassword({email,password});
- if(res.error)throw res.error;if(mode==="signup"&&!res.data.session)msg("Check your email to confirm your account, then sign in.");else if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;draw();await loadRows();}}
+ if(res.error)throw res.error;if(mode==="signup"&&!res.data.session)msg("Check your email to confirm your account, then sign in.");else if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;isAdmin=isAdminUser(user);draw();await loadRows();}}
  catch(ex){msg(errText(ex),true)}finally{button.disabled=false}
  });
  root.querySelector("#sb-switch")?.addEventListener("click",()=>{mode=mode==="signin"?"signup":"signin";notice="";draw()});
  root.querySelector("#sb-reset")?.addEventListener("click",()=>{mode="reset";notice="";draw()});
- root.querySelector("#sb-signout")?.addEventListener("click",async()=>{await sb.auth.signOut();user=null;rows=[];draw()});
+ root.querySelector("#sb-signout")?.addEventListener("click",async()=>{await sb.auth.signOut();user=null;isAdmin=false;rows=[];draw()});
  root.querySelector("#sb-search")?.addEventListener("input",e=>{search=e.target.value;refreshFiles()});
  root.querySelector("#sb-filter")?.addEventListener("change",e=>{filter=e.target.value;refreshFiles()});
  root.querySelector("#sb-upload-form")?.addEventListener("submit",uploadFile);
@@ -120,7 +122,7 @@ async function viewFile(id){const x=byId(id);if(!x)return;
 }
 function closePreview(){preview?.remove();preview=null}
 async function downloadFile(id){const x=byId(id);if(!x)return;try{const url=await signed(x,true);const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.download=x.title;document.body.appendChild(a);a.click();a.remove()}catch(ex){msg(errText(ex),true)}}
-async function removeFile(id){const x=byId(id);if(!x||!confirm("Permanently delete "+x.title+"?"))return;
+async function removeFile(id){if(!isAdmin)return msg("Only the admin can delete study materials.",true);const x=byId(id);if(!x||!confirm("Permanently delete "+x.title+"?"))return;
  try{const {error:fileError}=await sb.storage.from(BUCKET).remove([x.storage_path]);if(fileError)throw fileError;
  const {error:dbError}=await sb.from(TABLE).delete().eq("id",x.id);if(dbError)throw dbError;rows=rows.filter(y=>y.id!==x.id);msg("File deleted.");}
  catch(ex){msg(errText(ex),true)}

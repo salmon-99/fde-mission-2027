@@ -36,7 +36,7 @@ The publishable/anon key is designed for frontend use. **Never put a `service_ro
 3. Confirm that **Database → Tables → public.study_materials** exists.
 4. Confirm **Storage → Buckets → fde-study-materials** exists, with **Public** disabled.
 
-The SQL creates the database, indexes, a private Storage bucket, and policies so authenticated users can only read/insert/delete rows and objects under their own UUID folder.
+The SQL creates the database, indexes, a private Storage bucket, and policies so regular users can read and upload only their own files. The admin account `salmonpamidi57@gmail.com` can view all material rows and is the only account allowed to delete material rows or stored files. Re-run the updated `supabase/setup.sql` (or apply `supabase/admin-study-materials.sql`) after signing up the admin account.
 
 If you see an error when running the SQL, do not disable RLS to work around it. Share the exact error (without secrets).
 
