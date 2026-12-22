@@ -25,3 +25,10 @@ html.fde-authenticated #fde-auth-gate{display:none!important}
 .fde-auth-card .fde-password-toggle:focus-visible{outline:2px solid #385bcb;outline-offset:1px}
 
 .fde-admin-link{color:#334fae!important;border-color:#ccd8ff!important;text-decoration:none!important}
+
+.fde-announcements{max-width:1160px;margin:12px auto 0;padding:0 16px;display:grid;gap:8px}
+.fde-announcement{padding:12px 16px;border:1px solid #cbd9fd;border-radius:12px;background:#f1f5ff;color:#21385e}
+.fde-announcement strong{display:block;font-size:13px;margin-bottom:3px}
+.fde-announcement p{margin:0;font-size:13px;white-space:pre-wrap}
+html[data-theme="dark"] .fde-announcement{background:#192847;border-color:#314a79;color:#e4edff}
+@media print{.fde-announcements{display:none!important}}
