@@ -84,3 +84,6 @@ Generated quiz attempts sync across devices after applying `supabase/readiness-p
 ## Admin dashboard
 
 The administrator account `salmonpamidi57@gmail.com` sees the **Admin dashboard** link after sign-in. It includes user totals, active-user counts, account growth and sign-in charts, per-user synced checklist summaries, user and activity search/filtering, activity pagination, CSV and print/PDF reports, role/access controls, unusual activity alerts and announcements for signed-in users. Apply the latest [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql) in Supabase SQL Editor to enable these protected functions. Activity includes sign-ins/outs, page visits, button/link clicks, form submissions, setting changes and selections. It stores action/page labels only, not typed field values, passwords, notes or form contents. Security alerts flag rapid successful sign-ins and activity bursts; failed sign-in detection needs trusted server-side auth logs.
+
+
+The Admin dashboard also has an **Add a user** invitation form. Deploy `supabase/functions/admin-create-user/index.ts` as a Supabase Edge Function with the Supabase CLI; it uses a server-side service-role key and verifies admin permissions. See [SUPABASE_SETUP.md](SUPABASE_SETUP.md#12-add-users-from-the-admin-page).
