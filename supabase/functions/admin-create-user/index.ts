@@ -15,7 +15,7 @@ function jsonResponse(status: number, payload: Record<string, unknown>, origin: 
     "Vary": "Origin"
   });
   if (allowedOrigins.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
-  return new Response(JSON.stringify(payload), { status, headers });
+  return new Response(status === 204 ? null : JSON.stringify(payload), { status, headers });
 }
 
 Deno.serve(async (request: Request) => {
