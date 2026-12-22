@@ -11,23 +11,42 @@
   <main class="admin-shell">
     <header class="admin-header">
       <a class="back-link" href="./">← Website</a>
-      <div class="admin-heading"><span class="eyebrow">FDE MISSION 2027</span><h1>Admin dashboard</h1><p>Account totals and recent sign-in activity</p></div>
+      <div class="admin-heading"><span class="eyebrow">FDE MISSION 2027</span><h1>Admin dashboard</h1><p>Users, access, and recent account activity</p></div>
       <div class="admin-actions"><span id="admin-identity"></span><button id="admin-signout" type="button">Sign out</button></div>
     </header>
     <section id="admin-state" class="admin-state" aria-live="polite">Checking admin access…</section>
     <section id="admin-content" hidden>
       <div class="metric-grid">
-        <article class="metric-card"><span class="metric-icon">♙</span><div><p>Registered users</p><strong id="user-total">—</strong></div></article>
-        <article class="metric-card"><span class="metric-icon active">●</span><div><p>Recent sign-ins</p><strong id="login-total">—</strong><small>Shown below</small></div></article>
-        <article class="metric-card"><span class="metric-icon">↪</span><div><p>Recent sign-outs</p><strong id="logout-total">—</strong><small>Shown below</small></div></article>
+        <article class="metric-card"><span class="metric-icon">♙</span><div><p>Registered users</p><strong id="user-total">—</strong><small>Supabase accounts</small></div></article>
+        <article class="metric-card"><span class="metric-icon active">●</span><div><p>Active in last 7 days</p><strong id="active-total">—</strong><small>Unique users signed in</small></div></article>
+        <article class="metric-card"><span class="metric-icon">↗</span><div><p>Sign-ins this week</p><strong id="weekly-logins">—</strong><small>Recorded in the last 7 days</small></div></article>
       </div>
-      <section class="activity-card">
-        <div class="activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Latest recorded sign-ins and sign-outs</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
+      <section class="charts-grid">
+        <article class="chart-card"><div class="section-heading"><div><span class="eyebrow">LAST 30 DAYS</span><h2>Sign-in activity</h2></div><span class="chart-legend"><i class="legend-login"></i> Sign-ins <i class="legend-logout"></i> Sign-outs</span></div><div id="activity-chart" class="bar-chart" aria-label="Daily sign-in and sign-out chart"></div></article>
+        <article class="chart-card"><div class="section-heading"><div><span class="eyebrow">LAST 30 DAYS</span><h2>New accounts</h2></div><span class="chart-legend"><i class="legend-growth"></i> Users</span></div><div id="growth-chart" class="bar-chart single" aria-label="Daily new accounts chart"></div></article>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">ACCOUNT DIRECTORY</span><h2>Users and access</h2><p>Search users, assign website roles, or disable website access.</p></div><span id="user-count-label" class="count-label"></span></div>
+        <div class="filters user-filters">
+          <label class="search-field"><span>Search email</span><input id="user-search" type="search" placeholder="Type an email address"></label>
+          <label><span>Role</span><select id="user-role-filter"><option value="all">All roles</option><option value="student">Student</option><option value="admin">Admin</option></select></label>
+          <label><span>Website access</span><select id="user-status-filter"><option value="all">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>User</th><th>Joined</th><th>Last sign-in</th><th>Role</th><th>Website access</th><th>Save</th></tr></thead><tbody id="user-rows"></tbody></table></div>
+        <p id="users-empty" class="empty-state" hidden>No users match those filters.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-heading activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Events are recorded after the admin SQL is installed.</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
+        <div class="filters activity-filters">
+          <label><span>Activity</span><select id="activity-type"><option value="all">All activity</option><option value="login">Sign-ins</option><option value="logout">Sign-outs</option></select></label>
+          <label><span>Date range</span><select id="activity-range"><option value="all">All loaded</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
+          <button id="export-activity" type="button">↓ Export filtered CSV</button>
+        </div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Activity</th><th>Date and time</th></tr></thead><tbody id="activity-rows"></tbody></table></div>
-        <p id="activity-empty" class="empty-state" hidden>No sign-in or sign-out activity recorded yet. Events begin after the admin SQL has been applied.</p>
+        <p id="activity-empty" class="empty-state" hidden>No activity matches those filters.</p>
         <p id="activity-error" class="error-state" hidden></p>
       </section>
-      <p class="admin-note">Activity starts being recorded after the SQL setup is applied. Times are displayed in your browser’s local timezone.</p>
+      <p class="admin-note">“Active” means at least one sign-in in the previous 7 days. Disabled website access is enforced by the site’s Supabase access check; the account is not deleted from Supabase Auth. Times use your browser’s local timezone.</p>
     </section>
   </main>
   <script src="assets/supabase-config.js"></script>
