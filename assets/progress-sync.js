@@ -3,9 +3,9 @@ const cfg=window.FDE_SUPABASE||{};
 const enabled=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"")&&!!cfg.publishableKey&&!String(cfg.publishableKey).includes("REPLACE_WITH");
 const client=enabled?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 let userId=null, timer=null, busy=false, queued=null, setupMissing=false;
-const SYNC_KEYS=["checks","counts","notes","start","readinessChecks","readinessTrackDone","readinessAttempts","readinessTasks","readinessNotes","readinessDays","readinessTrackEdits","customReadinessTracks","courseNotes","courseRenames","customCourses","customCourseNotes","theme","readinessReminders","studyEvents","revisionSchedule","generatedQuiz","quizResult","aiQuizAttempts"];
+const SYNC_KEYS=["checks","counts","notes","start","readinessChecks","readinessTrackDone","readinessAttempts","readinessTasks","readinessNotes","readinessDays","readinessTrackEdits","customReadinessTracks","courseNotes","courseRenames","customCourses","customCourseNotes","theme","readinessReminders","studyEvents","revisionSchedule","generatedQuiz","quizResult","aiQuizAttempts","readinessMistakes","codingPractice","codingBookmarks","dailyPractice","companyPrep"];
 function syncPayload(source){
-  const payload={_updatedAt:Number(source?._updatedAt)||Date.now()};
+  const payload={_updatedAt:Number(source?._updatedAt)||0};
   for(const key of SYNC_KEYS)if(Object.prototype.hasOwnProperty.call(source||{},key))payload[key]=source[key];
   return payload;
 }
@@ -27,10 +27,12 @@ function isMissingTable(error){
 }
 async function syncNow(){
   if(!client||!userId||busy||setupMissing)return;
+  const accountId=userId;
   busy=true;status("Syncing…","busy");
   try{
-    const {data:remote,error}=await client.from("user_progress").select("payload,updated_at").eq("user_id",userId).maybeSingle();
+    const {data:remote,error}=await client.from("user_progress").select("payload,updated_at").eq("user_id",accountId).maybeSingle();
     if(error){if(isMissingTable(error)){setupMissing=true;status("Run progress sync SQL","setup");return;}throw error;}
+    if(userId!==accountId)return;
     const local=syncPayload(localState());
     const remotePayload=remote?.payload&&typeof remote.payload==="object"?remote.payload:null;
     const localTime=Number(local._updatedAt)||0;
@@ -41,7 +43,7 @@ async function syncNow(){
     }else{
       const payload={...local,_updatedAt:localTime||Date.now()};
       const {error:saveError}=await client.from("user_progress").upsert(
-        {user_id:userId,payload,updated_at:new Date(payload._updatedAt).toISOString()},
+        {user_id:accountId,payload,updated_at:new Date(payload._updatedAt).toISOString()},
         {onConflict:"user_id"}
       );
       if(saveError){if(isMissingTable(saveError)){setupMissing=true;status("Run progress sync SQL","setup");return;}throw saveError;}
@@ -75,5 +77,6 @@ if(client){
     if(event==="SIGNED_OUT"){userId=null;status("Saved on this device","local");}
     else if(session?.user?.id){userId=session.user.id;setTimeout(syncNow,0);}
   });
+  window.addEventListener("focus",syncNow);
   connectSession();
 }else status("Saved on this device","local");

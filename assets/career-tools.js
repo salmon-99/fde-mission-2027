@@ -71,13 +71,25 @@
     hero.append(el("div", label), el("h1", title), el("p", description));
     root.append(hero);
   }
+  function practiceState(field, legacyKey) {
+    const value = state[field];
+    if (value && typeof value === "object" && !Array.isArray(value)) return value;
+    const legacy = { ...read(legacyKey) };
+    state[field] = legacy;
+    if (Object.keys(legacy).length) persistPractice();
+    return legacy;
+  }
+  function persistPractice() {
+    try { window.save(); return true; }
+    catch { return false; }
+  }
   function practice(root, platform) {
     const pack = packs[platform];
-    const data = read(practiceKey);
+    const data = practiceState("codingPractice", practiceKey);
     const statusFor = key => data[key] === true ? "Solved" : data[key] === "Attempted" ? "Attempted" : "To Do";
-    const bookmarks = read("fde27.practice-bookmarks.v1");
+    const bookmarks = practiceState("codingBookmarks", "fde27.practice-bookmarks.v1");
     const topics = [...new Set(pack.problems.map(problem => problem[1]))];
-    header(root, "CODING PRACTICE", platform, "Open each problem on the platform and mark it solved here. Progress is stored in this browser, not linked to your platform account.");
+    header(root, "CODING PRACTICE", platform, "Open each problem on the platform and mark it solved here. Practice status is tracked in FDE Mission.");
     const card = el("section", "", "card fde-career-card");
     const controls = el("div", "", "fde-career-controls");
     const progress = el("p", "", "fde-career-progress");
@@ -132,22 +144,22 @@
       const bookmark = el("button", bookmarks[key] ? "Bookmarked" : "Bookmark");
       bookmark.type = "button";
       bookmark.setAttribute("aria-pressed", String(Boolean(bookmarks[key])));
-      function update(storageKey, values, fallbackFocus) {
-        notice.textContent = save(storageKey, values) ? "" : "Browser storage is unavailable. Your update may not persist.";
+      function update(fallbackFocus) {
+        notice.textContent = persistPractice() ? "" : "Browser storage is unavailable. Your update may not persist.";
         draw();
         if (row.hidden) fallbackFocus.focus();
       }
       status.addEventListener("change", () => {
         if (status.value === "To Do") delete data[key];
         else data[key] = status.value === "Solved" ? true : "Attempted";
-        update(practiceKey, data, unsolved);
+        update(unsolved);
       });
       bookmark.addEventListener("click", () => {
         if (bookmarks[key]) delete bookmarks[key];
         else bookmarks[key] = true;
         bookmark.textContent = bookmarks[key] ? "Bookmarked" : "Bookmark";
         bookmark.setAttribute("aria-pressed", String(Boolean(bookmarks[key])));
-        update("fde27.practice-bookmarks.v1", bookmarks, bookmarkFilter);
+        update(bookmarkFilter);
       });
       const actions = el("div", "", "fde-career-controls");
       actions.append(status, bookmark);
@@ -221,6 +233,83 @@
     });
     form.append(bar, status); card.append(preview); grid.append(form, card); root.append(grid); draw();
   }
+  function dailyPractice(root) {
+    header(root, "PRACTICE PLANNER", "Daily Practice", "Review a mistake and work through coding suggestions at your own pace.");
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-");
+    const progress = practiceState("codingPractice", practiceKey);
+    const bookmarks = practiceState("codingBookmarks", "fde27.practice-bookmarks.v1");
+    const problems = Object.entries(packs).flatMap(([platform, pack]) =>
+      pack.problems.map(([title, topic, , url], index) => ({key: platform + ":" + index, title, topic, url})));
+    if (state.dailyPractice?.date !== date) {
+      const remaining = problems.filter(problem => progress[problem.key] !== true);
+      const missed = Object.values(state.readinessMistakes || {})[0];
+      const bookmarked = remaining.find(problem => bookmarks[problem.key]);
+      const topicScores = {};
+      for (const problem of problems) {
+        const score = topicScores[problem.topic] ||= {solved:0, total:0};
+        score.total++;
+        if (progress[problem.key] === true) score.solved++;
+      }
+      const ratio = problem => topicScores[problem.topic].solved / topicScores[problem.topic].total;
+      const weak = remaining.filter(problem => problem.key !== bookmarked?.key).sort((a,b) => ratio(a)-ratio(b))[0];
+      state.dailyPractice = {date, entries:[
+        missed && {title:missed.question, answer:missed.correct, label:"Review a missed question"},
+        bookmarked && {...bookmarked, label:"Bookmarked problem"},
+        weak && {...weak, label:"Practice a topic with low completion"}
+      ].filter(Boolean)};
+      persistPractice();
+    }
+    const card = el("section", "", "card fde-career-card");
+    const summary = el("p");
+    const entries = state.dailyPractice.entries;
+    const refresh = () => { summary.textContent = entries.filter(entry => entry.done).length + " / " + entries.length + " complete"; };
+    card.append(summary);
+    if (!entries.length) card.append(el("p", "You’re caught up. Try another mock quiz for new review questions."));
+    for (const entry of entries) {
+      const row = el("div", "", "fde-career-problem");
+      const info = el("div");
+      info.append(el("small", entry.label), entry.url && problems.some(problem => problem.url === entry.url) ? link(entry.url, entry.title) : el("p", entry.title));
+      if (entry.answer) {
+        const details = el("details");
+        details.append(el("summary", "Reveal answer"), el("p", entry.answer));
+        info.append(details);
+      }
+      const box = el("input"); box.type = "checkbox"; box.checked = !!entry.done;
+      const label = el("label", "", "fde-career-check");
+      label.append(box, document.createTextNode(" Complete"));
+      box.addEventListener("change", () => { entry.done = box.checked; persistPractice(); refresh(); });
+      row.append(info,label); card.append(row);
+    }
+    refresh(); root.append(card);
+  }
+  const companyPacks = {
+    "TCS": ["Practice ratios, percentages and time and work", "Solve a string manipulation problem", "Explain a project and your contribution"],
+    "Infosys": ["Practice logical puzzles and data interpretation", "Solve an array or hashing problem", "Review OOP and SQL joins"],
+    "Amazon": ["Practice arrays, trees and graph traversal", "Solve a sliding window problem under a timer", "Prepare a STAR story about ownership"],
+    "Microsoft": ["Practice linked lists and trees", "Explain the time and space cost of a solution", "Prepare a project walkthrough and tradeoffs"]
+  };
+  function companyPrep(root) {
+    header(root, "INTERVIEW PREPARATION", "Company Prep", "Use these suggested practice checklists to prepare for your target companies.");
+    const completed = state.companyPrep ||= {};
+    const grid = el("div", "", "grid");
+    for (const [name, tasks] of Object.entries(companyPacks)) {
+      const card = el("section", "", "card fde-career-card");
+      const progress = el("p");
+      const refresh = () => { progress.textContent = tasks.filter((_,index) => completed[name + ":" + index]).length + " / " + tasks.length + " complete"; };
+      card.append(el("h2",name),progress);
+      tasks.forEach((task,index) => {
+        const key = name + ":" + index;
+        const label = el("label", "", "fde-career-check");
+        const box = el("input"); box.type = "checkbox"; box.checked = !!completed[key];
+        label.append(box, document.createTextNode(" " + task));
+        box.addEventListener("change", () => { completed[key] = box.checked; persistPractice(); refresh(); });
+        card.append(label);
+      });
+      refresh(); grid.append(card);
+    }
+    root.append(grid);
+  }
   window.FDECareer = {
     mount(page) {
       const root = document.getElementById("fde-career-root");
@@ -228,6 +317,8 @@
       root.replaceChildren();
       if (Object.prototype.hasOwnProperty.call(packs, page)) practice(root, page);
       else if (page === "Resume Builder") resume(root);
+      else if (page === "Daily Practice") dailyPractice(root);
+      else if (page === "Company Prep") companyPrep(root);
     }
   };
 })();
