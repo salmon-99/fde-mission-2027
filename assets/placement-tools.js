@@ -14,7 +14,7 @@ const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
 const admin=document.getElementById("placement-analytics");
 import {careerRelease,maintenance} from "./career-release.js";
-let account=null,stopWatch,stopMaintenance;
+let account=null,stopWatch,stopMaintenance,stopFocus;
 const hire=hiring(db);
 const bands=["0–19","20–39","40–59","60–79","80–100"];
 async function baselines(root){
@@ -889,42 +889,6 @@ async function skillGap(root){
   role.onchange=()=>{need.value=targets[role.value];compare();};
   have.oninput=need.oninput=compare;root.append(result);role.onchange();
 }
-function focusTimer(root){
-  const owner=account,key="fde.focus."+owner;
-  let data=JSON.parse(localStorage.getItem(key)||"null")||{mode:"Focus",seconds:1500,days:{}};
-  const clock=node("h2"),summary=node("p"),notice=node("p");
-  function store(){localStorage.setItem(key,JSON.stringify(data));}
-  function tick(){
-    if(data.end){
-      data.seconds=Math.max(0,Math.ceil((data.end-Date.now())/1000));
-      if(!data.seconds){
-        if(data.mode==="Focus"){
-          const date=day(new Date(data.end));
-          data.days[date]=(data.days[date]||0)+25;
-          data.mode="Break";data.seconds=300;
-        }else{data.mode="Focus";data.seconds=1500;}
-        delete data.end;store();notice.textContent="Session complete. Start your "+data.mode.toLowerCase()+" when ready.";
-      }
-    }
-    clock.textContent=data.mode+" · "+Math.floor(data.seconds/60)+":"+String(data.seconds%60).padStart(2,"0");
-    toggle.textContent=data.end?"Pause":"Start";
-    const minutes=data.days[day()]||0;
-    summary.textContent="Today · "+Math.floor(minutes/60)+" h "+minutes%60+" min of completed focus time on this device.";
-  }
-  const toggle=action("Start",()=>{
-    tick();
-    if(data.end)delete data.end;else data.end=Date.now()+1000*data.seconds;
-    notice.textContent="";store();tick();
-  });
-  root.append(node("p","25 minutes of focus followed by a 5-minute break."),clock,toggle,action("Reset current session",()=>{
-    delete data.end;data.seconds=data.mode==="Focus"?1500:300;store();tick();
-  }),notice,summary);
-  tick();
-  const timer=setInterval(()=>{
-    if(!root.isConnected||account!==owner){clearInterval(timer);return;}
-    data=JSON.parse(localStorage.getItem(key)||"null")||data;tick();
-  },500);
-}
 function readinessEstimate(root){
   const scores=(state.readinessAttempts||[]).slice(-5).map(a=>Number(a.score)).filter(n=>n>=0&&n<=100);
   const solved=Math.min(14,Object.values(state.codingPractice||{}).filter(v=>v===true).length);
@@ -1793,7 +1757,7 @@ async function dashboardExtras(root){
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of [...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    for(const n of [...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
     db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
       if(error||!data||!overview.isConnected||owner!==account)return;
       next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
@@ -1874,7 +1838,7 @@ const views={
   "Monthly Comparison":monthlyPerformance,
   "AI Career Counselor":careerAdvisor,
   "Skill Gap Analyzer":skillGap,
-  "Pomodoro Timer":focusTimer,
+
   "Digital Certificates":digitalCertificates,
   "Group Chat":chat,
   "Placement Readiness Estimate":readinessEstimate,
@@ -1923,7 +1887,11 @@ for(const row of [
  ["Home","होम","హోమ్","હોમ"],["Jobs","नौकरियाँ","ఉద్యోగాలు","નોકરીઓ"],["Coach","कोच","కోచ్","કોચ"],["Plan","योजना","ప్రణాళిక","યોજના"],["Inbox","इनबॉक्स","ఇన్‌బాక్స్","ઇનબોક્સ"],
  ["Generate","बनाएँ","సృష్టించండి","બનાવો"],["Close","बंद करें","మూసివేయండి","બંધ કરો"]
 ])labels.set(row[0],row);
+labels.set("Pomodoro Timer",["Study Timer","अध्ययन टाइमर","చదువు టైమర్","અભ્યાસ ટાઇમર"]);
+labels.set("Weekly Goals",["Weekly Goals","साप्ताहिक लक्ष्य","వారపు లక్ష్యాలు","સાપ્તાહિક લક્ષ્યો"]);
+labels.set("Study Reports",["Study Reports","अध्ययन रिपोर्ट","చదువు నివేదికలు","અભ્યાસ અહેવાલ"]);
 const tr=key=>labels.get(key)?.[lang]||key;
+const focusPages=["Pomodoro Timer","Weekly Goals","Study Reports"];
 for(const line of `Career Studio|करियर स्टूडियो|కెరీర్ స్టూడియో|કારકિર્દી સ્ટુડિયો
 Practice Studio|अभ्यास कक्ष|అభ్యాస కేంద్రం|અભ્યાસ કેન્દ્ર
 Coding Studio|कोडिंग कक्ष|కోడింగ్ కేంద్రం|કોડિંગ કેન્દ્ર
@@ -1954,6 +1922,7 @@ const boostPages=["My Agenda",'Career Mentor', 'Daily Coding', 'Placement Trends
 const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const categories=[
+ ["Study time",new RegExp("^("+focusPages.join("|")+")$")],
  ["Career Boost",new RegExp("^("+boostPages.join("|")+")$")],
  ["Career Studio",new RegExp("^("+studioPages.join("|")+")$")],
  ["Placement Live",new RegExp("^("+pulsePages.join("|")+")$")],
@@ -2162,6 +2131,7 @@ function mount(){
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
   const ops=operations(options);
+  const study=deferred(focusPages,async()=> (await import("./focus.js")).focus(options));
   const loadHub=async()=> (await import("./insights.js")).insights(options);
   const loadCenter=async()=> (await import("./career-center.js")).careerCenter(options);
   const loadAcademy=async()=> (await import("./academy.js")).academy(db,options.account,{admin,navigate,generateLocal,resumePicker,runExercise});
@@ -2180,7 +2150,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2249,7 +2219,7 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
   sessionName=session?.user?.email?.split("@")[0]||"";
   if(account!==id){
-    stopWatch?.();stopMaintenance?.();stopGuard?.();hiddenModules=[];account=id;window.fdeAI?.setUser(id);setTimeout(()=>{
+    stopWatch?.();stopMaintenance?.();stopGuard?.();stopFocus?.();hiddenModules=[];account=id;window.fdeAI?.setUser(id);setTimeout(()=>{
      if(account!==id)return;
      if(id&&!admin&&location.hash==="#notifications"&&pages.includes("Notification Center")){
        history.replaceState(null,"",location.pathname+location.search);
@@ -2262,6 +2232,9 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
        hiddenModules=config.hidden.filter(name=>optionalPages.includes(name)&&name!=="Session Manager");
        studentNav();if(hiddenModules.includes(page))mount();
      });
+     if(id&&!admin)import("./focus.js").then(mod=>{
+      if(account===id){stopFocus?.();stopFocus=mod.watchFocus({db,account:id,node,navigate})}
+     }).catch(reportError);
      if(id)launchShell(db,id,admin,tr,navigate).catch(reportError);
      else document.getElementById("launch-mobile")?.remove();
      if(id)stopWatch=hire.watch(id,title=>{

@@ -173,21 +173,21 @@ export function insights({db,account,node,action,field,table,checked,navigate,ge
   }draw()
  }
  function calendar(root){
-  const b=box(root,"Study activity"),focus=local("fde.focus."+account).days||{},sessions=local("fde.workshop."+account).sessions||[],month=field(b,"Month","month"),view=node("div");
+  const b=box(root,"Study activity"),clock=local("fde.focus."+account),focus=clock.days||{},blocks=d=>clock.counts?.[d]??Math.floor((focus[d]||0)/25),sessions=local("fde.workshop."+account).sessions||[],month=field(b,"Month","month"),view=node("div");
   month.value=day().slice(0,7);b.append(view);
-  const count=d=>(state.codingActivity?.[d]?.length||0)+(state.challengeDays?.[d]?1:0)+Math.floor((focus[d]||0)/25)+sessions.filter(s=>s.date===d).length+(read().exams||[]).filter(e=>e.date===d).length;
+  const count=d=>(state.codingActivity?.[d]?.length||0)+(state.challengeDays?.[d]?1:0)+blocks(d)+sessions.filter(s=>s.date===d).length+(read().exams||[]).filter(e=>e.date===d).length;
   function draw(){
    view.replaceChildren();if(!month.value)return;
-   const [y,m]=month.value.split("-").map(Number),grid=node("div",null,"insight-calendar"),detail=node("p");let minutes=0,days=0;
+   const [y,m]=month.value.split("-").map(Number),grid=node("div",null,"insight-calendar"),detail=node("p");let minutes=0,days=0,totalBlocks=0;
    for(const w of ["Mo","Tu","We","Th","Fr","Sa","Su"])grid.append(node("strong",w));
    for(let j=0;j<(new Date(y,m-1,1).getDay()+6)%7;j++)grid.append(node("span"));
    for(let n=1;n<=new Date(y,m,0).getDate();n++){
     const d=month.value+"-"+String(n).padStart(2,"0"),v=count(d),mins=focus[d]||0;
     const desc=d+" · "+v+" recorded activities · "+mins+" Pomodoro minutes";
     const cell=action(String(n),()=>detail.textContent=desc);cell.title=desc;cell.setAttribute("aria-label",desc);cell.dataset.level=Math.min(3,v);
-    grid.append(cell);minutes+=mins;if(v)days++
+    grid.append(cell);minutes+=mins;totalBlocks+=blocks(d);if(v)days++
    }
-   view.append(node("h3",days+" active days · "+minutes+" focus minutes · "+Math.floor(minutes/25)+" Pomodoros"),grid,detail,node("small","Darker cells show more coding activities, challenges, study sessions, mock exams and focus blocks."))
+   view.append(node("h3",days+" active days · "+minutes+" focus minutes · "+totalBlocks+" focus sessions on this device"),grid,detail,node("small","Darker cells show more coding activities, challenges, study sessions, mock exams and focus blocks."))
   }
   month.onchange=draw;draw();go(b,"Pomodoro Timer","Learning Journal","Appearance");
   const goals=box(root,"Personal milestones"),title=field(goals,"Badge name"),metric=field(goals,"Goal","select",["Focus minutes","Daily challenges","Mock exams"]),target=field(goals,"Target","number"),badges=node("div");
