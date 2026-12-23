@@ -1,4 +1,4 @@
-export function careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist}){
+export function careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist,record}){
  const read=async q=>checked(await q),from=t=>db.from("pro_"+t);
  const list=t=>read(from(t).select("*"));
  const rpc=(n,a)=>read(db.rpc("pro_"+n,a));
@@ -173,10 +173,47 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
     output.textContent=r.error||[r.verdict,r.total?r.passed+"/"+r.total+" hidden tests":"",r.output].join("\n");await history();
    }catch(e){output.textContent="Runner unavailable. Check code-judge deployment.";throw e}
   }),output);
+  const builder=box(root,"Custom practice tests"),topic=field(builder,"Topic"),cases=node("div"),results=node("div"),tests=[];
+  builder.append(node("p","Practice only · up to five cases. Each execution uses one of six available runs per minute. Source and inputs go to the configured runner."),cases);
+  function add(){
+   if(tests.length>=5)throw Error("Maximum five tests.");
+   const row=box(cases,"Test"),input=field(row,"Standard input","textarea"),expected=field(row,"Expected standard output","textarea"),t={input,expected};
+   tests.push(t);row.append(action("Remove test",()=>{tests.splice(tests.indexOf(t),1);row.remove()}))
+  }
+  add();
+  builder.append(action("Add test",add),action("Run custom tests",async()=>{
+   if(practice.value)throw Error("Select Practice before running custom tests.");
+   const code=source.value,language=lang.value,label=topic.value.trim()||language;
+   const batch=tests.map(t=>[t.input.value,t.expected.value.trim()]);
+   if(!code.trim()||code.length>30000||!batch.length||batch.some(([i,o])=>i.length>5000||o.length>12000))throw Error("Check source, test count and input sizes.");
+   results.replaceChildren();
+   try{
+    for(const [i,[input,expected]] of batch.entries()){
+     const result=await read(db.functions.invoke("code-judge",{body:{lang:language,source:code,stdin:input,problem:null}}));
+     if(result.error)throw Error(result.error);
+     if(result.verdict!=="Completed")throw Error(result.output||result.verdict);
+     if(typeof result.stdout!=="string")throw Error("Update the code-judge function to grade custom cases.");
+     const passed=!result.truncated&&result.stdout.trim()===expected;
+     record(label,passed);
+     results.append(node("h4","Case "+(i+1)+" · "+(passed?"Passed":"Retry")),node("pre","Expected: "+expected+"\nReceived: "+result.stdout+(result.truncated?" (truncated)":"")));
+    }
+   }finally{await history()}
+  }),results);
   const log=node("div");root.append(log);
   async function history(){
    const [mine,shared]=await Promise.all([read(from("runs").select("*").eq("owner",account).order("created",{ascending:false}).limit(100)),read(from("runs").select("*").eq("shared",true).neq("owner",account).order("created",{ascending:false}).limit(50))]);
    log.replaceChildren();
+   if(mine.length>=2){
+    const compare=box(log,"Compare two submissions"),choices=mine.map((r,i)=>[String(i),r.lang+" · "+stamp(r.created)+" · "+r.id.slice(0,6)]);
+    const before=pick(compare,"Earlier version",choices),after=pick(compare,"Later version",choices),diff=node("div");before.selectedIndex=1;
+    compare.append(action("Compare by line",()=>{
+     const a=mine[+before.value].source.split("\n"),b=mine[+after.value].source.split("\n"),changes=[];
+     for(let i=0;i<Math.max(a.length,b.length);i++)if(a[i]!==b[i])changes.push([i+1,a[i]??"—",b[i]??"—"]);
+     diff.replaceChildren(node("p",changes.length+" different line positions"));
+     if(changes.length)table(diff,["Line","Before","After"],changes);
+     diff.style.whiteSpace="pre-wrap";
+    }),diff)
+   }
    for(const [title,rows] of [["My latest submissions",mine],["Peer review",shared]]){
     const group=box(log,title);
     for(const r of rows){

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline bookshelf · FDE Mission 2027</title>
+<style>
+*{box-sizing:border-box}body{background:#f0f5f8;color:#142d46;font:16px/1.55 system-ui;margin:0}main{max-width:850px;margin:4vh auto;padding:20px}a{color:#07548e}header{padding:25px;margin:20px 0;background:#123854;color:white;border-radius:15px}h1{margin:4px 0;font-size:clamp(26px,5vw,40px)}small{color:#85ead9;font-weight:700;letter-spacing:1px}article,section{background:white;padding:20px;border-radius:12px;margin:12px 0;overflow-wrap:anywhere}input{max-width:100%;display:block;padding:10px}button{border:0;border-radius:7px;padding:11px 15px;margin:6px 8px 0 0;background:#106758;color:white;font-weight:600;cursor:pointer}button:last-child{background:#e8eef3;color:#16334c}pre{white-space:pre-wrap;overflow-wrap:anywhere}iframe{width:100%;height:70vh;border:none}
+</style></head><body><main>
+<a href="./">← Placement portal</a>
+<header><small>FDE MISSION 2027</small><h1>Offline bookshelf</h1>Keep a reading copy on this browser. Bookmark this page before going offline.</header>
+<p id="cache" role="status">Checking offline access…</p>
+<section>Anyone using this browser profile can read these files, even after logout. Only save materials you may keep on a personal device. Browser storage can be cleared.
+<label>PDF or plain text · up to 25 MB each<input type="file" id="files" multiple accept=".pdf,.txt"></label>
+<button id="add">Save on this device</button><p role="status" id="notice"></p></section>
+<h2>Saved materials</h2><div id="items"></div><div id="reader"></div>
+</main><script>
+const get=id=>document.getElementById(id);
+async function prepare(){
+ if(!navigator.serviceWorker)throw Error();
+ await navigator.serviceWorker.register("./study-worker.js");
+ await navigator.serviceWorker.ready;
+ if(!await caches.match(new URL("bookshelf.html",location.href).href))throw Error();
+ get("cache").textContent="Ready for offline reading · bookmark this page."
+}
+prepare().catch(()=>get("cache").textContent="Offline page unavailable. Reopen online in a supported browser.");
+const store=new Promise((resolve,reject)=>{
+ const req=indexedDB.open("fde-bookshelf-v1",1);
+ req.onupgradeneeded=()=>req.result.createObjectStore("books",{keyPath:"id"});
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+});
+async function db(method,arg){
+ const database=await store;
+ return new Promise((resolve,reject)=>{
+  const tx=database.transaction("books",method==="getAll"?"readonly":"readwrite"),object=tx.objectStore("books");
+  const req=method==="getAll"?object.getAll():object[method](arg);
+  tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error)
+ })
+}
+let url;
+function closeReader(){if(url)URL.revokeObjectURL(url);get("reader").replaceChildren()}
+function button(parent,name,fn){
+ const b=document.createElement("button");b.textContent=name;parent.append(b);
+ b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){get("notice").textContent=e.message}finally{b.disabled=false}}
+}
+async function draw(){
+ const rows=await db("getAll"),list=get("items");list.textContent=rows.length?"":"No saved materials yet.";
+ for(const row of rows){
+  const line=document.createElement("article"),label=document.createElement("div");label.textContent=row.name+" · "+Math.ceil(row.file.size/1024)+" KB";line.append(label);list.append(line);
+  button(line,"Read",async()=>{
+   closeReader();const reader=get("reader");button(reader,"Close",closeReader);
+   const view=document.createElement(row.pdf?"iframe":"pre");
+   if(row.pdf){url=URL.createObjectURL(row.file);view.src=url;view.title=row.name}
+   else view.textContent=await row.file.text();
+   reader.append(view);reader.scrollIntoView()
+  });
+  button(line,"Download",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(row.file);a.download=row.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+  button(line,"Remove",async()=>{if(confirm("Remove the saved copy?")){closeReader();await db("delete",row.id);await draw()}})
+ }
+}
+get("add").onclick=async()=>{
+ const selected=Array.from(get("files").files);get("add").disabled=true;
+ try{
+  if(!selected.length)throw Error("Choose a file first.");
+  for(const f of selected){
+   const pdf=/\.pdf$/i.test(f.name);
+   if(f.size>25*1024*1024||!f.size||(!pdf&&!/\.txt$/i.test(f.name))||(pdf&&await f.slice(0,5).text()!=="%PDF-"))throw Error("Unsupported or oversized file: "+f.name);
+   await db("put",{id:crypto.randomUUID(),name:f.name,pdf,file:new Blob([f],{type:pdf?"application/pdf":"text/plain"})})
+  }
+  get("notice").textContent="Saved "+selected.length+" files.";get("files").value=""
+ }catch(e){get("notice").textContent=e.message}finally{get("add").disabled=false;await draw()}
+};
+draw().catch(e=>get("notice").textContent=e.message);
+</script></body></html>

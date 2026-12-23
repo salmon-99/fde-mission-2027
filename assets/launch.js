@@ -152,7 +152,25 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
  function planner(root){
   const panel=box(root,"Weekly timetable"),day=select(panel,"Day",["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]),start=field(panel,"Start","time"),end=field(panel,"End","time"),title=field(panel,"Topic"),items=el("div");
   local.slots||=[];
-  function show(){items.replaceChildren();for(const s of local.slots.slice().sort((a,b)=>a.index-b.index||a.start.localeCompare(b.start))){const row=el("p",s.day+" · "+s.start+"–"+s.end+" · "+s.title);items.append(row);button(row,"Remove",()=>{local.slots=local.slots.filter(x=>x!==s);persist();show()})}}
+  const notice=el("p");notice.setAttribute("role","status");panel.append(el("p","Drag a session onto a day or use Move. Times stay the same."),notice);
+  function show(){
+   items.replaceChildren();items.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px";
+   function move(s,i){
+    if(!s)return;
+    if(local.slots.some(x=>x!==s&&x.index===i&&x.start<s.end&&x.end>s.start)){notice.textContent="Overlapping slot. Choose another day.";show();return}
+    s.index=i;s.day=day.options[i].value;persist();notice.textContent="Moved to "+s.day;show()
+   }
+   Array.from(day.options).forEach((o,i)=>{
+    const col=box(items,o.value);col.style.minHeight="100px";
+    col.ondragover=e=>e.preventDefault();col.ondrop=e=>{e.preventDefault();move(local.slots[e.dataTransfer.getData("application/x-fde-slot")],i)};
+    for(const s of local.slots.filter(s=>s.index===i).sort((a,b)=>a.start.localeCompare(b.start))){
+     const row=el("div",s.start+"–"+s.end+" · "+s.title);row.draggable=true;row.style.cursor="grab";col.append(row);
+     row.ondragstart=e=>e.dataTransfer.setData("application/x-fde-slot",String(local.slots.indexOf(s)));
+     const target=select(row,"Move to",Array.from(day.options,x=>x.value));target.selectedIndex=i;
+     button(row,"Move",()=>move(s,target.selectedIndex));button(row,"Remove",()=>{local.slots=local.slots.filter(x=>x!==s);persist();show()})
+    }
+   })
+  }
   button(panel,"Schedule",()=>{
    if(!title.value.trim()||!start.value||end.value<=start.value)throw Error("Enter a topic and a valid time range.");
    if(local.slots.some(s=>s.day===day.value&&start.value<s.end&&end.value>s.start))throw Error("Overlaps an existing study slot.");
@@ -250,12 +268,16 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
  async function awards(root){
   if(admin){
    const students=await ok(db.from("campus_students").select("*").eq("status","Approved"));
-   const course=field(root,"Course completed"),checks=students.map(s=>[s.student,field(root,s.full_name+" · "+s.roll_no,"checkbox")]);
+   const course=field(root,"Course completed"),search=field(root,"Filter by name or roll number");
+   const group=el("div"),checks=students.map(s=>[s.student,field(group,s.full_name+" · "+s.roll_no,"checkbox")]);
+   search.oninput=()=>checks.forEach(([,n])=>n.parentNode.hidden=!n.parentNode.textContent.toLowerCase().includes(search.value.trim().toLowerCase()));
+   button(root,"Select visible only",()=>checks.forEach(([,n])=>n.checked=!n.parentNode.hidden));
+   button(root,"Clear selection",()=>checks.forEach(([,n])=>n.checked=false));root.append(group);
    button(root,"Issue selected certificates",async()=>{
-    const rows=checks.filter(([,n])=>n.checked).map(([student])=>({student,course:course.value.trim()}));
+    const rows=checks.filter(([,n])=>n.checked&&!n.parentNode.hidden).map(([student])=>({student,course:course.value.trim()}));
     if(!rows.length||!course.value.trim())throw Error("Choose students and course.");
     if(!confirm("Confirm completion for "+rows.length+" students? Anyone with a verification link will see the recipient and course."))return;
-    await ok(from("awards").insert(rows));await reload(root,awards);
+    await ok(from("awards").upsert(rows,{onConflict:"student,course",ignoreDuplicates:true}));await reload(root,awards);
    });
   }else{
    const skills=await ok(db.from("plus_records").select("id,title").eq("kind","Skill").eq("owner",uid)),votes=await list("endorsements");

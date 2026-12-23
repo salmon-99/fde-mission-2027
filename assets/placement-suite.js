@@ -1,3 +1,4 @@
+import {optionalPages} from "./workshop.js";
 export const modules=["AI Interview Room","Learning Passport","Campus Community","Alumni Sessions","Support Tickets","Session Manager"];
 export function suite(db,uid,helpers={}){
  const {generateLocal,resumePicker,navigate,admin}=helpers;
@@ -289,10 +290,10 @@ export function suite(db,uid,helpers={}){
  async function controls(root){
   const settings=(await read("config"))[0];
   root.append(el("p","Control which optional student pages are available in the website. These settings do not replace database permissions."));
-  const checks=modules.filter(x=>x!=="Session Manager").map(x=>{const c=input(root,x,"checkbox");c.checked=!settings.hidden.includes(x);return [x,c]});
+  const checks=optionalPages.filter(x=>x!=="Session Manager").map(x=>{const c=input(root,x,"checkbox");c.checked=!settings.hidden.includes(x);return [x,c]});
   const idle=input(root,"Idle sign-out after minutes (5–480)","number",settings.idle_minutes);
   btn(root,"Save controls",async()=>{
-   await ok(from("config").update({hidden:checks.filter(([,c])=>!c.checked).map(([name])=>name),idle_minutes:Number(idle.value)}).eq("id",true).select("id").single());return "Updated. Changes apply on refresh or next sign-in.";
+   await ok(from("config").update({hidden:[...settings.hidden.filter(x=>!optionalPages.includes(x)),...checks.filter(([,c])=>!c.checked).map(([name])=>name)],idle_minutes:Number(idle.value)}).eq("id",true).select("id").single());return "Updated. Changes apply on refresh or next sign-in.";
   });
   const reminders=box(root,"Student inactivity");
   const count=await rpc("inactive",{send_now:false});

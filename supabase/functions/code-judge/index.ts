@@ -26,7 +26,7 @@ Deno.serve(async req=>{
  }
  const {data:run}=await db.from("pro_runs").insert({owner:user.id,problem:payload.problem||null,lang:payload.lang,source:payload.source}).select("id").single();
  if(!run)return reply({error:"Could not save submission"});
- let passed=0,output="",verdict="Completed";
+ let passed=0,stdout:string|null=null,output="",verdict="Completed";
  try{
   for(const test of cases){
    const response=await fetch(endpoint.replace(/\/$/,"")+"/submissions?wait=true&base64_encoded=false",{
@@ -38,6 +38,7 @@ Deno.serve(async req=>{
    if(payload.problem){
     if(r.status.id===3&&String(r.stdout??"").trim()===String(test.output).trim())passed++;
    }else{
+    if(r.status.id===3)stdout=String(r.stdout??"");
     output=String(r.compile_output||r.stderr||r.stdout||r.status.description).slice(0,12000);
     verdict=r.status.id===3?"Completed":"Execution error";
    }
@@ -47,5 +48,5 @@ Deno.serve(async req=>{
  const score={verdict,passed:payload.problem?passed:null,total:payload.problem?cases.length:null};
  const saved=await db.from("pro_runs").update(score).eq("id",run.id);
  if(saved.error)return reply({error:"Could not save the verdict"});
- return reply({...score,output});
+ return reply({...score,output,stdout:stdout?.slice(0,12000),truncated:(stdout?.length||0)>12000});
 });
