@@ -100,7 +100,13 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
        paper.append(node("h2","FDE Mission 2027 · Examination hall ticket"),node("h3",exam.title),node("p",student.full_name+" · "+student.roll_no),node("p",new Date(start).toLocaleString()+" · "+exam.minutes+" min"),node("p",exam.venue),node("p","Registration "+exam.ticket),image);
        document.body.append(paper);window.addEventListener("afterprint",()=>paper.remove(),{once:true});window.print();
      }));
-     if(exam.score!=null)section.append(node("strong","Published result · "+exam.score+" / "+exam.total));
+     if(exam.score!=null){
+       const review=node("div");
+       section.append(node("strong","Published result · "+exam.score+" / "+exam.total),action("Review answers",async()=>{
+         const answers=checked(await db.rpc("edu_review",{exam_id:exam.id}));review.replaceChildren();
+         for(const a of answers)review.append(node("h4",a.question),node("p","Your answer · "+(a.chosen||"Skipped")+" · Correct · "+a.correct),node("p",a.explanation));
+       }),review);
+     }
      else if(exam.submitted||now>=start+exam.minutes*60000)section.append(node("p","Exam closed or submitted. Results pending."));
      else if(now>=start)section.append(action("Start / resume exam",()=>take(root,exam)));
      else section.append(node("p","Refresh when the exam starts."));
@@ -111,7 +117,7 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
    const data=checked(await db.rpc("campus_take_exam",{p_exam:exam.id}));
    const end=Date.now()+data.remaining*1000;
    const clock=node("strong"),status=node("p"),paper=node("section");
-   root.replaceChildren(node("h3",exam.title),clock,status,paper);
+   root.replaceChildren(node("h3",exam.title),clock,status,node("p","Correct +1 · Wrong −"+(data.penalty||0)+" · Skipped 0"),paper);
    let pending=Promise.resolve(),closed=false;
    const save=finish=>{
      const answers={...data.answers};
@@ -123,14 +129,22 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
      pending.catch(error=>{status.textContent="Save failed · "+error.message;});
      return pending;
    };
+   const palette=node("div");root.insertBefore(palette,paper);
    data.questions.forEach((item,i)=>{
+     const key=item.key??i+1;
      const section=card(paper,(i+1)+". "+item.prompt);
+     const link=action(String(i+1),()=>section.scrollIntoView({block:"center"}));palette.append(link);
+     function highlight(){link.textContent=(i+1)+(data.answers[key]?" ✓":"")}highlight();
      item.choices.forEach((choice,j)=>{
        const label=node("label");const radio=node("input");
-       radio.type="radio";radio.name="q"+i;radio.checked=Number(data.answers[i+1])===j+1;
-       radio.onchange=()=>{data.answers[i+1]=j+1;save(false);};
+       radio.type="radio";radio.name="q"+i;radio.checked=Number(data.answers[key])===j+1;
+       radio.onchange=()=>{data.answers[key]=j+1;highlight();save(false);};
        label.append(radio,document.createTextNode(choice));section.append(label);
      });
+     section.append(action("Clear answer",()=>{
+       if(closed)return;
+       delete data.answers[key];section.querySelectorAll("input").forEach(r=>r.checked=false);highlight();save(false);
+     }));
    });
    paper.append(action("Submit final answers",async()=>{
      if(!confirm("Submit now? You cannot change answers after submission."))return;
@@ -144,7 +158,7 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
      if(!clock.isConnected||closed){document.removeEventListener("visibilitychange",signal);clearInterval(timer);return;}
      const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));
      clock.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" remaining";
-     if(!seconds){document.removeEventListener("visibilitychange",signal);closed=true;clearInterval(timer);paper.replaceChildren(node("p","Time is up. The last saved answers count."));}
+     if(!seconds){document.removeEventListener("visibilitychange",signal);closed=true;clearInterval(timer);paper.replaceChildren(node("p","Time is up. The last saved answers count."));palette.remove();db.rpc("edu_timeout",{p_exam:exam.id}).then(r=>{status.textContent=r.error?r.error.message:"Exam closed."});}
    },500);
  }
 
@@ -170,8 +184,40 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
    }
    root.append(node("p","Import existing Supabase accounts. First sheet headers: email, name, roll, department, batch. Format roll numbers as text."));
    const file=field(root,"Excel or CSV","file");file.accept=".xlsx,.csv";
-   root.append(saveButton(root,"Import pending registrations",async()=>db.rpc("campus_import",{p_rows:await spreadsheet(file)}),students));
-   const rows=await read("students");
+   const rows=await read("students"),report=node("div"),rolls=new Set();
+   let valid=null;
+   file.onchange=()=>{valid=null;report.replaceChildren()};
+   for(const s of rows){
+     const key=s.cohort+"/"+s.roll_no.toLowerCase();
+     if(rolls.has(key))root.append(node("p","Duplicate registration · "+s.roll_no+" · "+s.full_name));
+     rolls.add(key);
+   }
+   root.append(action("Validate spreadsheet",async()=>{
+     valid=null;report.replaceChildren();
+     const source=file.files[0],sheet=await spreadsheet(file),accounts=checked(await db.rpc("admin_list_users"));
+     const seen=new Set(),used=new Set(rolls),errors=[];
+     sheet.forEach((r,i)=>{
+       const email=r.email?.toLowerCase(),account=accounts.find(a=>a.user_email?.toLowerCase()===email);
+       const c=cohorts.find(c=>c.department===r.department&&c.batch===r.batch),key=c?.id+"/"+r.roll?.toLowerCase();
+       const error=message=>errors.push([i+2,message]);
+       if(!email||!account)error("Unknown email");
+       if(seen.has(email)||rows.some(s=>s.student===account?.user_id))error("Duplicate account");
+       if(!c)error("Unknown department or batch");
+       if(!r.name||r.name.length>120)error("Invalid name");
+       if(!r.roll||r.roll.length>60)error("Invalid roll");
+       if(used.has(key))error("Duplicate roll in cohort");
+       seen.add(email);used.add(key);
+     });
+     if(source!==file.files[0])return;
+     if(!errors.length){valid=sheet;report.append(node("p",sheet.length+" rows ready."));return}
+     for(const [i,message] of errors)report.append(node("p","Row "+i+" · "+message));
+     report.append(action("Download errors",()=>{
+       const a=node("a");a.href=URL.createObjectURL(new Blob([["Row,Error",...errors].join("\n")],{type:"text/csv"}));a.download="registration-errors.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+     }));
+   }),report,saveButton(root,"Import pending registrations",()=>{
+     if(!valid)throw Error("Validate the spreadsheet and resolve any errors first.");
+     return db.rpc("campus_import",{p_rows:valid})
+   },students));
    for(const s of rows){
      const cohort=cohorts.find(c=>c.id===s.cohort);
      const section=card(root,s.full_name+" · "+s.roll_no+" · "+s.status);
@@ -210,10 +256,10 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
    }
  }
  async function questions(root){
-   root.append(node("p","CSV headers: prompt, a, b, c, d, correct. Use 1–4 for the correct answer."));
+   root.append(node("p","CSV headers: prompt, a, b, c, d, correct, explanation. Use 1–4 for the correct answer."));
    const file=field(root,"Question CSV","file");file.accept=".csv";
    root.append(saveButton(root,"Import question bank",async()=>{
-     const records=(await spreadsheet(file)).map(r=>({prompt:r.prompt,choices:[r.a,r.b,r.c,r.d],correct:Number(r.correct)}));
+     const records=(await spreadsheet(file)).map(r=>({prompt:r.prompt,choices:[r.a,r.b,r.c,r.d],correct:Number(r.correct),explanation:r.explanation||""}));
      if(records.some(r=>!r.prompt||r.choices.some(c=>!c)||![1,2,3,4].includes(r.correct)))throw Error("Check the question headers, options and answer numbers.");
      return from("questions").insert(records);
    },questions));
@@ -221,9 +267,10 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
      const panel=node("details");panel.append(node("summary",item.prompt||"New question"));root.append(panel);
      const prompt=field(panel,"Prompt");prompt.value=item.prompt||"";
      const choices=[1,2,3,4].map(i=>{const input=field(panel,"Option "+i);input.value=item.choices?.[i-1]||"";return input;});
+     const explanation=field(panel,"Explanation after publication");explanation.value=item.explanation||"";
      const answer=field(panel,"Correct option","select",["1","2","3","4"]);answer.value=item.correct||1;
      panel.append(saveButton(root,"Save question",()=>{
-       const values={prompt:prompt.value.trim(),choices:choices.map(c=>c.value.trim()),correct:Number(answer.value)};
+       const values={prompt:prompt.value.trim(),choices:choices.map(c=>c.value.trim()),correct:Number(answer.value),explanation:explanation.value.trim()};
        if(!values.prompt||values.choices.includes(""))throw Error("Complete the question and all choices.");
        return item.id?from("questions").update(values).eq("id",item.id):from("questions").insert(values);
      },questions));
@@ -234,11 +281,12 @@ export function campusTools({db,node,field,action,checked,table,account,admin,ge
    const drive=pick(root,"Placement drive",drives,driveName);
    const title=field(root,"Exam title"),start=field(root,"Start time (local)","datetime-local"),minutes=field(root,"Duration in minutes","number"),venue=field(root,"Venue");
    minutes.value=30;venue.value="Online · Campus Exams";
+   const shuffle=field(root,"Shuffle question order for each student","checkbox"),penalty=field(root,"Marks deducted for a wrong answer (correct +1, skipped 0)","select",["0","1"]);
    const checks=questions.map(q=>field(root,q.prompt,"checkbox"));
    root.append(saveButton(root,"Schedule exam",()=>{
      const paper=questions.filter((q,i)=>checks[i].checked);
      if(!paper.length||!drive.value||!title.value.trim()||!(Date.parse(start.value)>Date.now())||!venue.value.trim())throw Error("Choose a drive, future time, title, venue and questions.");
-     return from("exams").insert({drive:drive.value,title:title.value,starts_at:new Date(start.value).toISOString(),minutes:Number(minutes.value),venue:venue.value,paper});
+     return from("exams").insert({drive:drive.value,title:title.value,starts_at:new Date(start.value).toISOString(),minutes:Number(minutes.value),venue:venue.value,shuffle:shuffle.checked,penalty:Number(penalty.value),paper});
    },examAdmin));
    const [exams,attempts,students]=await Promise.all([read("exams"),read("attempts"),read("students")]);
    for(const item of exams){

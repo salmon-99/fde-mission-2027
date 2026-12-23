@@ -1,3 +1,4 @@
+import {academy,academyPages} from "./academy.js";
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 import {hiring} from "./hiring.js";
@@ -1730,6 +1731,11 @@ async function dashboardExtras(root){
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
   if(account)launch(db,account,{navigate,tr}).home(root);
+  if(account){
+    const tools=node("section",null,"card");tools.append(node("h2","Academy"));
+    for(const name of academyPages.slice(0,5))tools.append(action(name,()=>navigate(name)));
+    root.append(tools);
+  }
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
   for(const name of modules.filter(n=>!hiddenModules.includes(n)))quick.append(action(name,()=>navigate(name)));
   if(state.placementGoal?.account===account){
@@ -1829,6 +1835,7 @@ for(const row of [
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
+ ["Academy",new RegExp("^("+academyPages.join("|")+")$")],
  ["Launch",new RegExp("^("+pages48.join("|")+")$")],
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
  ["Placement suite",new RegExp("^("+modules.join("|")+")$")],
@@ -1978,7 +1985,8 @@ function mount(){
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
   if(!admin&&hiddenModules.includes(page)){root.append(node("p","This page has been turned off by the placement office."));return;}
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
-  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]);
+  const learn=academy(db,account,{admin,navigate,generateLocal,resumePicker,runExercise});
+  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -1986,11 +1994,23 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
-    for(const [title,renderPanel] of [...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
+    root.append(node("p","Drag panel headings to reorder this dashboard."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
+    for(const [title,renderPanel] of [...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
-      panel.append(node("summary",title));
-      root.append(panel);
+      const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
+      heading.ondragstart=e=>e.dataTransfer.setData("text/plain",title);
+      heading.ondragover=e=>e.preventDefault();
+      heading.ondrop=e=>{
+        e.preventDefault();
+        const all=[...panels.children],src=all.find(p=>p.dataset.title===e.dataTransfer.getData("text/plain"));
+        if(src&&src!==panel){
+          panels.insertBefore(src,all.indexOf(src)<all.indexOf(panel)?panel.nextSibling:panel);
+          localStorage.setItem(storageKey,JSON.stringify([...panels.children].map(p=>p.dataset.title)))
+        }
+      };
+      panel.append(heading);panels.append(panel);
       panel.ontoggle=()=>{
         if(!panel.open||panel.dataset.loaded)return;
         panel.dataset.loaded="true";
@@ -1998,6 +2018,7 @@ function mount(){
         Promise.resolve(renderPanel(content)).catch(error=>content.append(node("p",error.message)));
       };
     }
+    for(const name of saved){const p=[...panels.children].find(n=>n.dataset.title===name);if(p)panels.append(p)}
   }
   Promise.resolve(view(root)).catch(error=>{reportError(error);root.append(node("p",error.message));});
 }

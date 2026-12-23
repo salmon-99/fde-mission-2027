@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Achievement badges · FDE Mission</title>
+<style>body{background:#eff5fa;color:#15304c;font:16px system-ui;margin:6vw}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:16px}article{background:white;padding:25px;text-align:center;border-radius:16px;box-shadow:0 5px 20px #1735550d}strong{display:block;margin:12px auto;width:84px;padding:18px 0;border-radius:60px;color:white;background:#8b431e}strong.Gold{background:#886100}strong.Silver{background:#49596f}</style></head><body><a href="./">FDE Mission 2027</a><h1>Achievement badges</h1><p id="status">Loading…</p><main></main><script src="assets/supabase-config.js"></script><script type="module">
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const cfg=window.FDE_SUPABASE,db=createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const {data,error}=await db.rpc("edu_badges");
+document.querySelector("#status").textContent=error?"Unable to load badges.":data.length?"Public nicknames and virtual study rewards.":"No public badges yet.";
+for(const row of data||[]){const card=document.createElement("article"),badge=document.createElement("strong");badge.className=row.badge;badge.textContent=row.badge;card.append(badge,document.createTextNode(row.nickname));document.querySelector("main").append(card)}
+</script></body></html>

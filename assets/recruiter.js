@@ -1,3 +1,4 @@
+import {academy} from "./academy.js";
 import {launch,launchShell} from "./launch.js";
 import {suite,guard} from "./placement-suite.js";
 let stopGuard;
@@ -46,6 +47,7 @@ async function display(){
   if(!isAdmin&&!allowed.error&&!allowed.data.length){message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Compare candidates, score interviews and prepare offers",plus.candidates);
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Eligibility, scheduling and feedback",launch(db,current).recruit);
+  if(isAdmin||allowed.data?.some(a=>a.drive))section("Automatic interview allocation",academy(db,current,{}).allocate);
   root.append(panel);
   await app.staff(panel);
   if(panel.isConnected){
