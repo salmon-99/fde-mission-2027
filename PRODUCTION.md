@@ -24,21 +24,19 @@ Test Forgot password, the new password confirmation, session reload, MFA and sig
 ## 2. Configure optional notifications
 
 1. Run [delivery.sql](supabase/delivery.sql) once in Supabase SQL Editor. The migration adds opt-in preferences, browser subscriptions, queue processing functions and monitoring. It does not enable notifications for existing users.
-2. Generate a VAPID key pair once and an independent random dispatch secret locally. Store them privately. Never commit the output, send it in chat or put private values in website JavaScript.
+2. Run [production-checks.sql](supabase/production-checks.sql) and [worker-vault.sql](supabase/worker-vault.sql) after the database prerequisites. Keep the existing Vault entry named fde_delivery_secret. Only if missing, generate a new random secret locally and store it in Vault. Never share it in chat or commit it to the repository.
 
 ```sh
-npx web-push generate-vapid-keys
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-3. In Supabase Edge Functions → Secrets, set the following values. Leave a channel's credentials unset to keep it inactive.
+3. Browser push uses a key pair generated on the first authenticated worker run and stored in Vault as fde_push_pair. This requires an empty device registry for first-time initialization. Existing deployments using explicit VAPID secrets must keep all three values. Changing keys can invalidate device subscriptions. For email, set the two email credentials in Supabase Edge Function Secrets. The default push contact is the portal URL.
 
 | Secret | Value |
 |---|---|
-| DELIVERY_SECRET | Random 64-character hex string from the second command |
-| VAPID_PUBLIC_KEY | Public VAPID key |
-| VAPID_PRIVATE_KEY | Private VAPID key |
-| VAPID_SUBJECT | mailto address for a monitored administrator inbox |
+| VAPID_PUBLIC_KEY | Optional existing public key override |
+| VAPID_PRIVATE_KEY | Matching private key override |
+| VAPID_SUBJECT | Matching valid mailto or HTTPS contact |
 | RESEND_API_KEY | Restricted sending key for Resend |
 | CAMPUS_FROM_EMAIL | Sender address on a verified Resend domain |
 
@@ -50,9 +48,9 @@ npx supabase link --project-ref sxppqyjqdypxecnllqlb
 npx supabase functions deploy notify --no-verify-jwt
 ```
 
-The public configuration response exposes two readiness flags and the public VAPID key only. Dispatch requires the separate DELIVERY_SECRET. The worker uses the Edge Function service role internally. Configuration flags indicate credentials are present, without proving the providers accept them.
+The public configuration response exposes two readiness flags and the public VAPID key only. Dispatch requires a matching fde_delivery_secret in Vault. The worker uses the Edge Function service role internally. Configuration flags indicate credentials are present, without proving the providers accept them.
 
-5. Enable Cron, pg_net and Vault in Supabase. In Vault create a secret named **fde_delivery_secret** with the same value as DELIVERY_SECRET. Verify the project URL in [delivery-cron.sql](supabase/delivery-cron.sql) before running that script. It schedules the worker once a minute. Do not paste secrets into SQL history.
+5. Enable Cron, pg_net and Vault in Supabase. In Vault create a secret named **fde_delivery_secret** only if it is missing. Verify the project URL in [delivery-cron.sql](supabase/delivery-cron.sql) before running that script. It schedules the worker once a minute. Do not paste secrets into SQL history.
 
 6. On your test account open Account and Alerts and enable a channel. Push requires HTTPS, browser support and permission. On iOS the installed home-screen app may be necessary. Disable push before leaving a shared device. Email goes to a confirmed account address. The notification contains a generic link, without student details. A delivery already in progress may finish after opting out.
 
@@ -81,7 +79,7 @@ Apply the existing [Career Studio prerequisites](STUDIO.md) first. Run [producti
 npx supabase functions deploy notify --no-verify-jwt
 ```
 
-The worker authenticates scheduled requests using the delivery secret. Its public settings request only reports available channels and the public VAPID key. Keep the secret in Vault and the Edge Function environment. No secret is returned by the status panel.
+The worker authenticates scheduled requests using the delivery secret. Its public settings request only reports available channels and the public VAPID key. Keep the secret in Vault. The worker compares a fingerprint through a service-only database function. No secret is returned by the status panel.
 
 1. Open Admin → Operations center → Refresh checks. Look for the expected tables, row security, scheduled jobs and Realtime publication. The release check runs with the signed-in admin session. Running it from an owner SQL session with no user identity is intentionally blocked.
 2. After the next minute, confirm the notification worker has a recent timestamp. A stale timestamp can indicate a missing schedule, mismatched secret, deployment error or failed queue call. Check Edge Function logs and Cron history. The check records no recipient or content. A successful heartbeat is possible with an empty queue.

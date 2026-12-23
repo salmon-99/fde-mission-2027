@@ -1,4 +1,4 @@
--- Enable Cron, pg_net and Vault. Store the same DELIVERY_SECRET as fde_delivery_secret in Vault first.
+-- Enable Cron, pg_net and Vault. Store fde_delivery_secret in Vault and install worker-vault.sql first.
 do $schedule$
 begin
  if not exists(select from vault.decrypted_secrets where name='fde_delivery_secret' and length(decrypted_secret)>=32)
