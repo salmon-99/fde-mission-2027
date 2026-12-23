@@ -1,0 +1,45 @@
+.course-library{--cl-line:var(--mission-rule,#dbe4ee);--cl-text:var(--mission-ink,#142c46);--cl-paper:var(--mission-surface,#fff);color:var(--cl-text);margin:0 0 28px;scroll-margin-top:18px;overflow-wrap:anywhere}
+.course-library [hidden]{display:none!important}
+.course-library .cl-heading{padding:8px 0 15px}
+.course-library h1,.course-library h2,.course-library h3{letter-spacing:-.025em;color:inherit;margin:6px 0 10px}
+.course-library h1{font-size:clamp(26px,3vw,38px)}
+.course-library p{line-height:1.6;color:inherit;margin:.55rem 0}
+.course-library small{font-weight:700;font-size:12px;letter-spacing:.045em}
+.course-library input:not([type=checkbox]),.course-library textarea{width:100%;background:var(--cl-paper);color:var(--cl-text);border:1px solid var(--cl-line);border-radius:10px;padding:12px;font:inherit}
+.course-library .cl-tabs,.course-library .cl-answers{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 20px}
+.course-library button,.course-library a{font:600 14px/1.4 system-ui;cursor:pointer;border-radius:9px;white-space:normal}
+.course-library button{padding:10px 14px;background:#08645e;color:white;border:1px solid transparent;width:auto}
+.course-library a{color:#075aa3;text-decoration:underline;text-underline-offset:3px}
+html[data-theme=dark] .course-library a{color:#92d9ff}
+.course-library :focus-visible{outline:3px solid #df8925;outline-offset:3px}
+.course-library button[aria-pressed=false],.course-library .cl-answers button{border-color:var(--cl-line);background:var(--cl-paper);color:var(--cl-text)}
+.course-library .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:18px}
+.course-library article,.course-library section{background:var(--cl-paper);border:1px solid var(--cl-line);border-radius:15px;overflow:hidden;box-shadow:0 5px 14px #112e4e08;min-width:0}
+.course-library article{display:flex;flex-direction:column;padding:0;margin:0}
+.course-library .cl-card{width:100%;display:flex;flex-direction:column;flex:1;padding:0;text-align:left;background:transparent;color:inherit;border:0}
+.course-library .cl-card:focus-visible{outline-offset:-4px}
+.course-library article:hover{border-color:#328d8b;box-shadow:0 6px 18px #124b641a}
+.course-library .cl-cover{position:relative;display:grid;place-items:center;width:100%;height:139px;overflow:hidden;color:white;background:radial-gradient(ellipse at bottom right,var(--glow),transparent 75%),linear-gradient(130deg,#0c1d38,var(--hue))}
+.cl-t0{--hue:#263abb;--glow:#0787ae}
+.cl-t1{--hue:#005244;--glow:#0a997d}
+.cl-t2{--hue:#234471;--glow:#007e9d}
+.cl-t3{--hue:#462994;--glow:#7951c9}
+.cl-cover:before,.cl-cover:after{content:"";position:absolute;width:212px;height:96px;border:1px solid #ffffff40;transform:rotate(-25deg);border-radius:50%;box-shadow:0 0 0 16px #ffffff06,0 0 0 32px #ffffff06}
+.cl-cover:after{transform:rotate(25deg)}
+.cl-cover strong{font:750 32px/1.2 ui-monospace,monospace;letter-spacing:-.06em;z-index:1;text-shadow:0 2px 8px #0b1235}
+.cl-level,.cl-num{position:absolute;top:12px;font-size:11px;letter-spacing:.04em}
+.cl-level{left:12px;padding:3px 9px;border-radius:10px;background:#0c173885}
+.cl-num{right:14px;top:16px;opacity:.85}
+.course-library .cl-body{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:16px;flex:1}
+.course-library .cl-body strong{font-size:19px;line-height:1.3;margin-bottom:auto;padding-bottom:8px}
+.course-library .cl-body span{font-size:13px;font-weight:500}
+.course-library progress{width:100%;height:9px;accent-color:#0a877b}
+.course-library .cl-foot,.course-library .cl-step{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--cl-line);gap:8px}
+.course-library .cl-foot button{background:transparent;color:inherit;padding:8px 0}
+.course-library section{padding:clamp(15px,3vw,26px);margin:15px 0}
+.course-library .cl-step{padding:15px 0}
+.course-library .cl-step label{display:flex;align-items:flex-start;gap:10px;flex:1 1 260px;cursor:pointer}
+.course-library input[type=checkbox]{flex:none;height:18px;width:18px;margin:2px 0;accent-color:#087d70}
+.course-library .cl-step a{font-size:13px}
+.course-library section input+button{margin-top:12px}
+.course-library .cl-info a{display:inline-block;background:#af2435;color:white;padding:10px 14px;text-decoration:none;margin:10px 0}

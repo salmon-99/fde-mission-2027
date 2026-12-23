@@ -809,6 +809,11 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
+  import("./course-catalog.js").then(({courses})=>{
+    if(!root.isConnected)return;
+    for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
+    draw()
+  }).catch(reportError);
   for(const name of ["TCS","Amazon","Microsoft","Infosys"])records.push(["Company",name,"","Company Prep"]);
   function draw(){
     results.replaceChildren();
@@ -816,9 +821,9 @@ async function advancedSearch(root){
     if(!query)return;
     const matches=records.filter(row=>row.join(" ").toLowerCase().includes(query));
     results.append(node("p",matches.length+" results"));
-    for(const [kind,title,description,target] of matches.slice(0,80)){
+    for(const [kind,title,description,target,id] of matches.slice(0,80)){
       const card=node("article");
-      card.append(node("strong",kind+" · "+title),node("p",description),action("Open "+target,()=>navigate(target)));
+      card.append(node("strong",kind+" · "+title),node("p",description),action("Open "+target,()=>{if(id)window.fdeOpenCourse=id;navigate(target)}));
       results.append(card);
     }
   }

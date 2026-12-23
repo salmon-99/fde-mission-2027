@@ -1,6 +1,7 @@
 // Course-card view matching the semester course grid reference.
 window.coursesPage = function () {
-  return `<div class="hero course-hero"><div>LEARNING LIBRARY</div><h1>Courses, Notes & PDFs</h1><p>15 focused courses for your FDE roadmap and two resume projects.</p></div>
+  return `<div id="learning-library" aria-label="Video courses">Loading courses…</div>
+    <h2>Original notes and PDF guides</h2>
     <div class="course-toolbar">
       <input id="course-search" type="search" placeholder="Search courses..." oninput="filterCourseCards(this.value)" aria-label="Search courses">
       <span class="course-count">${courseData.length} courses</span>

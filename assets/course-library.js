@@ -1,0 +1,128 @@
+import {courses,tracks} from "./course-catalog.js";
+import {careerDoc} from "./career-doc.js";
+
+const symbols=["<html>","{ css }","B","JS","TS","React","Next.js","Spring","Boot","REST","JPA","ORM","SQL","PG","Design","AI","ML","NN","DL","CV","LLM"];
+const key=(c,i)=>"learn-"+c.id+"-"+i;
+const done=(c,i)=>!!state.checks[key(c,i)];
+const count=c=>Array.from({length:7},(_,i)=>Number(done(c,i))).reduce((a,b)=>a+b,0);
+const percent=c=>Math.round(count(c)*100/7);
+const video=c=>"https://www.youtube.com/watch?v="+c.video;
+function el(tag,text,cls){
+ const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n
+}
+function btn(label,run,cls){
+ const n=el("button",label,cls);n.type="button";n.onclick=run;return n
+}
+function link(label,url){
+ const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a
+}
+function meter(c){
+ const p=el("progress");p.max=7;p.value=count(c);p.setAttribute("aria-label",c.title+" completion");return p
+}
+function cover(c){
+ const i=courses.indexOf(c),b=el("span",null,"cl-cover cl-t"+c.track);
+ b.setAttribute("aria-hidden","true");
+ b.append(el("span",c.level,"cl-level"),el("strong",symbols[i]),el("span",String(i+1).padStart(2,"0"),"cl-num"));
+ return b
+}
+function set(c,i,value){
+ state.checks[key(c,i)]=value;
+ if(count(c)===7){
+  state.courseNotes??={};
+  state.courseNotes[key(c,"date")]??=new Date().toLocaleDateString("en-IN",{dateStyle:"long"})
+ }
+ save()
+}
+export function library(root,selected){
+ const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
+ root.className="course-library";
+ heading.append(el("small","FDE MISSION 2027   /   LEARNING LIBRARY"),el("h1","Courses & syllabi"),summary);
+ summary.setAttribute("role","status");
+ search.type="search";search.placeholder="Search by course, skill or topic";search.setAttribute("aria-label",search.placeholder);
+ let group=-1;
+ ["All subjects",...tracks,"In progress","Completed"].forEach((label,i)=>{
+  tabs.append(btn(label,()=>{group=i-1;draw()}))
+ });
+ catalog.append(heading,search,tabs,grid);detail.hidden=true;root.replaceChildren(catalog,detail);
+ function draw(){
+  [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i-1)));
+  grid.replaceChildren();
+  const term=search.value.trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
+  const exact=term.length<=3&&courses.find(c=>c.id===term);
+  const list=courses.filter(c=>{
+   const text=[c.title,c.id,tracks[c.track],...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
+   return (exact?c===exact:text.includes(term))&&(group===-1||group===c.track||group===4&&count(c)>0&&count(c)<7||group===5&&count(c)===7)
+  });
+  summary.textContent=list.length+" of "+courses.length+" courses  ·  "+courses.filter(c=>count(c)===7).length+" completed  ·  Each course includes a project and a knowledge check.";
+  for(const c of list){
+   const row=el("article"),card=btn("",()=>open(c),"cl-card"),body=el("span",null,"cl-body");
+   card.dataset.id=c.id;card.setAttribute("aria-label","Open "+c.title+" syllabus");
+   body.append(el("small",tracks[c.track]),el("strong",c.title),el("span",count(c)===7?"Completed · Certificate available":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
+   card.append(cover(c),body);
+   const foot=el("div",null,"cl-foot");
+   foot.append(link("▶ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
+   row.append(card,foot);grid.append(row)
+  }
+  if(!list.length)grid.append(el("p","No matching courses."),btn("Clear filters",()=>{group=-1;search.value="";draw()}))
+ }
+ function open(c){
+  catalog.hidden=true;detail.hidden=false;detail.replaceChildren();
+  const back=btn("← All courses",()=>{
+   detail.hidden=true;detail.replaceChildren();catalog.hidden=false;draw();
+   (grid.querySelector('[data-id="'+c.id+'"]')||search).focus()
+  });
+  const title=el("h2",c.title),info=el("section",null,"cl-info"),progress=meter(c),result=el("p");
+  title.tabIndex=-1;result.setAttribute("role","status");
+  info.append(el("small",tracks[c.track]+" · "+c.level),title,el("p","Prerequisites · "+c.prereq),link("▶ Watch on YouTube · "+c.channel,video(c)),result,progress);
+  info.append(btn("Download syllabus PDF",()=>careerDoc("FDE-"+c.id+"-syllabus",c.title,"FDE Mission 2027 · "+tracks[c.track],[
+   "PREREQUISITES",c.prereq,"","LEARNING OBJECTIVES",...c.units.map((u,i)=>(i+1)+". "+u),"","YOUTUBE LESSON",c.channel,video(c),"","PRACTICE PROJECT",c.project,"","KNOWLEDGE CHECK",c.question,"","Complete the checklist and answer the question in Courses for a self-study certificate."
+  ].join("\n"),"Coastal"))," ",btn("Copy video link",async button=>{
+   const target=button.currentTarget;try{await navigator.clipboard.writeText(video(c));target.textContent="Link copied"}catch{window.prompt("Copy the YouTube link",video(c))}
+  }));
+  const lessons=el("section"),project=el("section"),quiz=el("section"),finish=el("section"),notes=el("textarea");
+  lessons.append(el("h3","Syllabus"),el("p","Check off each topic after practising it. Each lesson search opens YouTube in a new tab."));
+  function step(parent,text,i){
+   const row=el("div",null,"cl-step"),label=el("label"),box=el("input");box.type="checkbox";box.checked=done(c,i);
+   box.onchange=()=>{set(c,i,box.checked);update()};
+   label.append(box,el("span",text));row.append(label);
+   if(i<5)row.append(link("Find lessons ↗","https://www.youtube.com/results?search_query="+encodeURIComponent(c.title+" "+text+" tutorial")));
+   parent.append(row)
+  }
+  c.units.forEach((text,i)=>step(lessons,(i+1)+". "+text,i));
+  project.append(el("h3","Practice project"),el("p",c.project));step(project,"I built and tested this project",5);
+  notes.rows=4;notes.placeholder="Save implementation notes or a project link";notes.setAttribute("aria-label",c.title+" project notes");
+  notes.value=state.courseNotes?.[key(c,"notes")]||"";
+  notes.oninput=()=>{state.courseNotes??={};state.courseNotes[key(c,"notes")]=notes.value;save()};project.append(notes);
+  const response=el("p");response.setAttribute("role","status");
+  quiz.append(el("h3","Knowledge check"),el("p",c.question));
+  const answers=el("div",null,"cl-answers"),shift=(courses.indexOf(c)+1)%3;
+  for(let i=0;i<3;i++){
+   const answer=c.answers[(i+shift)%3];
+   answers.append(btn(answer,()=>{
+    if(answer===c.correct){set(c,6,true);update()}else response.textContent="Try again. Review the syllabus or video before your next attempt."
+   }))
+  }
+  quiz.append(answers,response);
+  const name=el("input"),exportBtn=btn("Download certificate",()=>{
+   if(count(c)!==7)return;
+   if(!name.value.trim()){name.focus();name.setCustomValidity("Enter your name.");name.reportValidity();return}
+   const date=state.courseNotes?.[key(c,"date")]||new Date().toLocaleDateString("en-IN");
+   careerDoc("FDE-"+c.id+"-certificate","Certificate of completion","FDE MISSION 2027",[
+    "Awarded to",name.value.trim(),"","COURSE",c.title,"Completed on "+date,"","SYLLABUS",...c.units.map((u,i)=>(i+1)+". "+u),"","PRACTICE PROJECT",c.project,"","KNOWLEDGE CHECK","Passed the course question.","","Self-study record based on learner checkmarks and a knowledge check.","Issued by the FDE Mission 2027 study portal. No external accreditation."
+   ].join("\n"),"Executive")
+  });
+  name.type="text";name.maxLength=90;name.placeholder="Name for the certificate";name.setAttribute("aria-label",name.placeholder);name.oninput=()=>name.setCustomValidity("");
+  const hint=el("p");
+  finish.append(el("h3","Self-study certificate"),hint,name,exportBtn);
+  function update(){
+   const completed=count(c)===7;
+   result.textContent=count(c)+" of 7 steps complete · "+percent(c)+"%";progress.value=count(c);
+   if(done(c,6)){answers.hidden=true;response.textContent="Passed · "+c.correct}
+   hint.textContent=completed?"Your self-study record is ready. This certificate has no external accreditation.":"Complete all five topics, the project and the knowledge check to unlock your certificate.";
+   name.hidden=exportBtn.hidden=!completed
+  }
+  detail.append(back,info,lessons,project,quiz,finish);update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
+ }
+ search.oninput=draw;draw();
+ const c=courses.find(c=>c.id===selected);if(c)open(c)
+}
