@@ -41,10 +41,19 @@ async function display(){
    const d=node("details",null,"hire-box"),body=node("div");d.append(node("summary",label),body);root.append(d);
    d.ontoggle=async()=>{if(!d.open||d.dataset.loaded)return;d.dataset.loaded="1";try{await draw(body)}catch(e){body.textContent=e.message}};
   }
+  const overview=node("section",null,"hire-box");
+  overview.append(node("h2","Recruiter workspace"));root.append(overview);
   section("Company registration and job postings",plus.company);
   section("My sessions",plus.sessions);
   const allowed=await db.from("hiring_access").select("drive").eq("member",current);
-  if(!isAdmin&&!allowed.error&&!allowed.data.length){message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
+  if(!isAdmin&&!allowed.error&&!allowed.data.length){overview.append(node("p","Register your company below to request placement access."));message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
+  if(isAdmin||allowed.data?.some(a=>a.drive)){
+   const screen=await db.rpc("launch_screen");
+   if(!screen.error){
+    const rows=screen.data||[];
+    overview.append(node("p",new Set(rows.map(x=>x.job)).size+" drives with applicants · "+rows.length+" applications · "+rows.filter(x=>x.eligible).length+" eligible · "+rows.filter(x=>x.status==="Shortlisted").length+" shortlisted"));
+   }
+  }
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Compare candidates, score interviews and prepare offers",plus.candidates);
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Eligibility, scheduling and feedback",launch(db,current).recruit);
   if(isAdmin||allowed.data?.some(a=>a.drive)){

@@ -1310,7 +1310,7 @@ function dashboardLayout(){
   const links=new Set((config.links||["Learning Hub","Daily Practice","Placement Calendar","Notification Center"]).filter(name=>pages.includes(name)));
   const bar=node("section",null,"card placement-tools");bar.id="quick-access";
   const buttons=node("div",null,"tool-row");
-  const edit=node("details");edit.append(node("summary","Customize dashboard"));
+  const edit=node("details");edit.append(node("summary",tr("Customize dashboard")));
   const controls=node("div");
   const shortcut=field(edit,"Add quick link","select",pages.filter(name=>name!=="Dashboard"));
   function persist(){
@@ -1770,7 +1770,13 @@ async function dashboardExtras(root){
   if(owner){
     const overview=node("section",null,"card production-home");
     const list=node("div",null,"production-links"),recommend=node("div",null,"production-next");
-    overview.append(node("small","FDE MISSION 2027"),node("h2","Today’s plan"),recommend,list);root.prepend(overview);
+    overview.append(node("small","FDE MISSION 2027"),node("h2",tr("Today’s plan")),recommend,list);root.prepend(overview);
+    const hero=node("section",null,"studio-hero");
+    const meta=node("div"),tools=node("div",null,"studio-actions");hero.append(meta,tools);
+    const solved=Object.values(state.codingPractice||{}).filter(x=>x===true).length;
+    meta.append(node("small","FDE  /  2027"),node("h2",tr("Career Studio")),node("p",solved+" problems completed · "+(state.codingActivity?.[day()]?.length||0)+" practiced today"));
+    for(const n of studioPages)tools.append(action(n,()=>navigate(n)));
+    root.prepend(hero);
     if(!localStorage.getItem("fde.pulse."+owner+".tour"))overview.append(action("Take guided tour",async()=> (await import("./pulse.js")).pulse({node,account:owner,action,navigate}).tour()));
     const next=[];
     const exam=JSON.parse(localStorage.getItem("fde.insights."+owner)||"{}").exams?.[0];
@@ -1915,8 +1921,35 @@ for(const row of [
  ["Generate","बनाएँ","సృష్టించండి","બનાવો"],["Close","बंद करें","మూసివేయండి","બંધ કરો"]
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
+for(const line of `Career Studio|करियर स्टूडियो|కెరీర్ స్టూడియో|કારકિર્દી સ્ટુડિયો
+Practice Studio|अभ्यास कक्ष|అభ్యాస కేంద్రం|અભ્યાસ કેન્દ્ર
+Coding Studio|कोडिंग कक्ष|కోడింగ్ కేంద్రం|કોડિંગ કેન્દ્ર
+Growth Plan|प्रगति योजना|ప్రగతి ప్రణాళిక|પ્રગતિ યોજના
+Group discussion|समूह चर्चा|బృంద చర్చ|જૂથ ચર્ચા
+English speaking|अंग्रेज़ी बोलना|ఇంగ్లీష్ సంభాషణ|અંગ્રેજી બોલવું
+Salary negotiation|वेतन पर बातचीत|వేతన చర్చ|પગારની ચર્ચા
+Compare careers|करियर तुलना|కెరీర్ పోలిక|કારકિર્દીની સરખામણી
+Job skill gaps|कौशल की कमी|అవసరమైన నైపుణ్యాలు|કૌશલ્યની ખામી
+Debug code|कोड सुधारें|కోడ్ సరిచేయండి|કોડ સુધારો
+Shared editor|साझा संपादक|ఉమ్మడి ఎడిటర్|સહિયારું સંપાદન
+Git playground|Git अभ्यास|Git అభ్యాసం|Git અભ્યાસ
+Company mock test|कंपनी अभ्यास परीक्षा|కంపెనీ మాక్ పరీక్ష|કંપની મોક ટેસ્ટ
+Preparation report|तैयारी रिपोर्ट|సన్నద్ధత నివేదిక|તૈયારી અહેવાલ
+Accountability board|समूह लक्ष्य|బృంద లక్ష్యాలు|જૂથ લક્ષ્યો
+Smart revision|पुनरावृत्ति|పునశ్చరణ|પુનરાવર્તન
+Interview improvements|साक्षात्कार सुधार|ఇంటర్వ్యూ మెరుగుదల|ઇન્ટરવ્યૂ સુધારણા
+Customize dashboard|डैशबोर्ड बदलें|డాష్‌బోర్డ్ మార్చండి|ડેશબોર્ડ બદલો
+Today’s plan|आज की योजना|ఈరోజు ప్రణాళిక|આજની યોજના
+Placement Live|प्लेसमेंट लाइव|ప్లేస్‌మెంట్ లైవ్|પ્લેસમેન્ટ લાઇવ
+Interview Panel|साक्षात्कार पैनल|ఇంటర్వ్యూ ప్యానెల్|ઇન્ટરવ્યૂ પેનલ
+Tournament Arena|प्रतियोगिता|పోటీలు|સ્પર્ધા
+Learning Network|अध्ययन समूह|అభ్యాస వేదిక|અભ્યાસ સમૂહ
+Drive Rooms|भर्ती कक्ष|నియామక గదులు|ભરતી રૂમ
+My Workspace|मेरा कार्यक्षेत्र|నా కార్యస్థలం|મારું કાર્યસ્થળ`.split("\n")){const row=line.split("|");labels.set(row[0],row)}
+const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const categories=[
+ ["Career Studio",new RegExp("^("+studioPages.join("|")+")$")],
  ["Placement Live",new RegExp("^("+pulsePages.join("|")+")$")],
  ["Preferences",/^(Account and Alerts|AI Settings)$/],
  ["Learning Hub",new RegExp("^("+insightPages.join("|")+")$")],
@@ -2060,10 +2093,11 @@ function setupShell(){
     const name=profile.data?.name||sessionName;
     welcome.textContent=tr("Welcome")+(name?", "+name:"");
     const count=(notices.data||[]).filter(item=>!item.is_read).length+(broadcasts.count||0);
-    bell.textContent="🔔 "+count;
+    bell.textContent="🔔 "+count;bell.dataset.unread=String(count>0);
+    bell.setAttribute("aria-live","polite");bell.setAttribute("aria-label",tr("Notification Center")+" · "+count);
   }
   window.addEventListener("focus",update);
-  setInterval(()=>{if(!document.hidden)update();},60000);
+  setInterval(()=>{if(!document.hidden&&account)update().catch(reportError);},30000);
   return update;
 }
 let sessionName="";
@@ -2128,6 +2162,8 @@ function mount(){
   const hub=deferred(insightPages,loadHub);
   const loadPulse=async()=> (await import("./pulse.js")).pulse({...options,admin,state,mobile,loadCenter,groups:categories.map(x=>x[0])});
   const live=deferred(pulsePages,loadPulse);
+  const loadStudio=async()=> (await import("./studio.js")).studio({...options,state,tr});
+  const studio=deferred(studioPages,loadStudio);
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
@@ -2135,7 +2171,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2186,7 +2222,7 @@ function mount(){
       }
     };
     restoreOrder();
-    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse()]).then(results=>{
+    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio()]).then(results=>{
       if(!panels.isConnected||options.account!==account)return;
       for(const result of results){
        if(result.status==="fulfilled")addPanels(result.value.panels);

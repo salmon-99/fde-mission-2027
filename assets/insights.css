@@ -72,3 +72,16 @@ dialog.pulse-box{width:min(430px,88vw);margin:auto;color:var(--mission-ink,#1726
 .pulse-viz strong{display:block;padding:9px 14px;border-radius:20px;background:#134977;color:white;justify-self:center;grid-column:span 2;white-space:nowrap}
 .pulse-tree{display:grid;grid-template-columns:auto auto;gap:9px;margin:auto;border-top:2px solid #1cb199;padding:6px}
 .pulse-tree:empty{border:none;padding:0}
+.studio-hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding:clamp(18px,3vw,34px);border-radius:20px;background:radial-gradient(circle at 92% -100%,#30d3b17d,transparent 56%),linear-gradient(125deg,#112746,#054d55);color:#fff;margin-bottom:16px}
+.studio-hero small{font-size:12px;letter-spacing:.18em;color:#88ead8;font-weight:700}
+.studio-hero h2{font-size:clamp(24px,3vw,34px);margin:7px 0;color:white!important}
+.studio-hero p{margin:0;color:#d2e7ef!important}
+.studio-actions,.studio-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.studio-actions button,.studio-tabs button{border-radius:11px;padding:11px 14px;background:#eef6fb!important;color:#183554!important;border:1px solid #b4ccd7;cursor:pointer;font-weight:650}
+.studio-actions button:first-child,.studio-tabs button[aria-pressed=true]{color:#053b38!important;background:#71e4c7!important;border-color:#71e4c7}
+.studio-actions button:hover,.studio-tabs button:hover{outline:2px solid #39bcad}
+.studio textarea.studio-code{min-height:300px;font:14px/1.65 ui-monospace,monospace;background:#0d1e31!important;color:#e6f3ff!important;tab-size:2;border-radius:12px;padding:16px}
+.studio [hidden]{display:none!important}
+.studio pre{max-height:450px;overflow:auto;background:var(--hub-surface);padding:12px}
+button[data-unread=true]{box-shadow:inset 0 -3px #ea8644;font-weight:750}
+@media(max-width:600px){.studio-actions,.studio-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}.studio-actions button,.studio-tabs button{white-space:normal;min-height:44px}.studio-actions button:last-child{grid-column:1/-1}.studio-hero{align-items:stretch}.studio{max-width:100%}}
