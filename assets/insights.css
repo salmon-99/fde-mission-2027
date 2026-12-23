@@ -1,0 +1,51 @@
+@media screen{
+:root{--hub-accent:#106e63;--hub-line:var(--mission-rule,#d9e4eb);--hub-surface:var(--mission-surface,white);--hub-text:var(--mission-ink,#152c42)}
+html[data-theme=dark]{--hub-accent:#5adbc6}
+body>aside #nav summary{border-radius:9px;padding:11px 12px;letter-spacing:.015em}
+body>aside #nav details[open]>summary{background:#ffffff13;color:#a4f6df}
+body>aside #nav button.active{background:#11756c;color:white;box-shadow:inset 3px 0 #7ee6cb}
+body>aside #nav button:focus-visible,.placement-tools :focus-visible{outline:3px solid #36b8a8;outline-offset:2px}
+.insight-banner{border-radius:18px;padding:clamp(19px,4vw,36px);margin:16px 0 22px;background:radial-gradient(circle at 94% 140%,#0c817f 0 18%,transparent 18.2% 23%,#ffffff12 23.2% 24%,transparent 24.2% 30%,#ffffff0d 30.2% 31%,transparent 31.2%),linear-gradient(110deg,#102b4b,#0b535e);color:white;overflow-wrap:anywhere}
+.placement-tools .insight-banner h2,.placement-tools .insight-banner p{color:white;margin:12px 0}
+.placement-tools .insight-banner small{color:#97ecdb;font-weight:750;letter-spacing:.12em}
+.placement-tools .insight-banner button{background:#f1fffc;color:#0a4747;border:0;border-radius:9px;margin:5px 8px 0 0}
+.insight-grid,.mind-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:16px;margin:12px 0}
+.placement-tools .insight-box{overflow-wrap:anywhere;min-width:0;background:var(--hub-surface);color:var(--hub-text);border:1px solid var(--hub-line);border-radius:15px;padding:18px;box-shadow:0 4px 15px #0b304307}
+.placement-tools .insight-grid>.insight-box{margin:0;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.placement-tools .insight-grid>.insight-box>p{flex:1;line-height:1.55}
+.insight-box pre{overflow:auto;max-height:50vh;white-space:pre-wrap}
+.placement-tools .insight-grid>.insight-box>button:last-child{color:var(--hub-accent);border:1px solid var(--hub-line);background:transparent}
+.insight-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:700px;margin:12px 0;text-align:center}
+.placement-tools .insight-calendar button{margin:0;padding:9px 0;min-width:0;min-height:38px;border-radius:8px;border:1px solid var(--hub-line);color:#183848;background:#e9f1f6}
+.placement-tools .insight-calendar button[data-level="1"]{background:#abeadc}
+.placement-tools .insight-calendar button[data-level="2"]{background:#228679;color:white}
+.placement-tools .insight-calendar button[data-level="3"]{background:#0c4c53;color:white}
+.insight-reader{line-height:1.9;white-space:pre-wrap;overflow:auto;max-height:60vh;padding:16px;background:var(--mission-bg);border-radius:10px;user-select:text}
+.insight-reader:empty{display:none}
+.insight-reader mark{background:#ffe18e;color:#372b0d}
+.map-root{text-align:center;background:#143753;color:white!important;padding:15px;border-radius:12px;margin:12px auto 0;max-width:460px}
+.mind-branches{border-top:2px solid var(--hub-accent)}
+.mind-branches .insight-box{position:relative;margin-top:20px}
+.mind-branches .insight-box:before{content:"";position:absolute;bottom:100%;left:50%;height:21px;border-left:2px solid var(--hub-accent)}
+.mind-branches p{border-left:3px solid var(--hub-accent);padding-left:10px}
+.insight-loading span{display:block;background:linear-gradient(100deg,var(--hub-line),var(--hub-surface),var(--hub-line));background-size:200% 100%;margin:12px 0;height:24px;border-radius:8px;animation:hub-load 1.2s linear infinite}
+.insight-loading span:nth-child(2){width:75%}.insight-loading span:last-child{width:55%}
+@keyframes hub-load{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.insight-loading span{animation:none}}
+@media(max-width:720px){
+.placement-tools,.placement-tools details,.placement-tools .insight-box,.placement-tools .tool-row,main #view>*{min-width:0;max-width:100%;box-sizing:border-box}
+.placement-tools .insight-box{padding:13px}
+.placement-tools :is(input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.placement-tools .tool-table{overflow-x:auto;max-width:100%}
+.placement-tools button{white-space:normal;overflow-wrap:anywhere}
+.insight-grid,.mind-branches{grid-template-columns:1fr}
+}}
+@media screen{
+html[data-dashboard-accent]{--dash-tone:#106e63;--dash-end:#0b535e}
+html[data-dashboard-accent=Indigo]{--dash-tone:#5147ab;--dash-end:#352e82}
+html[data-dashboard-accent=Forest]{--dash-tone:#267146;--dash-end:#154e37}
+html[data-dashboard-accent=Copper]{--dash-tone:#974425;--dash-end:#75371f}
+html[data-dashboard-accent] .insight-banner{background-image:radial-gradient(circle at 94% 140%,var(--dash-tone) 0 18%,transparent 18.2% 23%,#ffffff12 23.2% 24%,transparent 24.2% 30%,#ffffff0d 30.2% 31%,transparent 31.2%),linear-gradient(110deg,#102b4b,var(--dash-end))}
+html[data-dashboard-accent] body>aside #nav button.active,html[data-dashboard-accent] #quick-access .tool-row button,html[data-dashboard-accent] .insight-grid>.insight-box>button:first-of-type{background:var(--dash-tone);color:#fff}
+html[data-dashboard-accent] #quick-access{border-top:3px solid var(--dash-tone)}
+}

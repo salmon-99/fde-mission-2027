@@ -1,3 +1,4 @@
+import {insights,insightPages} from "./insights.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
 import {careerCenter} from "./career-center.js";
 import {academy,academyPages} from "./academy.js";
@@ -831,12 +832,15 @@ async function advancedSearch(root){
 }
 function appearance(root){
   const palette=field(root,"Theme","select",["Light","Dark","Ocean","Plum"]);
+  const accent=field(root,"Dashboard accent","select",["Teal","Indigo","Forest","Copper"]);
+  accent.value=state.dashboardAccent||"Teal";
   const font=field(root,"Font","select",["System","Arial","Georgia","Verdana"]);
   const size=field(root,"Text size","select",["Standard","Large","Extra large"]);
   palette.value=state.theme==="dark"?(state.palette||"Dark"):"Light";
   font.value=state.displayFont||"System";size.value=state.displaySize||"Standard";
   root.append(action("Apply appearance",()=>{
     state.theme=palette.value==="Light"?"light":"dark";
+    document.documentElement.dataset.dashboardAccent=state.dashboardAccent=accent.value;
     state.palette=palette.value;state.displayFont=font.value;state.displaySize=size.value;
     applyTheme();save();
   }));
@@ -1300,7 +1304,7 @@ function dashboardLayout(){
   const config=state.dashboardLayout||{};
   const order=[...new Set([...(config.order||[]),...widgetNames])].filter(name=>widgetNames.includes(name));
   const hidden=new Set(config.hidden||[]);
-  const links=new Set((config.links||["Daily Practice","Placement Calendar","Notification Center"]).filter(name=>pages.includes(name)));
+  const links=new Set((config.links||["Learning Hub","Daily Practice","Placement Calendar","Notification Center"]).filter(name=>pages.includes(name)));
   const bar=node("section",null,"card placement-tools");bar.id="quick-access";
   const buttons=node("div",null,"tool-row");
   const edit=node("details");edit.append(node("summary","Customize dashboard"));
@@ -1776,7 +1780,7 @@ async function dashboardExtras(root){
   if(account)launch(db,account,{navigate,tr}).home(root);
   if(account){
     const tools=node("section",null,"card");tools.append(node("h2","Academy"));
-    for(const name of ["Study Workshop","Career Center",...academyPages.slice(0,5)].filter(n=>!hiddenModules.includes(n)))tools.append(action(name,()=>navigate(name)));
+    for(const name of ["Learning Hub","Study Workshop","Career Center",...academyPages.slice(0,5)].filter(n=>!hiddenModules.includes(n)))tools.append(action(name,()=>navigate(name)));
     root.append(tools);
   }
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
@@ -1878,6 +1882,7 @@ for(const row of [
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
+ ["Learning Hub",new RegExp("^("+insightPages.join("|")+")$")],
  ["Workshop",new RegExp("^("+workshopPages.join("|")+")$")],
  ["Academy",new RegExp("^(Career Center|"+academyPages.join("|")+")$")],
  ["Launch",new RegExp("^("+pages48.join("|")+")$")],
@@ -1918,7 +1923,8 @@ function studentNav(){
   for(const [name] of categories){
     const section=node("details");
     const members=groups.get(name)||[];
-    section.open=members.includes(page)||name==="Home";
+    if(!members.length)continue;
+    section.open=members.includes(page)||name==="Home"||name==="Learning Hub"&&page==="Dashboard";
     section.append(node("summary",tr(name)));
     for(const title of members){
       const button=node("button",tr(title),page===title?"active":"");
@@ -1950,7 +1956,16 @@ function setupShell(){
   const bell=node("button","🔔");bell.title=tr("Notification Center");
   if(!admin){
     const toggle=node("button","☰");toggle.setAttribute("aria-label","Toggle menu");
-    toggle.onclick=()=>document.body.classList.toggle(matchMedia("(max-width:900px)").matches?"drawer-visible":"sidebar-hidden");
+    const small=matchMedia("(max-width:900px)"),savedSidebar="fde.sidebar.collapsed";
+    document.body.classList.toggle("sidebar-hidden",!small.matches&&localStorage.getItem(savedSidebar)==="1");
+    function syncMenu(){toggle.setAttribute("aria-expanded",String(small.matches?document.body.classList.contains("drawer-visible"):!document.body.classList.contains("sidebar-hidden")))}
+    toggle.onclick=()=>{
+     const collapsed=document.body.classList.toggle(small.matches?"drawer-visible":"sidebar-hidden");
+     if(!small.matches)localStorage.setItem(savedSidebar,collapsed?"1":"0");
+     syncMenu()
+    };
+    new MutationObserver(syncMenu).observe(document.body,{attributes:true,attributeFilter:["class"]});syncMenu();
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remove("drawer-visible")});
     const close=node("button","×","mission-close");close.onclick=()=>document.body.classList.remove("drawer-visible");
     document.querySelector("aside").prepend(close);
     toolbar.append(toggle);
@@ -2015,8 +2030,15 @@ function setupShell(){
 }
 let sessionName="";
 const updateShell=setupShell();
+async function showLoading(root,render){
+  const loading=node("div",null,"insight-loading");loading.setAttribute("role","status");loading.setAttribute("aria-label","Loading");
+  for(let n=0;n<3;n++)loading.append(node("span"));
+  const timer=setTimeout(()=>root.prepend(loading),170);
+  try{await render(root)}finally{clearTimeout(timer);loading.remove()}
+}
 function mount(){
   if(!admin){
+    document.documentElement.dataset.dashboardAccent=state.dashboardAccent||"Teal";
     studentNav();
     if(page!=="Dashboard"||account)dashboardLayout();
   }
@@ -2025,6 +2047,7 @@ function mount(){
   const root=node("div");
   host.replaceChildren(root);
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
+  const hub=insights({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()});
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
@@ -2032,7 +2055,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=academy(db,account,{admin,navigate,generateLocal,resumePicker,runExercise});
   const center=careerCenter({db,account,node,action,field,table,checked,navigate});
-  const view=admin?analytics:(page==="Career Center"?center.home:views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]);
+  const view=admin?analytics:(page==="Career Center"?center.home:views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2042,7 +2065,7 @@ function mount(){
   if(admin){
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
     root.append(node("p","Drag panel headings to reorder this dashboard."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
-    for(const [title,renderPanel] of [["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...center.panels,...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...hub.panels,["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...center.panels,...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
@@ -2061,12 +2084,12 @@ function mount(){
         if(!panel.open||panel.dataset.loaded)return;
         panel.dataset.loaded="true";
         const content=node("div");panel.append(content);
-        Promise.resolve(renderPanel(content)).catch(error=>content.append(node("p",error.message)));
+        showLoading(content,renderPanel).catch(error=>content.append(node("p",error.message)));
       };
     }
     for(const name of saved){const p=[...panels.children].find(n=>n.dataset.title===name);if(p)panels.append(p)}
   }
-  Promise.resolve(view(root)).catch(error=>{reportError(error);root.append(node("p",error.message));});
+  showLoading(root,view).catch(error=>{reportError(error);root.append(node("p",error.message));});
 }
 window.placementTools={mount,generate:generateLocal};
 mount();

@@ -198,6 +198,11 @@ export function suite(db,uid,helpers={}){
  async function sessions(root){
   root.append(el("p","Supabase sessions may remain listed until cleanup. Signing out other sessions stops refresh. Existing access tokens can last until expiry."));
   const sessions=await rpc("sessions");
+  if(admin){
+   const signals=await ok(db.from("launch_logins").select("seen,device,risk").eq("owner",uid).order("seen",{ascending:false}).limit(30));
+   root.append(el("h3","Recent sign-ins for this administrator"));
+   grid(root,[["Time","Browser","Review"],...signals.map(s=>[date(s.seen),s.device,s.risk?"Review session":"—"])]);
+  }
   grid(root,[["Browser","Created","Last refresh","Device"],...sessions.map(s=>[s.browser,date(s.started),date(s.last_seen),s.current_device?"Current":"Other"])]);
   btn(root,"Sign out all other sessions",async()=>{if(!confirm("Sign out other sessions?"))return;await ok(db.auth.signOut({scope:"others"}));return "Other refresh sessions revoked."});
   if(!admin)btn(root,"Password and MFA",()=>navigate("Account Security"));
@@ -316,7 +321,7 @@ export function suite(db,uid,helpers={}){
   const t=setInterval(()=>{if(!root.isConnected)clearInterval(t);else if(!document.hidden&&root.closest("details")?.open)check()},60000);
  }
  return {views:Object.fromEntries(modules.map((name,i)=>[name,[studio,passport,community,alumni,tickets,sessions][i]])),
- panels:[["Company verification",verify],["Candidate comparison and offers",candidates],["Placement statistics and annual reports",reports],["Feature controls, reminders and audit",controls],["Service monitoring",health],["Placement news and comments",community],["Alumni appointments",alumni],["Student support",tickets],["My sessions",sessions]],company,candidates,sessions};
+ panels:[["Company verification",verify],["Candidate comparison and offers",candidates],["Placement statistics and annual reports",reports],["Feature controls, reminders and audit",controls],["System health monitoring",health],["Placement news and comments",community],["Alumni appointments",alumni],["Student support",tickets],["Admin login devices and sessions",sessions]],company,candidates,sessions};
 }
 
 export function guard(db,uid,onConfig){
