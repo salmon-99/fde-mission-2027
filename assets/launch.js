@@ -377,6 +377,7 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
  return {views:Object.fromEntries(pages48.map((n,i)=>[n,[coach,profiles,competitions,planner,applications,ideas,awards,security][i]])),panels:[["Drive rules and bulk interviews",recruit],["Monthly comparison and custom reports",report],["Branding, policies, security and usage",manage],["Bulk course certificates",awards],["Member feedback",ideas]],recruit,home};
 }
 
+export const mobile={"Placement Coach":"Coach","Study Planner":"Plan","Application Centre":"Jobs","Notification Center":"Inbox","Interview Panel":"Panel","Tournament Arena":"Arena","Drive Rooms":"Drives","Learning Network":"Network","My Workspace":"Setup","Code Lab":"Code","Career Center":"Career"};
 export async function launchShell(db,uid,admin,tr,navigate){
  const {data:cfg}=await db.from("launch_settings").select("*").maybeSingle();if(!cfg)return;
  const {data:{session}}=await db.auth.getSession();if(session?.user.id!==uid)return;
@@ -397,7 +398,8 @@ export async function launchShell(db,uid,admin,tr,navigate){
  if(!admin&&navigate){
   document.getElementById("launch-mobile")?.remove();
   const nav=document.createElement("nav");nav.id="launch-mobile";
-  for(const [dest,title] of [["Dashboard","Home"],["Placement Coach","Coach"],["Study Planner","Plan"],["Application Centre","Jobs"],["Notification Center","Inbox"]]){
+  const links=JSON.parse(localStorage.getItem("fde.pulse."+uid+".mobile")||"null")||Object.keys(mobile).slice(0,4);
+  for(const [dest,title] of [["Dashboard","Home"],...links.filter(n=>Object.hasOwn(mobile,n)).map(n=>[n,mobile[n]])]){
    const b=document.createElement("button");b.textContent=tr(title);b.onclick=()=>navigate(dest);nav.append(b);
   }
   document.body.append(nav);

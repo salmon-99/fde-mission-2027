@@ -1,3 +1,4 @@
+const metrics=r=>[r.cpu_ms!=null?r.cpu_ms+" ms CPU":"",r.peak_kb!=null?r.peak_kb+" KB peak":""].filter(Boolean).join(" · ");
 export function careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist,record}){
  const read=async q=>checked(await q),from=t=>db.from("pro_"+t);
  const list=t=>read(from(t).select("*"));
@@ -170,7 +171,7 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
    output.textContent="Running…";
    try{
     const r=await read(db.functions.invoke("code-judge",{body:{lang:lang.value,source:source.value,stdin:practice.value?"":stdin.value,problem:practice.value||null}}));
-    output.textContent=r.error||[r.verdict,r.total?r.passed+"/"+r.total+" hidden tests":"",r.output].join("\n");await history();
+    output.textContent=r.error||[r.verdict,metrics(r),r.total?r.passed+"/"+r.total+" hidden tests":"",r.output].join("\n");await history();
    }catch(e){output.textContent="Runner unavailable. Check code-judge deployment.";throw e}
   }),output);
   const builder=box(root,"Custom practice tests"),topic=field(builder,"Topic"),cases=node("div"),results=node("div"),tests=[];
@@ -218,7 +219,7 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
     const group=box(log,title);
     for(const r of rows){
      const panel=node("details");group.append(panel);
-     panel.append(node("summary",r.lang+" · "+r.verdict+" · "+stamp(r.created)),node("pre",r.source));
+     panel.append(node("summary",r.lang+" · "+r.verdict+" · "+stamp(r.created)+" "+metrics(r)),node("pre",r.source));
      if(r.owner===account)panel.append(action("Load source",()=>{source.value=r.source;lang.value=r.lang;practice.value=r.problem||"";practice.onchange();source.focus()}),action(r.shared?"Stop sharing":"Share for peer review",async()=>{
       if(!r.shared&&!confirm("Show this source to all signed-in members?"))return;
       await rpc("share",{run_id:r.id,show_code:!r.shared});await history();

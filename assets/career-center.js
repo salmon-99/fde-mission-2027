@@ -138,5 +138,5 @@ export function careerCenter({db,account,node,action,field,table,checked,navigat
   }
   root.append(status,action("Refresh alerts",draw),action("Mark alerts seen on this device",async()=>{localStorage.setItem(key,String(latest));await draw()}),view);await draw()
  }
- return {home,panels:[["Admin notification center",inbox],["Weekly PDF reports",reports],["Verify offer letters",root=>letters(root,true)]]};
+ return {home,salary,panels:[["Admin notification center",inbox],["Weekly PDF reports",reports],["Verify offer letters",root=>letters(root,true)]]};
 }

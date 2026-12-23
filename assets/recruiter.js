@@ -47,7 +47,10 @@ async function display(){
   if(!isAdmin&&!allowed.error&&!allowed.data.length){message.textContent=session.user.email+" · Register a company below or request a staff assignment.";return}
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Compare candidates, score interviews and prepare offers",plus.candidates);
   if(isAdmin||allowed.data?.some(a=>a.drive))section("Eligibility, scheduling and feedback",launch(db,current).recruit);
-  if(isAdmin||allowed.data?.some(a=>a.drive))section("Automatic interview allocation",academy(db,current,{}).allocate);
+  if(isAdmin||allowed.data?.some(a=>a.drive)){
+   section("Automatic interview allocation",academy(db,current,{}).allocate);
+   section("Drive check-in and live queue",async root=>(await import("./pulse.js")).pulse({db,account:current,node,field,action,checked,admin:isAdmin}).monitor(root));
+  }
   root.append(panel);
   await app.staff(panel);
   if(panel.isConnected){

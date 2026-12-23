@@ -8,7 +8,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
 import {suite,guard,modules} from "./placement-suite.js";
-import {launch,pages48,launchShell,strength} from "./launch.js";
+import {mobile,launch,pages48,launchShell,strength} from "./launch.js";
 let hiddenModules=[],stopGuard;
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
@@ -1771,6 +1771,7 @@ async function dashboardExtras(root){
     const overview=node("section",null,"card production-home");
     const list=node("div",null,"production-links"),recommend=node("div",null,"production-next");
     overview.append(node("small","FDE MISSION 2027"),node("h2","Today’s plan"),recommend,list);root.prepend(overview);
+    if(!localStorage.getItem("fde.pulse."+owner+".tour"))overview.append(action("Take guided tour",async()=> (await import("./pulse.js")).pulse({node,account:owner,action,navigate}).tour()));
     const next=[];
     const exam=JSON.parse(localStorage.getItem("fde.insights."+owner)||"{}").exams?.[0];
     if(exam&&exam.score<80)next.push(["Review "+exam.topic+" · "+exam.score+"%","Adaptive Practice"]);
@@ -1783,7 +1784,7 @@ async function dashboardExtras(root){
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of ["Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    for(const n of [...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
     db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
       if(error||!data||!overview.isConnected||owner!==account)return;
       next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
@@ -1794,14 +1795,20 @@ async function dashboardExtras(root){
   const bars=node("div",null,"mission-bars");
   const values=Array.from({length:7},(_,i)=>{
     const date=new Date();date.setDate(date.getDate()+i-6);
-    return [date.toLocaleDateString(undefined,{weekday:"short"}),state.codingActivity?.[day(date)]?.length||0];
+    return [date.toLocaleDateString(undefined,{weekday:"short"}),state.codingActivity?.[day(date)]?.length||0,day(date)];
   });
   const max=Math.max(1,...values.map(v=>v[1]));
-  for(const [label,count] of values){
-    const column=node("div"),bar=node("span");bar.style.height=Math.max(2,count/max*90)+"px";
+  const details=node("p","Select a day for details.");details.setAttribute("aria-live","polite");
+  for(const [label,count,date] of values){
+    const column=node("div"),bar=node("span");
+    column.tabIndex=0;column.style.cursor="pointer";column.setAttribute("role","button");
+    column.setAttribute("aria-label",date+" · "+count+" problems");
+    column.onclick=()=>{details.textContent=date+" · "+count+" practiced · "+(state.challengeDays?.[date]?"Challenge completed":"Challenge pending")+" · "+(state.codingMock?.history||[]).filter(x=>day(new Date(x.finishedAt))===date).length+" mocks"};
+    column.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();column.click()}}
+    bar.style.height=Math.max(2,count/max*90)+"px";
     column.append(node("strong",count),bar,node("small",label));bars.append(column);
   }
-  chart.append(bars,action("Daily goals",()=>navigate("Daily Goals")));
+  chart.append(bars,details,action("Daily goals",()=>navigate("Daily Goals")));
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
   if(account)launch(db,account,{navigate,tr}).home(root);
@@ -1908,7 +1915,9 @@ for(const row of [
  ["Generate","बनाएँ","సృష్టించండి","બનાવો"],["Close","बंद करें","మూసివేయండి","બંધ કરો"]
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
+const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const categories=[
+ ["Placement Live",new RegExp("^("+pulsePages.join("|")+")$")],
  ["Preferences",/^(Account and Alerts|AI Settings)$/],
  ["Learning Hub",new RegExp("^("+insightPages.join("|")+")$")],
  ["Workshop",new RegExp("^("+workshopPages.join("|")+")$")],
@@ -1948,11 +1957,12 @@ function studentNav(){
     save();studentNav();toast("Favourites updated");
   };
   saved.append(pin);nav.append(saved);
-  for(const [name] of categories){
+  const first=localStorage.getItem("fde.pulse."+account+".first");
+  for(const [name] of [...categories].sort(([a],[b])=>Number(b===first)-Number(a===first))){
     const section=node("details");
     const members=groups.get(name)||[];
     if(!members.length)continue;
-    section.open=members.includes(page)||name==="Home"||name==="Learning Hub"&&page==="Dashboard";
+    section.open=(name===first&&page==="Dashboard")||members.includes(page)||name==="Home"||name==="Learning Hub"&&page==="Dashboard";
     section.append(node("summary",tr(name)));
     for(const title of members){
       const button=node("button",tr(title),page===title?"active":"");
@@ -2116,6 +2126,8 @@ function mount(){
   const loadCenter=async()=> (await import("./career-center.js")).careerCenter(options);
   const loadAcademy=async()=> (await import("./academy.js")).academy(db,options.account,{admin,navigate,generateLocal,resumePicker,runExercise});
   const hub=deferred(insightPages,loadHub);
+  const loadPulse=async()=> (await import("./pulse.js")).pulse({...options,admin,state,mobile,loadCenter,groups:categories.map(x=>x[0])});
+  const live=deferred(pulsePages,loadPulse);
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
@@ -2123,7 +2135,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2174,7 +2186,7 @@ function mount(){
       }
     };
     restoreOrder();
-    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy()]).then(results=>{
+    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse()]).then(results=>{
       if(!panels.isConnected||options.account!==account)return;
       for(const result of results){
        if(result.status==="fulfilled")addPanels(result.value.panels);
@@ -2185,6 +2197,7 @@ function mount(){
   }
   showLoading(root,view).catch(error=>failedView(root,error,view));
 }
+window.addEventListener("fde-nav",()=>{if(account&&!admin)launchShell(db,account,false,tr,navigate).catch(reportError)});
 window.placementTools={mount,generate:generateLocal};
 mount();
 if(db)db.auth.onAuthStateChange((_event,session)=>{

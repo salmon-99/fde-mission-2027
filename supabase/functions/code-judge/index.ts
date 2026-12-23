@@ -26,6 +26,7 @@ Deno.serve(async req=>{
  }
  const {data:run}=await db.from("pro_runs").insert({owner:user.id,problem:payload.problem||null,lang:payload.lang,source:payload.source}).select("id").single();
  if(!run)return reply({error:"Could not save submission"});
+ const timings:number[]=[],memory:number[]=[];
  let passed=0,stdout:string|null=null,output="",verdict="Completed";
  try{
   for(const test of cases){
@@ -35,6 +36,8 @@ Deno.serve(async req=>{
    });
    if(!response.ok)throw Error();
    const r=await response.json();if(!r.status||r.status.id<3)throw Error();
+   if(r.time!=null&&Number.isFinite(+r.time))timings.push(+r.time*1000);
+   if(r.memory!=null&&Number.isFinite(+r.memory))memory.push(+r.memory);
    if(payload.problem){
     if(r.status.id===3&&String(r.stdout??"").trim()===String(test.output).trim())passed++;
    }else{
@@ -46,7 +49,9 @@ Deno.serve(async req=>{
   if(payload.problem)verdict=passed===cases.length?"Passed":"Try again";
  }catch{verdict="Runner unavailable"}
  const score={verdict,passed:payload.problem?passed:null,total:payload.problem?cases.length:null};
- const saved=await db.from("pro_runs").update(score).eq("id",run.id);
+ const metrics={cpu_ms:timings.length===cases.length?Math.round(timings.reduce((a,b)=>a+b,0)):null,peak_kb:memory.length===cases.length?Math.max(...memory):null};
+ let saved=await db.from("pro_runs").update({...score,...metrics}).eq("id",run.id);
+ if(saved.error?.code==="PGRST204")saved=await db.from("pro_runs").update(score).eq("id",run.id);
  if(saved.error)return reply({error:"Could not save the verdict"});
- return reply({...score,output,stdout:stdout?.slice(0,12000),truncated:(stdout?.length||0)>12000});
+ return reply({...score,...metrics,output,stdout:stdout?.slice(0,12000),truncated:(stdout?.length||0)>12000});
 });

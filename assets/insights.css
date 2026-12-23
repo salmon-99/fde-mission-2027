@@ -60,3 +60,15 @@ html[data-dashboard-accent] #quick-access{border-top:3px solid var(--dash-tone)}
 .production-home button{max-width:100%;overflow-wrap:anywhere}
 .production-failure{border-left:4px solid #e6a527;padding:12px}
 :where(button,a,summary,input,select,textarea):focus-visible{outline:3px solid #2988d3;outline-offset:3px}
+.pulse-box{background:var(--hub-surface,#fff);color:inherit;border:1px solid var(--hub-line,#dce6ee);border-radius:16px;margin:12px 0;padding:clamp(12px,2vw,24px);overflow-wrap:anywhere;min-width:0}
+.pulse-box summary{font-weight:700;cursor:pointer;padding:5px}
+.pulse-box h3{margin:0 0 10px}.pulse-box pre{white-space:pre-wrap;line-height:1.65;overflow:auto}
+.pulse-box>button{margin:5px 6px 5px 0}.pulse-box label{display:block;margin:10px 0}.pulse-box textarea{min-height:110px}
+dialog.pulse-box{width:min(430px,88vw);margin:auto;color:var(--mission-ink,#17263b)}dialog.pulse-box::backdrop{background:#10233b85}
+.pulse-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:4px}
+.pulse-bars button{background:linear-gradient(#087e77,#2358b5)!important;color:white!important;font-size:12px!important;min-width:0!important;padding:2px!important}
+.pulse-bars button:focus{outline:3px solid #f2b43a}
+.pulse-viz{overflow:auto;display:flex;gap:8px;padding:16px 0}
+.pulse-viz strong{display:block;padding:9px 14px;border-radius:20px;background:#134977;color:white;justify-self:center;grid-column:span 2;white-space:nowrap}
+.pulse-tree{display:grid;grid-template-columns:auto auto;gap:9px;margin:auto;border-top:2px solid #1cb199;padding:6px}
+.pulse-tree:empty{border:none;padding:0}

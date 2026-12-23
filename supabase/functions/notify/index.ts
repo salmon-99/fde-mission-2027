@@ -12,11 +12,11 @@ function validEndpoint(value:string){
  return url.protocol==="https:"&&!url.port&&!url.username&&!url.password&&
  /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/.test(url.hostname)
 }
-async function send(job:Job){
+async function send(job:Job,digest?:string|null){
  if(job.address){
   const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(9000),
    headers:{Authorization:"Bearer "+mail,"Content-Type":"application/json","Idempotency-Key":job.ticket},
-   body:JSON.stringify({from,to:[job.address],subject:"FDE Mission · New placement update",text:"A new update is available in your placement inbox. Sign in to read it.\n"+site+"\n\nChange email preferences in Account and Alerts."})});
+   body:JSON.stringify({from,to:[job.address],subject:digest?"FDE Mission · Your weekly progress":"FDE Mission · New placement update",text:(digest?digest+"\n\n":"")+"A new update is available in your placement inbox. Sign in to read it.\n"+site+"\n\nChange email preferences in Account and Alerts."})});
   await response.body?.cancel();
   return response.ok?"sent":response.status===429||response.status>=500?"retry":"failed"
  }
@@ -37,7 +37,8 @@ Deno.serve(async req=>{
  const {data,error}=await db.rpc("delivery_claim",{mail_ready:mailReady,push_ready:pushReady});
  if(error)return reply({error:"Queue unavailable"},503);
  const work=await Promise.all((data as Job[]).map(async job=>{
-  const outcome=await send(job).catch(()=>"retry");
+  const digest=job.address?await db.rpc("pulse_digest",{ticket:job.ticket}):null;
+  const outcome=await send(job,typeof digest?.data==="string"?digest.data:null).catch(()=>"retry");
   const result=await db.rpc("delivery_finish",{ticket:job.ticket,attempt:job.attempt,outcome});
   return !result.error
  }));
