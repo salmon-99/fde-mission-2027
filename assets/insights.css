@@ -95,3 +95,17 @@ button[data-unread=true]{box-shadow:inset 0 -3px #ea8644;font-weight:750}
 .code-bench .bench-editor pre{color:#829cb7!important;overflow:hidden!important;text-align:right;user-select:none}
 .code-bench small,.code-bench label{color:#bcd3e3!important}.code-bench .bench-bottom pre{color:#c5f7e2;background:#0a1727;white-space:pre-wrap;overflow:auto;max-height:310px}
 .career-bars{margin:14px 0}.career-bars p{margin:5px 0}.career-bars>div{background:#bed3ed;height:12px;border-radius:8px}.career-bars>div>div{background:#0d8776;height:100%;border-radius:8px}
+.agenda-summary,.agenda-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.agenda .agenda-summary button{display:grid;text-align:left;padding:16px;background:#e2f6f1!important;color:#075b53!important;border-radius:12px;font-size:14px!important;margin:0}
+.agenda .agenda-summary button:nth-child(2){background:#fff0dd!important;color:#8a4306!important}
+.agenda .agenda-summary button:nth-child(3){background:#e5edff!important;color:#224c98!important}
+.agenda-summary strong{font-size:28px;line-height:1.3}
+.agenda-controls label{display:grid;gap:6px;min-width:0}
+.agenda :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+.agenda details{padding:12px;border:1px solid var(--hub-line);border-radius:10px}
+.agenda-row{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 12px;margin:10px 0;border-left:4px solid #16998e;border-bottom:1px solid var(--hub-line)}
+.agenda-row>div:first-child{display:grid;gap:4px;min-width:0}
+.agenda-row small{font-size:13px;font-weight:600;color:var(--hub-accent)}
+.agenda-row button{margin:3px}.agenda-warning{border-left-color:#e68b24}.agenda-warning small{color:#9a5012}
+html[data-theme=dark] .agenda-warning small{color:#ffc384}
+@media(max-width:650px){.agenda-controls{grid-template-columns:1fr}.agenda-summary{gap:5px}.agenda .agenda-summary button{padding:9px 6px!important;min-width:0;white-space:normal;font-size:12px!important}.agenda-summary strong{font-size:22px}.agenda-controls label{margin:0}.agenda-controls{margin:12px 0}.studio-actions button:last-child:nth-child(even){grid-column:auto}}

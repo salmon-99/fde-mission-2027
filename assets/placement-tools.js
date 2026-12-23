@@ -1778,7 +1778,7 @@ async function dashboardExtras(root){
     const meta=node("div"),tools=node("div",null,"studio-actions");hero.append(meta,tools);
     const solved=Object.values(state.codingPractice||{}).filter(x=>x===true).length;
     meta.append(node("small","FDE  /  2027"),node("h2",tr("Career Studio")),node("p",solved+" problems completed · "+(state.codingActivity?.[day()]?.length||0)+" practiced today"));
-    for(const n of studioPages)tools.append(action(n,()=>navigate(n)));
+    for(const n of ["My Agenda",...studioPages])tools.append(action(n,()=>navigate(n)));
     root.prepend(hero);
     if(!localStorage.getItem("fde.pulse."+owner+".tour"))overview.append(action("Take guided tour",async()=> (await import("./pulse.js")).pulse({node,account:owner,action,navigate}).tour()));
     const next=[];
@@ -1949,7 +1949,8 @@ Tournament Arena|प्रतियोगिता|పోటీలు|સ્પ�
 Learning Network|अध्ययन समूह|అభ్యాస వేదిక|અભ્યાસ સમૂહ
 Drive Rooms|भर्ती कक्ष|నియామక గదులు|ભરતી રૂમ
 My Workspace|मेरा कार्यक्षेत्र|నా కార్యస్థలం|મારું કાર્યસ્થળ`.split("\n")){const row=line.split("|");labels.set(row[0],row)}
-const boostPages=['Career Mentor', 'Daily Coding', 'Placement Trends'];
+labels.set("My Agenda",["My Agenda","मेरी समय-सारणी","నా షెడ్యూల్","મારું સમયપત્રક"]);
+const boostPages=["My Agenda",'Career Mentor', 'Daily Coding', 'Placement Trends'];
 const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const categories=[
@@ -2171,6 +2172,7 @@ function mount(){
   const studio=deferred(studioPages,loadStudio);
   const loadBoost=async()=> (await import("./boost.js")).boost({...options,state});
   const careerBoost=deferred(boostPages,loadBoost);
+  const agenda=deferred(["My Agenda"],async()=>{const mod=await import("./agenda.js");return {views:{"My Agenda":root=>mod.agenda(root,options)}}});
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
@@ -2178,7 +2180,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;

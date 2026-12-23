@@ -28,6 +28,14 @@ export function operations({db,account,node,action,field,table,checked,navigate,
   try{cfg=await services()}catch{feedback.textContent="Delivery service unavailable. In-app messages still work."}
   const [prefs,devices]=await Promise.all([run(db.from("delivery_preferences").select("email_enabled").eq("owner",account).maybeSingle()),run(db.from("delivery_devices").select("id,created,endpoint").eq("owner",account))]);
   const enabled=!!prefs?.email_enabled;
+  const check=box(b,"Service checklist");
+  table(check,["Service","Provider settings","Your account"],[
+   ["Email",cfg?cfg.mailReady?"Configured":"Not configured":"Unknown",enabled?"Subscribed":"Off"],
+   ["Browser push",cfg?cfg.pushReady?"Configured":"Not configured":"Unknown",devices.length+" registered device(s)"],
+   ["WhatsApp",cfg?cfg.whatsappReady?"Configured":"Not configured":"Unknown","Manage in Placement Trends"],
+   ["Local AI","Ollama on this device","Test in AI Settings"]
+  ]);
+  check.append(node("p","Configured means the server has settings. It does not confirm message receipt."));jump(check,"AI Settings","Placement Trends","My Agenda");
   const email=action(enabled?"Stop email alerts":"Enable email alerts",async()=>{
    if(!enabled&&!confirm("Send alerts to your verified account email?"))return;
    await run(db.from("delivery_preferences").upsert({owner:account,email_enabled:!enabled}));root.replaceChildren();await preferences(root)
@@ -117,7 +125,7 @@ export function operations({db,account,node,action,field,table,checked,navigate,
    if(!root.isConnected)return;
    const provider=delivery.value;
    view.replaceChildren(node("p","Checked "+new Date().toLocaleTimeString()+" · "+Math.round(performance.now()-start)+" ms"));
-   table(view,["Check","Status"],[["MFA enforcement",policy.status==="fulfilled"?policy.value?"Required":"Optional":"Check database"],["Email",provider?.mailReady?"Configured":"Check provider"],["Browser push",provider?.pushReady?"Configured":"Check VAPID settings"],["Database",sql.status==="fulfilled"?"Connected":"Check database"]]);
+   table(view,["Check","Status"],[["MFA enforcement",policy.status==="fulfilled"?policy.value?"Required":"Optional":"Check database"],["Email",provider?.mailReady?"Configured":"Check provider"],["Browser push",provider?.pushReady?"Configured":"Check VAPID settings"],["WhatsApp",provider?provider.whatsappReady?"Configured":"Check Meta settings":"Unknown"],["Database",sql.status==="fulfilled"?"Connected":"Check database"]]);
    view.append(node("h4","Production checks"));
    if(release.status==="fulfilled"&&release.value?.length)table(view,["Component","Status"],release.value.map(r=>[r.component,r.result]));
    else view.append(node("p","Production checks unavailable. Verify admin access and production-checks.sql."));
@@ -128,7 +136,7 @@ export function operations({db,account,node,action,field,table,checked,navigate,
    }
    view.append(node("h4","Delivery queue · last 7 days"));
    if(monitor.status==="rejected")view.append(node("p","Install delivery.sql or check administrator access."));
-   else if(!monitor.value.length)view.append(node("p","No recent deliveries."));
+   else if(!monitor.value.length)view.append(node("p","No recent email or browser push deliveries."));
    else table(view,["Channel","State","Count"],monitor.value.map(r=>[r.channel,r.status,r.total]))
   }
   b.append(action("Refresh checks",check));await check()
