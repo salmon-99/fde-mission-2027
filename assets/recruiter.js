@@ -30,7 +30,7 @@ async function display(){
    const verified=await db.auth.mfa.challengeAndVerify({factorId:factors.data.totp[0].id,code});
    if(verified.error)throw verified.error;
   }
-  if(data.currentLevel!=="aal2"&&data.nextLevel!=="aal2"&&(await db.rpc("launch_need_mfa")).data){location.replace("./");return}
+  const ready=await db.rpc("fde_session_ready");if(ready.error)throw ready.error;if(!ready.data){location.replace("./");return}
   launchShell(db,current,true,x=>x,null).catch(()=>{});
   message.textContent=session.user.email;const panel=document.createElement("div");root.append(panel);
   const isAdmin=(await db.rpc("is_fde_admin")).data===true;

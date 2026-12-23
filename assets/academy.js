@@ -1,4 +1,5 @@
-export const academyPages=["AI Study Room","SQL Playground","Algorithm Lab","My Semester","Shared Notebook","Goals and Rewards","Leave and Attendance","Placement Journey","Staff Workspace"];
+import {academyPages} from "./feature-pages.js";
+export {academyPages};
 export function academy(db,uid,{admin,generateLocal,resumePicker,navigate,runExercise}){
  const ok=async q=>{const {data,error}=await q;if(error)throw error;return data};
  const from=t=>db.from("edu_"+t),list=t=>ok(from(t).select("*")),rpc=(name,args)=>ok(db.rpc("edu_"+name,args));

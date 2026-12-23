@@ -1,7 +1,8 @@
-import {insights,insightPages} from "./insights.js";
+import {insightPages,academyPages} from "./feature-pages.js";
+import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
-import {careerCenter} from "./career-center.js";
-import {academy,academyPages} from "./academy.js";
+
+
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 import {hiring} from "./hiring.js";
@@ -53,7 +54,7 @@ function action(label,run){
   const button=node("button",tr(label));
   button.type="button";
   const error=node("span");
-  error.setAttribute("role","status");
+  error.setAttribute("role","alert");
   button.onclick=async()=>{
     button.disabled=true;button.setAttribute("aria-busy","true");error.textContent="";
     try{await run(button);}
@@ -319,21 +320,23 @@ async function analytics(root){
   }));
 }
 async function generateLocal(prompt,status){
+    let usedModel;
+    const finish=window.fdeAI?.start(admin?"Admin":page);
     status.textContent="Waiting for local Ollama…";
     try{
       const base="http://127.0.0.1:11434/api/";
       const tags=await fetch(base+"tags",{signal:AbortSignal.timeout(8000)});
       const models=(await tags.json()).models;
       const preferred=JSON.parse(localStorage.getItem("fde27_local_ai_prefs")||"{}").model;
-      const model=models.find(m=>m.name===preferred)?.name||models[0]?.name;
+      const model=models.find(m=>m.name===preferred)?.name||models[0]?.name;usedModel=model;
       if(!model)throw Error("Install an Ollama model first.");
       const result=await fetch(base+"chat",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model,stream:false,messages:[{role:"user",content:prompt}]}),signal:AbortSignal.timeout(120000)});
+        body:JSON.stringify({model,stream:false,options:{temperature:window.fdeAI?.temperature()??0.5},messages:[{role:"user",content:prompt}]}),signal:AbortSignal.timeout(120000)});
       const data=await result.json();
       if(!data.message?.content)throw Error(data.error||"Empty response");
-      return data.message.content;
+      finish?.(data,model);return data.message.content;
     }catch(e){throw Error("Check the Local AI Assistant setup and start Ollama. "+e.message);}
-    finally{status.textContent="";}
+    finally{finish?.(null,usedModel);status.textContent="";}
   }
 const exercises=[
   ["Sum the numbers in an array",[[[1,2,3],6],[[],0],[[-3,1],-2]]],
@@ -1564,6 +1567,7 @@ async function securityCenter(root){
   if(factors.totp.length){
     for(const factor of factors.totp){
       root.append(node("p",factor.friendly_name||"Verified authenticator"),action("Remove authenticator",async()=>{
+        if(checked(await db.rpc("launch_need_mfa"))&&factors.totp.length===1)throw Error("An authenticator is required. Contact your administrator to change your last factor.");
         if(!confirm("Remove this authenticator from your account?"))return;
         checked(await api.mfa.unenroll({factorId:factor.id}));
         checked(await api.refreshSession());mount();
@@ -1762,6 +1766,29 @@ function backupPanel(root){
   }));
 }
 async function dashboardExtras(root){
+  const owner=account;
+  if(owner){
+    const overview=node("section",null,"card production-home");
+    const list=node("div",null,"production-links"),recommend=node("div",null,"production-next");
+    overview.append(node("small","FDE MISSION 2027"),node("h2","Today’s plan"),recommend,list);root.prepend(overview);
+    const next=[];
+    const exam=JSON.parse(localStorage.getItem("fde.insights."+owner)||"{}").exams?.[0];
+    if(exam&&exam.score<80)next.push(["Review "+exam.topic+" · "+exam.score+"%","Adaptive Practice"]);
+    if(!state.challengeDays?.[day()])next.push(["Solve today’s coding problem","Daily Challenge"]);
+    if(!state.interviewReports?.length)next.push(["Practice your first interview","AI Interview Simulator"]);
+    const draw=()=>{
+      if(account!==owner)return;
+      recommend.replaceChildren();
+      for(const [label,destination] of next.filter(x=>!hiddenModules.includes(x[1])).slice(0,3))recommend.append(action(label,()=>navigate(destination)));
+      if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
+    };
+    draw();
+    for(const n of ["Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
+      if(error||!data||!overview.isConnected||owner!==account)return;
+      next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
+    }).catch(()=>{});
+  }
   const chart=node("section",null,"card"),timeline=node("section",null,"card");
   chart.append(node("h2","Practice · last 7 days"));
   const bars=node("div",null,"mission-bars");
@@ -1780,7 +1807,7 @@ async function dashboardExtras(root){
   if(account)launch(db,account,{navigate,tr}).home(root);
   if(account){
     const tools=node("section",null,"card");tools.append(node("h2","Academy"));
-    for(const name of ["Learning Hub","Study Workshop","Career Center",...academyPages.slice(0,5)].filter(n=>!hiddenModules.includes(n)))tools.append(action(name,()=>navigate(name)));
+    for(const name of academyPages.slice(0,5).filter(n=>!hiddenModules.includes(n)))tools.append(action(name,()=>navigate(name)));
     root.append(tools);
   }
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
@@ -1859,7 +1886,7 @@ const views={
   "Coding Heatmap":heatmap,
   "Offer Tracker":offers,
   "Certificates":certificates,
-  "Notification Center":root=>planner(root,false),
+  "Notification Center":root=>{root.append(action("Delivery settings",()=>navigate("Account and Alerts")));return planner(root,false)},
   "Discussion Forum":forum,
   "Learning Roadmap":root=>planner(root,true)
 };
@@ -1882,6 +1909,7 @@ for(const row of [
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
+ ["Preferences",/^(Account and Alerts|AI Settings)$/],
  ["Learning Hub",new RegExp("^("+insightPages.join("|")+")$")],
  ["Workshop",new RegExp("^("+workshopPages.join("|")+")$")],
  ["Academy",new RegExp("^(Career Center|"+academyPages.join("|")+")$")],
@@ -1953,7 +1981,7 @@ function setupShell(){
   const choices=node("datalist");choices.id="mission-choices";search.setAttribute("list",choices.id);
   const welcome=node("strong",tr("Welcome"));
   const menu=node("details",null,"mission-profile");menu.append(node("summary",tr("Account")));
-  const bell=node("button","🔔");bell.title=tr("Notification Center");
+  const bell=node("button","🔔");bell.title=tr("Notification Center");bell.setAttribute("aria-label",bell.title);
   if(!admin){
     const toggle=node("button","☰");toggle.setAttribute("aria-label","Toggle menu");
     const small=matchMedia("(max-width:900px)"),savedSidebar="fde.sidebar.collapsed";
@@ -1966,7 +1994,7 @@ function setupShell(){
     };
     new MutationObserver(syncMenu).observe(document.body,{attributes:true,attributeFilter:["class"]});syncMenu();
     document.addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remove("drawer-visible")});
-    const close=node("button","×","mission-close");close.onclick=()=>document.body.classList.remove("drawer-visible");
+    const close=node("button","×","mission-close");close.setAttribute("aria-label","Close navigation");close.onclick=()=>document.body.classList.remove("drawer-visible");
     document.querySelector("aside").prepend(close);
     toolbar.append(toggle);
     for(const name of pages)choices.append(new Option(name,tr(name)));
@@ -2030,6 +2058,41 @@ function setupShell(){
 }
 let sessionName="";
 const updateShell=setupShell();
+const target=document.getElementById(admin?"admin-content":"view");
+if(target){
+  target.tabIndex=-1;
+  const skip=node("a","Skip to content","production-skip");skip.href="#"+target.id;
+  skip.onclick=e=>{e.preventDefault();target.focus();target.scrollIntoView()};document.body.prepend(skip);
+}
+const connectivity=node("div",null,"production-network");connectivity.setAttribute("role","status");document.body.append(connectivity);
+function networkState(){
+  connectivity.hidden=navigator.onLine;
+  connectivity.textContent=navigator.onLine?"":"Offline · Reconnect to save online changes.";
+  if(!navigator.onLine){const a=node("a"," Offline bookshelf");a.href="./bookshelf.html";connectivity.append(a)}
+}
+networkState();
+window.addEventListener("offline",networkState);
+window.addEventListener("online",()=>{networkState();if(account)updateShell().catch(reportError)});
+function failedView(root,error,render){
+ reportError(error);
+ const notice=node("section",null,"production-failure");notice.setAttribute("role","alert");
+ const message=node("p",navigator.onLine?error?.message||"This page could not load.":"You are offline. Reconnect before retrying.");
+ const retry=async()=>{
+  if(!root.isConnected)return;
+  root.replaceChildren();
+  try{await showLoading(root,render)}catch(e){failedView(root,e,render)}
+ };
+ notice.append(message,action("Retry loading",retry));root.append(notice);
+ if(!navigator.onLine)window.addEventListener("online",()=>{if(notice.isConnected)retry()},{once:true});
+}
+function deferred(names,load){
+ const render=async (key,root)=>{
+   const owner=account,feature=await load();
+   if(owner===account&&root.isConnected)return feature.views[key](root)
+ };
+ return {views:Object.fromEntries(names.map(name=>[name,root=>render(name,root)])),panels:[]}
+}
+
 async function showLoading(root,render){
   const loading=node("div",null,"insight-loading");loading.setAttribute("role","status");loading.setAttribute("aria-label","Loading");
   for(let n=0;n<3;n++)loading.append(node("span"));
@@ -2047,15 +2110,20 @@ function mount(){
   const root=node("div");
   host.replaceChildren(root);
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
-  const hub=insights({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()});
+  const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
+  const ops=operations(options);
+  const loadHub=async()=> (await import("./insights.js")).insights(options);
+  const loadCenter=async()=> (await import("./career-center.js")).careerCenter(options);
+  const loadAcademy=async()=> (await import("./academy.js")).academy(db,options.account,{admin,navigate,generateLocal,resumePicker,runExercise});
+  const hub=deferred(insightPages,loadHub);
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
   if(!admin&&hiddenModules.includes(page)){root.append(node("p","This page has been turned off by the placement office."));return;}
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
-  const learn=academy(db,account,{admin,navigate,generateLocal,resumePicker,runExercise});
-  const center=careerCenter({db,account,node,action,field,table,checked,navigate});
-  const view=admin?analytics:(page==="Career Center"?center.home:views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const learn=deferred(academyPages,loadAcademy);
+  const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2064,8 +2132,9 @@ function mount(){
 
   if(admin){
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
-    root.append(node("p","Drag panel headings to reorder this dashboard."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
-    for(const [title,renderPanel] of [...hub.panels,["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...center.panels,...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    root.append(node("p","Drag a heading or focus it and press Alt + Up or Down to reorder."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
+    const addPanels=entries=>{
+    for(const [title,renderPanel] of entries){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
@@ -2079,17 +2148,42 @@ function mount(){
           localStorage.setItem(storageKey,JSON.stringify([...panels.children].map(p=>p.dataset.title)))
         }
       };
+      heading.setAttribute("aria-keyshortcuts","Alt+ArrowUp Alt+ArrowDown");
+      heading.onkeydown=e=>{
+       if(!e.altKey||!["ArrowUp","ArrowDown"].includes(e.key))return;
+       e.preventDefault();
+       const target=e.key==="ArrowUp"?panel.previousElementSibling:panel.nextElementSibling;
+       if(!target)return;
+       panels.insertBefore(panel,e.key==="ArrowUp"?target:target.nextSibling);
+       heading.focus();localStorage.setItem(storageKey,JSON.stringify([...panels.children].map(p=>p.dataset.title)))
+      };
       panel.append(heading);panels.append(panel);
       panel.ontoggle=()=>{
         if(!panel.open||panel.dataset.loaded)return;
         panel.dataset.loaded="true";
         const content=node("div");panel.append(content);
-        showLoading(content,renderPanel).catch(error=>content.append(node("p",error.message)));
+        showLoading(content,renderPanel).catch(error=>failedView(content,error,renderPanel));
       };
     }
-    for(const name of saved){const p=[...panels.children].find(n=>n.dataset.title===name);if(p)panels.append(p)}
+    };
+    addPanels([["Operations center",ops.control],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
+    const restoreOrder=()=>{
+      for(const name of saved){
+        const panel=[...panels.children].find(n=>n.dataset.title===name);
+        if(panel)panels.append(panel)
+      }
+    };
+    restoreOrder();
+    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy()]).then(results=>{
+      if(!panels.isConnected||options.account!==account)return;
+      for(const result of results){
+       if(result.status==="fulfilled")addPanels(result.value.panels);
+       else{reportError(result.reason);root.append(action("Reload missing admin panels",mount))}
+      }
+      restoreOrder()
+    })
   }
-  showLoading(root,view).catch(error=>{reportError(error);root.append(node("p",error.message));});
+  showLoading(root,view).catch(error=>failedView(root,error,view));
 }
 window.placementTools={mount,generate:generateLocal};
 mount();
@@ -2097,9 +2191,13 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
   sessionName=session?.user?.email?.split("@")[0]||"";
   if(account!==id){
-    stopWatch?.();stopMaintenance?.();stopGuard?.();hiddenModules=[];account=id;setTimeout(()=>{
+    stopWatch?.();stopMaintenance?.();stopGuard?.();hiddenModules=[];account=id;window.fdeAI?.setUser(id);setTimeout(()=>{
      if(account!==id)return;
-     mount();updateShell();
+     if(id&&!admin&&location.hash==="#notifications"&&pages.includes("Notification Center")){
+       history.replaceState(null,"",location.pathname+location.search);
+       navigate("Notification Center")
+     }else mount();
+     updateShell();
      if(id&&!admin)db.rpc("is_fde_admin").then(r=>{if(account===id)stopMaintenance=maintenance(db,r.data===true)});
      if(id)stopGuard=guard(db,id,config=>{
        if(account!==id||admin)return;

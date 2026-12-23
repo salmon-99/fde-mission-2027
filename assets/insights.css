@@ -49,3 +49,14 @@ html[data-dashboard-accent] .insight-banner{background-image:radial-gradient(cir
 html[data-dashboard-accent] body>aside #nav button.active,html[data-dashboard-accent] #quick-access .tool-row button,html[data-dashboard-accent] .insight-grid>.insight-box>button:first-of-type{background:var(--dash-tone);color:#fff}
 html[data-dashboard-accent] #quick-access{border-top:3px solid var(--dash-tone)}
 }
+.production-skip{position:fixed;left:12px;top:8px;transform:translateY(-160%);z-index:10000;background:white;color:#102b4b;padding:12px 18px;border-radius:10px}
+.production-skip:focus{transform:none}
+.production-network:not([hidden]){position:fixed;inset:auto 12px 82px;z-index:8000;margin:auto;width:fit-content;max-width:90vw;background:#142d46;color:white;padding:12px;border-radius:10px}
+.production-network a{color:#acffeb}
+.production-home{border-top:4px solid var(--dash-tone,#106e63);overflow-wrap:anywhere}
+.production-home small{letter-spacing:.12em;font-weight:bold}
+.production-links,.production-next{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.placement-tools .production-next button,.production-home .production-next button{background:var(--dash-tone,#106e63);color:white;border:0;border-radius:10px;padding:12px;white-space:normal}
+.production-home button{max-width:100%;overflow-wrap:anywhere}
+.production-failure{border-left:4px solid #e6a527;padding:12px}
+:where(button,a,summary,input,select,textarea):focus-visible{outline:3px solid #2988d3;outline-offset:3px}

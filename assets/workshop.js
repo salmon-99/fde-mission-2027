@@ -1,4 +1,4 @@
-import {insightPages} from "./insights.js";
+import {insightPages} from "./feature-pages.js";
 export const workshopPages=["Study Workshop","Practice Coach","Learning Journal","Achievement Showcase"];
 export const optionalPages=[...insightPages,...workshopPages,"Career Center","Code Lab","Study Planner","AI Study Room","Algorithm Lab","SQL Playground","Career Requests","Coding Profiles","Weekly Reports","Campus Community","Learning Passport","AI Interview Room","Alumni Sessions","Support Tickets"];
 export function workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker}){

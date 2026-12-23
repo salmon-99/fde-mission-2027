@@ -1,4 +1,5 @@
-export const insightPages=["Learning Hub","Adaptive Practice","Code Insights","Schema Designer","Progress Calendar","PDF Notebook","Placement Insights"];
+import {insightPages} from "./feature-pages.js";
+export {insightPages};
 export function insights({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist}){
  const key="fde.insights."+account,local=k=>JSON.parse(localStorage.getItem(k)||"{}"),read=()=>local(key);
  function update(fn){const d=read();fn(d);localStorage.setItem(key,JSON.stringify(d))}

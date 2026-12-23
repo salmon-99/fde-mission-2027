@@ -10,7 +10,7 @@ const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
   typeof cfg.publishableKey==="string" && cfg.publishableKey.length>10 && !cfg.publishableKey.includes("REPLACE_WITH");
 const auth=valid?createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 const gate=document.getElementById("fde-auth-gate");
-const ADMIN_EMAIL="salmonpamidi57@gmail.com";
+
 async function recordActivity(eventType){if(!auth)return;try{await auth.rpc("log_my_auth_activity",{p_event_type:eventType});}catch(error){console.warn("Auth activity logging is unavailable until admin-dashboard.sql is applied.",error);}}
 let mfaFactor=null,recordLogin=false;
 let mode="signin",message="",isError=false,pending=false,identity=null,sequence=0;
@@ -107,7 +107,7 @@ function paint(){
     ${message?`<div role="alert" class="fde-auth-notice ${isError?"error":""}">${escapeText(message)}</div>`:""}
     ${missing?`<div class="fde-auth-notice error">Supabase browser configuration is missing. Check the public project URL and publishable key in assets/supabase-config.js.</div>`:
       `<form id="fde-auth-form">
-        ${mode==="update"?`<label>New password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="New password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:
+        ${mode==="update"?`<label>New password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="New password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8"></label>`:
         `<label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
         ${mode==="signin"||mode==="register"?`<label>Password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="${mode==="register"?"new-password":"current-password"}" required placeholder="Your password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:""}`}
         <button id="fde-auth-submit" type="submit" class="fde-auth-submit" ${pending?"disabled":""}>${pending?"Working…":mode==="reset"?"Send password reset email":mode==="update"?"Set new password":mode==="register"?"Create account":"Sign in"}</button>
@@ -129,13 +129,14 @@ function paint(){
     e.currentTarget.title=showing?"Hide password":"Show password";
     input.focus();
   });
-  gate.querySelector("#fde-auth-switch")?.addEventListener("click",()=>{mode=mode==="signin"?"reset":"signin";message="";isError=false;paint()});
+  gate.querySelector("#fde-auth-switch")?.addEventListener("click",async()=>{if(mode==="update")await auth.auth.signOut({scope:"local"});mode=mode==="signin"?"reset":"signin";message="";isError=false;paint()});
 }
 async function submit(e){
   e.preventDefault();if(!auth||pending)return;
   const f=e.currentTarget;
   const email=f.elements.email?.value?.trim()||"";
   const password=f.elements.password?.value||"";
+  if(mode==="update"&&(!f.elements.confirmPassword||password!==f.elements.confirmPassword.value)){notice("The passwords must match.",true);return}
   pending=true;message="";paint();
   try{
     if(mode==="register"){
@@ -151,8 +152,8 @@ async function submit(e){
     }else if(mode==="update"){
       const {error}=await auth.auth.updateUser({password});
       if(error)throw error;
-      mode="signin";notice("Password updated. You can now sign in.");
-      await auth.auth.signOut();
+      const ended=await auth.auth.signOut({scope:"global"});
+      mode="signin";block();notice(ended.error?"Password updated. Sign out of other sessions in Account Security.":"Password updated. Sign in with your new password.",!!ended.error);
     }else{
       const {data,error}=await auth.auth.signInWithPassword({email,password});
       if(error)throw error;
@@ -190,7 +191,7 @@ async function verify(){
     if(assurance.data.currentLevel!=="aal2"){
       const required=await auth.rpc("launch_need_mfa");
       if(id!==sequence)return;
-      if(required.error&&!["PGRST202","42883"].includes(required.error.code))throw required.error;
+      if(required.error||typeof required.data!=="boolean")throw required.error||Error("Unable to verify the sign-in policy.");
       if(required.data===true){
         block();
         gate.innerHTML='<section class="fde-auth-card"><h1>Set up two-step verification</h1><p>Your placement office requires an authenticator app.</p><button class="fde-auth-submit">Create setup QR</button><div></div><p role="alert"></p><button class="fde-auth-switch">Sign out</button></section>';
@@ -204,7 +205,7 @@ async function verify(){
             const setup=await auth.auth.mfa.enroll({factorType:"totp",friendlyName:"Placement login",issuer:"FDE Mission 2027"});if(setup.error)throw setup.error;
             const img=document.createElement("img"),code=document.createElement("input"),finish=document.createElement("button");
             img.src=setup.data.totp.qr_code;img.alt="Scan this code in your authenticator";img.width=190;
-            code.placeholder="Six-digit code";code.inputMode="numeric";code.maxLength=6;finish.textContent="Verify and sign in";finish.className="fde-auth-submit";
+            code.setAttribute("aria-label","Six-digit authenticator code");code.autocomplete="one-time-code";code.placeholder="Six-digit code";code.inputMode="numeric";code.maxLength=6;finish.textContent="Verify and sign in";finish.className="fde-auth-submit";
             panel.replaceChildren(img,code,finish);begin.hidden=true;
             finish.onclick=async()=>{
               finish.disabled=true;
@@ -218,21 +219,21 @@ async function verify(){
     }
     if(recordLogin){recordLogin=false;await recordActivity("login");}
     // Check website role and enabled status through a restricted Supabase RPC.
-    let isAdmin=String(user.email||"").toLowerCase()===ADMIN_EMAIL;
+    let isAdmin=false;
     try{
       const {data:accessData,error:accessError}=await auth.rpc("get_my_account_access");
       if(accessError)throw accessError;
       const access=Array.isArray(accessData)?accessData[0]:accessData;
+      if(!access)throw Error("Account access could not be verified.");
       if(access){
         if(!access.is_enabled){
           sequence++;await auth.auth.signOut();block();message="Website access for this account is disabled. Contact the administrator.";isError=true;paint();return;
         }
         isAdmin=Boolean(access.is_admin);
       }
-    }catch(accessError){
-      // Keep existing sign-in usable before the optional admin-dashboard SQL has been applied.
-      console.warn("Admin access controls are unavailable; using the standard signed-in view.",accessError);
-    }
+    }catch(accessError){throw accessError}
+    const ready=await auth.rpc("fde_session_ready");
+    if(ready.error||ready.data!==true)throw ready.error||Error("Verify your sign-in to continue.");
     if(id!==sequence)return;
     allow(user,isAdmin);
     startUserActivityTracking(auth);
@@ -240,8 +241,11 @@ async function verify(){
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
+    const retry=document.createElement("button");retry.type="button";retry.textContent="Retry session check";retry.className="fde-auth-switch";
+    retry.onclick=()=>{retry.disabled=true;verify()};gate.querySelector("section")?.append(retry);
   }
 }
+window.addEventListener("online",()=>{if(auth&&!identity&&!pending&&mode==="signin")verify()});
 paint();
 if(auth){
   auth.auth.onAuthStateChange((event)=>{

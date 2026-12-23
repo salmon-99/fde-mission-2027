@@ -2,7 +2,7 @@
 (() => {
 "use strict";
 const BASE = "http://127.0.0.1:11434";
-const KEY = "fde27_local_ai_messages";
+let KEY = "fde27_local_ai_messages.pending";
 const PREFS = "fde27_local_ai_prefs";
 const SYSTEM = "You are a practical Forward Deployed Engineer (FDE) interview and project preparation tutor. Help the learner master Java, Spring Boot, DSA, Python, AI/ML, LLMs, RAG, system design, deployment and customer-facing engineering. Provide concise but useful explanations, examples and actionable steps. Be transparent about uncertainty. Never claim to access private user files or external resources unless the user explicitly supplies their contents.";
 const examples = [
@@ -26,7 +26,7 @@ try {
 } catch {}
 function store() {
   try {
-    localStorage.setItem(PREFS, JSON.stringify({model,saveHistory}));
+    localStorage.setItem(PREFS, JSON.stringify({...window.fdeAI.settings(),model,saveHistory}));
     if (saveHistory) localStorage.setItem(KEY,JSON.stringify(messages.slice(-50)));
     else localStorage.removeItem(KEY);
   } catch { /* browser private mode / quota */ }
@@ -113,7 +113,7 @@ async function send(ev){
   const prompt=(input.value||"").trim();
   if(!prompt||busy)return;
   if(!connected||!model)return status("Connect to Ollama and select an installed model first.",true);
-  const id=++requestIndex;
+  const id=++requestIndex,finish=window.fdeAI.start("Local AI Assistant",model);
   const payload = messages.map(m=>({role:m.role,content:m.content}));
   payload.push({role:"user",content:prompt});
   messages.push({role:"user",content:prompt});
@@ -122,7 +122,7 @@ async function send(ev){
   try {
     const response=await fetch(BASE+"/api/chat",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({model,stream:false,messages:[{role:"system",content:SYSTEM},...payload.slice(-25)],options:{temperature:0.5,num_predict:1100}}),
+      body:JSON.stringify({model,stream:false,messages:[{role:"system",content:SYSTEM},...payload.slice(-25)],options:{temperature:window.fdeAI.temperature(),num_predict:1100}}),
       signal:abort.signal
     });
     if (!response.ok){
@@ -133,15 +133,24 @@ async function send(ev){
     if(id!==requestIndex)return;
     const content=String(data?.message?.content||"").trim();
     if(!content)throw new Error("The model returned an empty response. Try a different model.");
-    messages.push({role:"assistant",content});
+    finish(data);messages.push({role:"assistant",content});
     store();
   } catch(ex) {
     if(id!==requestIndex)return;
     notice="Local AI request failed: "+String(ex.message||ex)+". Confirm Ollama is running and that this website origin is allowed.";error=true;
   } finally {
-    if(id===requestIndex){abort=null;busy=false;draw();}
+    finish();if(id===requestIndex){abort=null;busy=false;draw();}
   }
 }
+window.addEventListener("fde-ai-user",({detail})=>{
+ requestIndex++;abort?.abort();busy=false;messages=[];KEY="fde27_local_ai_messages."+detail;
+ if(detail&&saveHistory){try{const h=JSON.parse(localStorage.getItem(KEY)||"[]");if(Array.isArray(h))messages=h.slice(-50)}catch{}}
+ if(root?.isConnected)draw()
+});
+window.addEventListener("fde-ai-settings",()=>{
+ model=window.fdeAI.settings().model||models[0]?.name||"";
+ if(root?.isConnected)draw()
+});
 function watch(){const el=document.getElementById("fde-local-ai-root");if(el&&el!==root){root=el;draw();if(!checked)connect();}}
 new MutationObserver(watch).observe(document.body,{childList:true,subtree:true});
 watch();
