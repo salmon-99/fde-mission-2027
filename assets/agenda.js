@@ -53,8 +53,19 @@ export function buildAgenda(data,now=Date.now()){
  for(const a of meetings)a.clash=meetings.some(b=>a!==b&&a.start<b.end&&b.start<a.end);
  return rows.sort((a,b)=>Number(b.live)-Number(a.live)||a.start-b.start||a.title.localeCompare(b.title))
 }
-export async function agenda(root,{db,account,node,action,field,checked,navigate}){
+export async function agendaData({db,account,checked}){
  const read=async q=>checked(await q),mine=(name,col,fields)=>db.from(name).select(fields).eq(col,account);
+  const queries={goals:mine("edu_tasks","student","id,title,due,done").eq("done",false),reviews:mine("career_reviews","student","topic,due"),exams:db.rpc("campus_my_exams"),applications:mine("campus_applications","student","id,drive,response,result"),matches:mine("career_matches","student","drive"),drives:db.from("placement_drives").select("id,company,role,deadline,published")};
+  const next={},failed=[];
+  async function take([k,q]){try{next[k]=await read(q)||[]}catch{next[k]=[];failed.push(k)}}
+  await Promise.all(Object.entries(queries).map(take));
+  const ids=next.applications.map(x=>x.id);
+  next.rounds=[];next.decisions=[];
+  if(ids.length)await Promise.all([take(["rounds",db.from("hiring_rounds").select("id,application,label,location,starts,outcome,booked").in("application",ids)]),take(["decisions",db.from("launch_decisions").select("application,deadline").in("application",ids)])]);
+ return {next,failed}
+}
+export async function agenda(root,{db,account,node,action,field,checked,navigate}){
+ const read=async q=>checked(await q);
  const card=node("section",null,"pulse-box agenda"),summary=node("div",null,"agenda-summary"),controls=node("div",null,"agenda-controls"),status=node("p"),list=node("div");
  status.setAttribute("role","status");
  const period=field(controls,"When","select",["All upcoming","Today","Next 7 days","Overdue"]);
@@ -104,13 +115,7 @@ export async function agenda(root,{db,account,node,action,field,checked,navigate
  let round=0;
  async function load(){
   const request=++round;
-  const queries={goals:mine("edu_tasks","student","id,title,due,done").eq("done",false),reviews:mine("career_reviews","student","topic,due"),exams:db.rpc("campus_my_exams"),applications:mine("campus_applications","student","id,drive,response,result"),matches:mine("career_matches","student","drive"),drives:db.from("placement_drives").select("id,company,role,deadline,published")};
-  const next={},failed=[];
-  async function take([k,q]){try{next[k]=await read(q)||[]}catch{next[k]=[];failed.push(k)}}
-  await Promise.all(Object.entries(queries).map(take));
-  const ids=next.applications.map(x=>x.id);
-  next.rounds=[];next.decisions=[];
-  if(ids.length)await Promise.all([take(["rounds",db.from("hiring_rounds").select("id,application,label,location,starts,outcome,booked").in("application",ids)]),take(["decisions",db.from("launch_decisions").select("application,deadline").in("application",ids)])]);
+  const {next,failed}=await agendaData({db,account,checked});
   if(request!==round||!card.isConnected)return;
   data=next;missing=failed;last=Date.now();draw()
  }

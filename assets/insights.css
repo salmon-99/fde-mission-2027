@@ -125,3 +125,13 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .study-chip{position:fixed;bottom:84px;right:20px;z-index:90;box-shadow:0 4px 14px #11284030;border:0;border-radius:24px;padding:10px 16px;font-weight:bold;background:#0b7163;color:white;cursor:pointer;font-variant-numeric:tabular-nums}
 .study-chip[hidden],.study-presets[hidden]{display:none!important}
 @media(max-width:540px){.study-meters,.study-config{grid-template-columns:1fr}.study-chart{gap:3px}.study-week strong{order:-1;width:100%}.study-week button{font-size:12px!important;padding:8px!important}}
+.next-study{overflow-wrap:anywhere;min-width:0}
+.next-study article{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;padding:.9rem 0;border-bottom:1px solid #8595ab45}
+.next-study article strong,.next-study article small{flex-basis:100%}
+.next-study article label{display:flex;align-items:center;gap:.65rem;flex:1 1 230px}
+.next-study article input[type=checkbox]{width:1.1rem;height:1.1rem;flex:none;accent-color:#007b79}
+.next-study article label:has(:checked){text-decoration:line-through;opacity:.78}
+.next-study article span{min-width:7rem}
+.next-study article progress{flex:1 1 65%;min-width:0;accent-color:#00847b}
+.next-study article progress:last-child{accent-color:#798bab}
+.next-study button{margin:.22rem .32rem .22rem 0}

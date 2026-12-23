@@ -256,6 +256,7 @@ async function planner(root,roadmap){
     const article=node("article");article.append(node("p",text),action(page,()=>navigate(page)));root.append(article);
   }
   if(roadmap){
+    root.append(action("Daily Planner",()=>navigate("Daily Planner")));
     root.append(node("h3","Today’s plan · "+day()));
     if(upcoming.length)task(upcoming[0].date+" · "+upcoming[0].text,upcoming[0].page);
     const mistakes=Object.values(state.readinessMistakes||{});
@@ -763,6 +764,7 @@ function pipeline(root){
   }
 }
 function performanceView(root){
+  root.append(action("Performance Comparison",()=>navigate("Performance Comparison")));
   root.append(action("Monthly comparison",()=>navigate("Monthly Comparison")));
   const recent=new Set(),prior=new Set();
   for(let i=0;i<14;i++){
@@ -889,7 +891,8 @@ async function skillGap(root){
   role.onchange=()=>{need.value=targets[role.value];compare();};
   have.oninput=need.oninput=compare;root.append(result);role.onchange();
 }
-function readinessEstimate(root){
+function readinessEstimate(root,withCoach=false){
+  if(!withCoach)root.append(action("AI Placement Prediction",()=>navigate("AI Placement Prediction")));
   const scores=(state.readinessAttempts||[]).slice(-5).map(a=>Number(a.score)).filter(n=>n>=0&&n<=100);
   const solved=Math.min(14,Object.values(state.codingPractice||{}).filter(v=>v===true).length);
   const drills=(state.codingMock?.history||[]).slice(-5);
@@ -1494,14 +1497,9 @@ async function battle(root){
  },4000);
 }
 async function systemHealth(root){
- const start=performance.now();
- const result=await db.rpc("storage_health");
- if(result.error){root.append(node("p","Health check failed: "+result.error.message));return;}
- root.append(node("p","Database connected · "+Math.round(performance.now()-start)+" ms · "+new Date().toLocaleString()));
- table(root,["Storage bucket","Files","MB"],result.data.map(item=>[item.bucket,item.files,(Number(item.bytes)/1048576).toFixed(2)]));
- const errors=checked(await db.from("site_errors").select("created_at,area,code").order("created_at",{ascending:false}).limit(100));
- root.append(node("h3","Recent browser errors"));
- table(root,["Time","Page","Error"],errors.map(item=>[new Date(item.created_at).toLocaleString(),item.area,item.code]));
+ const owner=account;
+ const {health}=await import("./next-study.js");
+ if(admin&&owner===account&&root.isConnected)return health(root,{db,node,action,table,checked})
 }
 let lastErrorAt=0;
 function reportError(error){
@@ -1757,7 +1755,7 @@ async function dashboardExtras(root){
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of [...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    for(const n of [...studentExtras,...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
     db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
       if(error||!data||!overview.isConnected||owner!==account)return;
       next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
@@ -1866,7 +1864,15 @@ const views={
   "Coding Heatmap":heatmap,
   "Offer Tracker":offers,
   "Certificates":certificates,
-  "Notification Center":root=>{root.append(action("Delivery settings",()=>navigate("Account and Alerts")));return planner(root,false)},
+  "Notification Center":async root=>{
+    root.append(action("Delivery settings",()=>navigate("Account and Alerts")));
+    const reminders=node("div");root.append(reminders);
+    const owner=account;
+    const notices=import("./next-study.js").then(m=>{
+      if(root.isConnected&&account===owner)return m.extras({db,account,node,action,checked,field,navigate,day,state,persist:()=>save()}).reminders(reminders)
+    }).catch(()=>{reminders.textContent="Could not load reminders. Open My Agenda to retry."});
+    await Promise.all([notices,planner(root,false)])
+  },
   "Discussion Forum":forum,
   "Learning Roadmap":root=>planner(root,true)
 };
@@ -1921,7 +1927,9 @@ labels.set("My Agenda",["My Agenda","मेरी समय-सारणी","�
 const boostPages=["My Agenda",'Career Mentor', 'Daily Coding', 'Placement Trends'];
 const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
+const studentExtras=["AI Placement Prediction","Daily Planner","Performance Comparison"];
 const categories=[
+ ["My progress",new RegExp("^("+studentExtras.join("|")+")$")],
  ["Study time",new RegExp("^("+focusPages.join("|")+")$")],
  ["Career Boost",new RegExp("^("+boostPages.join("|")+")$")],
  ["Career Studio",new RegExp("^("+studioPages.join("|")+")$")],
@@ -2131,6 +2139,7 @@ function mount(){
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
   const ops=operations(options);
+  const extras=deferred(studentExtras,async()=> (await import("./next-study.js")).extras({...options,state,readinessEstimate}));
   const study=deferred(focusPages,async()=> (await import("./focus.js")).focus(options));
   const loadHub=async()=> (await import("./insights.js")).insights(options);
   const loadCenter=async()=> (await import("./career-center.js")).careerCenter(options);
@@ -2150,7 +2159,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:extras.views[page]||study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
