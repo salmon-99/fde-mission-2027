@@ -135,3 +135,12 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .next-study article progress{flex:1 1 65%;min-width:0;accent-color:#00847b}
 .next-study article progress:last-child{accent-color:#798bab}
 .next-study button{margin:.22rem .32rem .22rem 0}
+.pathway{overflow-wrap:anywhere;min-width:0}
+.pathway h3{margin:.2rem 0 .7rem}
+.pathway article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;padding:.7rem 0;border-bottom:1px solid #849baa40}
+.pathway progress{width:100%;accent-color:#018678}
+.pathway label{display:block;margin:.65rem 0}
+.pathway label input[type=checkbox]{width:1.1rem;height:1.1rem;vertical-align:middle;margin-right:.5rem;accent-color:#018678}
+.pathway button,.pathway a{margin:.3rem .45rem .3rem 0}
+.pathway textarea{width:100%;line-height:1.55}
+.pathway a{display:inline-block;font-weight:600;text-decoration:underline}

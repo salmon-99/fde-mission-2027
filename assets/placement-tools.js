@@ -641,6 +641,7 @@ async function mentorTasks(root){
   }
 }
 async function groups(root){
+  root.append(action("Study Challenges",()=>navigate("Study Challenges")));
   root.append(action("Start a study room",()=>navigate("Study Rooms")));
   root.append(action("Open group chat",()=>navigate("Group Chat")));
   const groups=checked(await db.from("study_circles").select("*").order("name"));
@@ -1100,7 +1101,9 @@ function resumePicker(root,privateFields=false){
   return {version,text};
 }
 function writingAssistant(root,mode){
-  const doubt=mode==="doubt";
+  const doubt=mode==="doubt",history=[];
+  const transcript=node("div");transcript.setAttribute("role","log");
+  if(doubt)root.append(transcript,action("Clear conversation",()=>{history.length=0;transcript.replaceChildren();output.value="";query.value="";copy.hidden=true}));
   const resume=doubt?null:resumePicker(root);
   const company=doubt?null:field(root,"Target company");
   const topic=doubt?field(root,"Topic","select",["Coding","Aptitude","Computer science","System design"]):null;
@@ -1118,7 +1121,13 @@ function writingAssistant(root,mode){
       "Generate eight practice interview questions for the given role and company. Include technical, project and behavioral questions grounded in this resume, each with a short answer outline. Do not claim these are actual company questions.";
     const prompt=doubt?"Teach this "+topic.value+" question step by step. Explain assumptions, show a worked example and finish with a practice question.\n"+query.value:
       instruction+"\nCompany: "+company.value+"\nRole: "+query.value+"\nResume: "+resume.text.value;
-    output.value=await generateLocal(prompt,status);copy.hidden=false;copy.textContent="Copy result";
+    const question=query.value;
+    output.value=await generateLocal(doubt?"Earlier dialogue: "+JSON.stringify(history.slice(-4))+"\n"+prompt:prompt,status);
+    if(doubt){
+      history.push({question,answer:output.value});
+      transcript.append(node("strong",question),node("p",output.value));query.value=""
+    }
+    copy.hidden=false;copy.textContent="Copy result";
   }),copy,action("Ollama setup",()=>navigate("Local AI Assistant")),status);
 }
 async function focusRoom(root){
@@ -1336,6 +1345,7 @@ async function careerPlan(root){
 function voiceInterview(root){
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const lang=field(root,"Interview language","select",["English","Hindi","Telugu","Gujarati"]);
+ const round=field(root,"Interview round","select",["HR and behavioural","Technical"]);
  const role=field(root,"Role");role.value="Software engineer";
  const question=node("p"),status=node("p"),answer=field(root,"Answer transcript","textarea"),review=node("p");
  const locale=()=>["en-IN","hi-IN","te-IN","gu-IN"][lang.selectedIndex];
@@ -1355,7 +1365,7 @@ function voiceInterview(root){
  observer.observe(document.getElementById("view"),{childList:true,subtree:true});
  root.append(action("Ask question",async()=>{
    stop();
-   const prompt=await generateLocal("Ask one short interview question in "+lang.value+" for "+role.value+". Give only the question.",status);
+   const prompt=await generateLocal("Ask one short "+round.value+" interview question in "+lang.value+" for "+role.value+". Give only the question.",status);
    question.textContent=prompt;review.textContent="";answer.value="";speak(prompt);
  }),question);
  if(recognition)root.append(action("Speak answer",()=>{
@@ -1627,6 +1637,11 @@ async function attendanceMonth(root){
   const today=india(new Date()),registered=india(new Date(user.created_at));
   const picker=field(root,"Month","month");picker.value=picker.max=today.slice(0,7);
   const display=node("section");root.append(display);
+  const local=JSON.parse(localStorage.getItem("fde.focus."+account)||"{}");
+  const sync=await db.from("study_focus_log").select("study_date,minutes,session_id").eq("student",account).order("study_date",{ascending:false}).limit(1000);
+  const minutes={...(sync.error?local.days:local.legacy||local.days)};
+  if(!sync.error)for(const r of new Map([...(sync.data||[]),...(local.pending||[])].map(x=>[x.session_id,x])).values())minutes[r.study_date]=(minutes[r.study_date]||0)+r.minutes;
+  root.append(node("p",sync.error?"Study minutes from this browser only.":"Study minutes use the latest 1,000 sessions and earlier local Pomodoro history, by device date."));
   function draw(){
     display.replaceChildren();if(!picker.value)return;
     const [year,month]=picker.value.split("-").map(Number);
@@ -1643,6 +1658,7 @@ async function attendanceMonth(root){
         if(active.has(date)){present++;streak++;best=Math.max(best,streak);cell.className="attended";cell.textContent+=" ✓";}
         else{streak=0;cell.className="absent";}
       }
+      if(minutes[date]){const studied=node("small",minutes[date]+"m");studied.style.display="block";cell.append(studied)}
       grid.append(cell);
     }
     display.append(node("h3",eligible?present+" / "+eligible+" days · "+Math.round(present*100/eligible)+"% · Best streak "+best+" days":"No eligible days"),grid,node("p","Based on recorded sign-ins in India time, including weekends since registration. A check marks a recorded day."));
@@ -1755,7 +1771,7 @@ async function dashboardExtras(root){
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of [...studentExtras,...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    for(const n of [...paths,...studentExtras,...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
     db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
       if(error||!data||!overview.isConnected||owner!==account)return;
       next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
@@ -1927,8 +1943,10 @@ labels.set("My Agenda",["My Agenda","मेरी समय-सारणी","�
 const boostPages=["My Agenda",'Career Mentor', 'Daily Coding', 'Placement Trends'];
 const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
+const paths=['Placement Roadmap', 'AI Resume Studio', 'Opportunity Finder', 'Study Challenges'];
 const studentExtras=["AI Placement Prediction","Daily Planner","Performance Comparison"];
 const categories=[
+ ["Placement tools",new RegExp("^("+paths.join("|")+")$")],
  ["My progress",new RegExp("^("+studentExtras.join("|")+")$")],
  ["Study time",new RegExp("^("+focusPages.join("|")+")$")],
  ["Career Boost",new RegExp("^("+boostPages.join("|")+")$")],
@@ -2139,6 +2157,12 @@ function mount(){
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
   const ops=operations(options);
+  const loadPaths=async()=> (await import("./pathways.js")).pathways({...options,state:admin?{}:state});
+  const pathsUI=deferred(paths,loadPaths);
+  const adminPath=key=>async root=>{
+    const id=account,mod=await loadPaths();
+    if(admin&&id===account&&root.isConnected)return mod[key](root)
+  };
   const extras=deferred(studentExtras,async()=> (await import("./next-study.js")).extras({...options,state,readinessEstimate}));
   const study=deferred(focusPages,async()=> (await import("./focus.js")).focus(options));
   const loadHub=async()=> (await import("./insights.js")).insights(options);
@@ -2159,7 +2183,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:extras.views[page]||study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:pathsUI.views[page]||extras.views[page]||study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2202,7 +2226,7 @@ function mount(){
       };
     }
     };
-    addPanels([["Operations center",ops.control],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
+    addPanels([["Operations center",ops.control],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     const restoreOrder=()=>{
       for(const name of saved){
         const panel=[...panels.children].find(n=>n.dataset.title===name);

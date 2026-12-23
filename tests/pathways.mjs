@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {matchSkills,ranks,timeLeft} from "../assets/pathways.js";
+assert.deepEqual(matchSkills("Java, javascript, C++, Java, SQL","JavaScript C++ SQL."),{found:["javascript","c++","sql"],score:75});
+assert.equal(matchSkills("","Java").score,null);
+assert.equal(timeLeft("2026-12-23",Date.parse("2026-12-23T18:30:00Z")),"Closed");
+assert.equal(timeLeft("2026-12-23",Date.parse("2026-12-23T18:28:00Z")),"0d 0h 1m");
+const rows=[1,3,3,2].map(passed=>({department:"CS",passed,exam_avg:50}));
+const result=ranks([...rows,{department:"EE",passed:1}]);
+assert.equal(result.length,2);
+assert.deepEqual(result[0][1].map(r=>r[0]),[1,1,3,4]);
+console.log("Skills, India deadline and department ties passed");

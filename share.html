@@ -30,6 +30,12 @@ try{
    add("p","Completed all three practice checks in "+item.title+".");
    add("p","Verified issue date · "+new Date(item.issued_at).toLocaleDateString());
    add("p","Verification ID · "+id);add("p",location.href);
+   try{
+    const qr=(await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm")).default;
+    const url=new URL("share.html",location.href);url.searchParams.set("certificate",id);
+    const src=await qr.toDataURL(url.href,{width:192,margin:3});
+    const img=add("img","");img.alt="Scan to verify this certificate";img.src=src;img.style.display="block";await img.decode()
+   }catch{add("p","QR unavailable. Use the verification link above.")}
    add("button","Print / Save as PDF").onclick=()=>window.print();
  }else{
    add("h1",item.display_name);

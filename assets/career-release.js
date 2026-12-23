@@ -308,6 +308,13 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
    if(!confirm("Replace the current maintenance schedule?"))return "Cancelled";
    await read(from("downtime").upsert({id:true,starts:new Date(start.value).toISOString(),ends:new Date(end.value).toISOString(),message:message.value}));
   });
+  const when=field(root,"Advance announcement (local)","datetime-local");
+  save(root,"Schedule maintenance announcement",async()=>{
+   const at=new Date(when.value);
+   if(!current||!(at>Date.now()&&at<Date.parse(current.starts)))throw Error("Save a future maintenance window, reopen this panel and choose an earlier announcement time.");
+   if(!confirm("Schedule a notice for all students? Rescheduling downtime will not update this notice."))return "Cancelled";
+   await read(db.from("edu_notices").insert({title:"Scheduled maintenance",body:stamp(current.starts)+" – "+stamp(current.ends)+" · "+current.message,scheduled:at.toISOString()}))
+  });
   save(root,"Clear maintenance",async()=>{await read(from("downtime").delete().eq("id",true))});
  }
  return {views:{"AI Practice Studio":studio,"Career Toolkit":profile,"Career Requests":requests,"Code Lab":compiler,"Weekly Reports":weeks},
@@ -315,13 +322,17 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
 }
 
 export function maintenance(db,isAdmin){
- let timer,overlay,stopped=false;
+ let timer,overlay,notice,stopped=false;
  async function check(){
   if(stopped||isAdmin)return;
   try{
    const {data,error}=await db.from("pro_downtime").select("*").maybeSingle();
    if(stopped||error)return;
    const now=Date.now();
+   if(data&&Date.parse(data.starts)>now&&Date.parse(data.starts)-now<=86400000){
+    if(!notice){notice=document.createElement("div");notice.setAttribute("role","status");notice.style.cssText="padding:14px;background:#fff1c4;color:#543702";(document.querySelector("main")||document.body).prepend(notice)}
+    notice.textContent="Maintenance · "+new Date(data.starts).toLocaleString()+" – "+new Date(data.ends).toLocaleString()+" · "+data.message
+   }else{notice?.remove();notice=null}
    if(data&&Date.parse(data.starts)<=now&&Date.parse(data.ends)>now){
     if(!overlay){
      overlay=document.createElement("dialog");overlay.oncancel=e=>e.preventDefault();
@@ -333,5 +344,5 @@ export function maintenance(db,isAdmin){
    if(overlay&&!overlay.open){overlay.remove();overlay=null}
   }finally{if(!stopped)timer=setTimeout(check,30000)}
  }
- check();return ()=>{stopped=true;clearTimeout(timer);overlay?.remove()};
+ check();return ()=>{stopped=true;clearTimeout(timer);notice?.remove();overlay?.remove()};
 }
