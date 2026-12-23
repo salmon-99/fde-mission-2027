@@ -326,14 +326,17 @@ async function generateLocal(prompt,status){
     try{
       const base="http://127.0.0.1:11434/api/";
       const tags=await fetch(base+"tags",{signal:AbortSignal.timeout(8000)});
+      if(!tags.ok)throw Error("Ollama model list returned HTTP "+tags.status);
       const models=(await tags.json()).models;
       const preferred=JSON.parse(localStorage.getItem("fde27_local_ai_prefs")||"{}").model;
-      const model=models.find(m=>m.name===preferred)?.name||models[0]?.name;usedModel=model;
+      const model=preferred?models.find(m=>m.name===preferred)?.name:models[0]?.name;usedModel=model;
+      if(preferred&&!model)throw Error("Saved model unavailable. Open AI Settings and select an installed model.");
       if(!model)throw Error("Install an Ollama model first.");
       const result=await fetch(base+"chat",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({model,stream:false,options:{temperature:window.fdeAI?.temperature()??0.5},messages:[{role:"user",content:prompt}]}),signal:AbortSignal.timeout(120000)});
+      if(!result.ok)throw Error("Ollama generation returned HTTP "+result.status);
       const data=await result.json();
-      if(!data.message?.content)throw Error(data.error||"Empty response");
+      if(!data.message?.content?.trim())throw Error(data.error||"Empty response");
       finish?.(data,model);return data.message.content;
     }catch(e){throw Error("Check the Local AI Assistant setup and start Ollama. "+e.message);}
     finally{finish?.(null,usedModel);status.textContent="";}

@@ -72,3 +72,19 @@ To stop automated dispatch, disable fde-alerts in Cron. Clear pending test messa
 - Operations center links to approval queues, MFA policy, login devices, announcements, audit, feature controls and monitoring. Database sizes use launch_usage. Error reporting uses site_errors and records only a short code and page name.
 - Ctrl+K or Command+K focuses search. Tab exposes Skip to content. Alt+Up or Alt+Down moves a focused admin heading. Escape dismisses mobile navigation.
 - Static learning resources and styles use service-worker caching. Account pages, API responses and personal materials are excluded. Pages load on demand. Reconnection retries failed view loading without replaying form submissions.
+
+## Final deployment checks
+
+Apply the existing [Career Studio prerequisites](STUDIO.md) first. Run [production-checks.sql](supabase/production-checks.sql) once as project owner and redeploy the updated notification worker from the linked repository directory.
+
+```sh
+npx supabase functions deploy notify --no-verify-jwt
+```
+
+The worker authenticates scheduled requests using the delivery secret. Its public settings request only reports available channels and the public VAPID key. Keep the secret in Vault and the Edge Function environment. No secret is returned by the status panel.
+
+1. Open Admin → Operations center → Refresh checks. Look for the expected tables, row security, scheduled jobs and Realtime publication. The release check runs with the signed-in admin session. Running it from an owner SQL session with no user identity is intentionally blocked.
+2. After the next minute, confirm the notification worker has a recent timestamp. A stale timestamp can indicate a missing schedule, mismatched secret, deployment error or failed queue call. Check Edge Function logs and Cron history. The check records no recipient or content. A successful heartbeat is possible with an empty queue.
+3. For a real delivery test, use a consenting test account with a confirmed email address and a supported browser subscribed to push. Target only that account. Verify the actual inbox and browser separately from the provider response. A queue state of sent indicates provider acceptance.
+4. In AI Settings select an installed model, save, then click Test saved AI model. The test sends only a fixed short prompt to Ollama on that browser's computer, and records timing and token counts locally. A missing saved model triggers an error. Choose Automatic to allow the first available model.
+5. Verify student, admin and recruiter sign-in with separate role-appropriate test accounts, refresh each session, sign out and check protected page access. Verify permissions before using a real placement drive.

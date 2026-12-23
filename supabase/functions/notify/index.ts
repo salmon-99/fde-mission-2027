@@ -5,7 +5,12 @@ const headers={"Access-Control-Allow-Origin":"https://salmon-99.github.io","Acce
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{headers,status});
 const key=env("VAPID_PUBLIC_KEY"),privateKey=env("VAPID_PRIVATE_KEY"),subject=env("VAPID_SUBJECT");
 const mail=env("RESEND_API_KEY"),from=env("CAMPUS_FROM_EMAIL"),site="https://salmon-99.github.io/fde-mission-2027/#notifications";
-const mailReady=!!(mail&&from),pushReady=!!(key&&privateKey&&subject);
+const dispatchReady=env("DELIVERY_SECRET").length>=32;
+const mailReady=dispatchReady&&!!(mail&&from);
+let pushReady=false;
+if(dispatchReady&&key&&privateKey&&subject){
+ try{webpush.setVapidDetails(subject,key,privateKey);pushReady=true}catch{console.warn("Invalid VAPID configuration")}
+}
 type Job={ticket:string,attempt:number,address:string|null,endpoint:string|null,p256dh:string,auth_key:string};
 function validEndpoint(value:string){
  const url=new URL(value);
@@ -42,5 +47,7 @@ Deno.serve(async req=>{
   const result=await db.rpc("delivery_finish",{ticket:job.ticket,attempt:job.attempt,outcome});
   return !result.error
  }));
+ const heartbeat=await db.rpc("fde_dispatch_tick",{p_claimed:work.length,p_finalized:work.filter(Boolean).length});
+ if(heartbeat.error)console.warn("Install production-checks.sql to record notification worker activity");
  return reply({processed:work.length},work.every(Boolean)?200:503)
 });

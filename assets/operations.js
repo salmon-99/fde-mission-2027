@@ -1,4 +1,4 @@
-export function operations({db,account,node,action,field,table,checked,navigate}){
+export function operations({db,account,node,action,field,table,checked,navigate,generateLocal}){
  const run=async q=>checked(await q);
  const box=(root,title)=>{const b=node("section",null,"hire-box insight-box");b.append(node("h3",title));root.append(b);return b};
  const status=b=>{const n=node("p");n.setAttribute("role","status");b.append(n);return n};
@@ -22,7 +22,7 @@ export function operations({db,account,node,action,field,table,checked,navigate}
  }
  async function preferences(root){
   const b=box(root,"Notification delivery"),feedback=status(b);
-  b.append(node("p","Keep in-app messages and optionally receive a generic alert for each new placement inbox broadcast. No message content appears in the alert."));
+  b.append(node("p","Keep in-app messages and optionally receive a generic alert for each new placement inbox broadcast. Push alerts are generic. Weekly emails include performance details only for subscribers."));
   jump(b,"Notification Center");
   let cfg;
   try{cfg=await services()}catch{feedback.textContent="Delivery service unavailable. In-app messages still work."}
@@ -73,17 +73,26 @@ export function operations({db,account,node,action,field,table,checked,navigate}
  }
  function ai(root){
   const cfg=window.fdeAI,settings=cfg.settings(),b=box(root,"Local AI settings");
-  const model=field(b,"Ollama model","select",[settings.model||"Automatic"]),style=field(b,"Response style","select",["Precise","Balanced","Creative"]);
+  const model=field(b,"Ollama model","select",settings.model?[settings.model,"Automatic"]:["Automatic"]),style=field(b,"Response style","select",["Precise","Balanced","Creative"]);
   style.value=settings.style||"Balanced";
   const note=status(b);
   b.append(action("Find installed models",async()=>{
    const res=await fetch("http://127.0.0.1:11434/api/tags",{signal:AbortSignal.timeout(8000)});
    if(!res.ok)throw Error("Ollama is unavailable.");
    const models=(await res.json()).models.map(x=>x.name);
-   model.replaceChildren(...["Automatic",...models].map(x=>new Option(x,x)));model.value=models.includes(settings.model)?settings.model:"Automatic";
+   model.replaceChildren(...["Automatic",...models].map(x=>new Option(x,x)));model.value=models.includes(cfg.settings().model)?cfg.settings().model:"Automatic";
    note.textContent=models.length+" models available."
   }),action("Save AI settings",()=>{
    cfg.save({model:model.value==="Automatic"?"":model.value,style:style.value});note.textContent="Saved for this browser."
+  }));
+  b.append(action("Test saved AI model",async()=>{
+   note.textContent="Checking your saved model…";
+   const started=performance.now();
+   try{
+    await generateLocal("Respond with the word Ready.",note);
+    note.textContent="Local model returned a response in "+((performance.now()-started)/1000).toFixed(1)+" seconds.";
+   }catch(e){note.textContent=e.message+" Check Ollama and allow https://salmon-99.github.io in OLLAMA_ORIGINS."}
+   draw()
   }));
   jump(b,"Local AI Assistant","Practice Coach","Adaptive Practice");
   const usage=box(root,"AI activity on this browser"),log=node("div");
@@ -104,11 +113,15 @@ export function operations({db,account,node,action,field,table,checked,navigate}
   for(const [label,name] of [["Sign-in policy","Branding, policies, security and usage"],["Devices","Admin login devices and sessions"],["Service status","System health monitoring"],["Approvals","Approvals and inactivity alerts"],["Announcements","Bulk announcement scheduling"],["Audit log","Admin audit history"],["Feature controls","Feature controls, reminders and audit"]])links.append(action(label,()=>open(name)));
   async function check(){
    const start=performance.now();
-   const [sql,policy,delivery,monitor]=await Promise.allSettled([run(db.rpc("launch_usage")),run(db.rpc("launch_need_mfa")),services(),run(db.rpc("delivery_monitor"))]);
+   const [sql,policy,delivery,monitor,release]=await Promise.allSettled([run(db.rpc("launch_usage")),run(db.rpc("launch_need_mfa")),services(),run(db.rpc("delivery_monitor")),run(db.rpc("fde_release_checks"))]);
    if(!root.isConnected)return;
    const provider=delivery.value;
    view.replaceChildren(node("p","Checked "+new Date().toLocaleTimeString()+" · "+Math.round(performance.now()-start)+" ms"));
    table(view,["Check","Status"],[["MFA enforcement",policy.status==="fulfilled"?policy.value?"Required":"Optional":"Check database"],["Email",provider?.mailReady?"Configured":"Check provider"],["Browser push",provider?.pushReady?"Configured":"Check VAPID settings"],["Database",sql.status==="fulfilled"?"Connected":"Check database"]]);
+   view.append(node("h4","Production checks"));
+   if(release.status==="fulfilled"&&release.value?.length)table(view,["Component","Status"],release.value.map(r=>[r.component,r.result]));
+   else view.append(node("p","Production checks unavailable. Verify admin access and production-checks.sql."));
+   view.append(node("p","A recent worker run confirms queue access. Provider acceptance and inbox receipt are separate checks."));
    if(sql.status==="fulfilled"){
     const rows=sql.value;view.append(node("h4","Largest public tables"));
     table(view,["Table","MB"],rows.slice(0,8).map(r=>[r.item,(Number(r.bytes)/1048576).toFixed(2)]))
