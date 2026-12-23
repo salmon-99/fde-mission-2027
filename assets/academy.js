@@ -92,12 +92,15 @@ export function academy(db,uid,{admin,generateLocal,resumePicker,navigate,runExe
  function sql(root){
   const tasks=[
    ["Explore all students","SELECT * FROM students ORDER BY id;",null],
+   ["Explore jobs","SELECT * FROM jobs ORDER BY company;",null],
+   ["Average salary per company, ordered by company","SELECT company, AVG(annual_inr) FROM jobs ...",[["North",550000],["Orbit",550000],["Vale",720000]]],
+   ["Highest paid role and company","SELECT role, company FROM jobs ...",[["Engineer","Vale"]]],
    ["Names scoring at least 85, ordered by name","SELECT name FROM students WHERE ...",[["Asha"],["Meera"]]],
    ["Department and count ordered by department","SELECT dept, COUNT(*) FROM students ...",[["CS",2],["EC",1],["IT",2]]],
    ["Student name and company ordered by name","SELECT s.name, o.company FROM students s JOIN offers o ON ...",[["Asha","North"],["Meera","Orbit"],["Ravi","North"]]],
    ["Students without offers ordered by name","SELECT name FROM students WHERE ...",[["Ali"],["Ria"]]]
   ];
-  root.append(el("p","SQLite practice · students(id, name, dept, score) and offers(student_id, company). Each run starts fresh. Results are limited to 100 rows."));
+  root.append(el("p","SQLite practice · students(id, name, dept, score) , offers(student_id, company) and jobs(company, role, annual_inr). Each run starts fresh. Results are limited to 100 rows."));
   const challenge=pick(root,"Task",tasks.map(t=>t[0])),query=field(root,"SQL","textarea",tasks[0][1]),view=el("div");
   challenge.onchange=()=>{query.value=tasks[challenge.selectedIndex][1];view.replaceChildren()};
   btn(root,"Run SQL and check",async()=>{

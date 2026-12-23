@@ -85,3 +85,13 @@ dialog.pulse-box{width:min(430px,88vw);margin:auto;color:var(--mission-ink,#1726
 .studio pre{max-height:450px;overflow:auto;background:var(--hub-surface);padding:12px}
 button[data-unread=true]{box-shadow:inset 0 -3px #ea8644;font-weight:750}
 @media(max-width:600px){.studio-actions,.studio-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}.studio-actions button,.studio-tabs button{white-space:normal;min-height:44px}.studio-actions button:last-child{grid-column:1/-1}.studio-hero{align-items:stretch}.studio{max-width:100%}}
+.code-bench{background:#111e30;color:#b9d2eb;border:1px solid #324760;border-radius:14px;overflow:hidden;padding:14px;margin:14px 0;min-width:0}
+.code-bench button{font:13px system-ui!important;margin:2px 4px!important;background:#263b55!important;color:white!important;border:0!important;border-radius:6px!important;padding:9px!important}
+.code-bench button[aria-pressed=true],.code-bench .bench-bottom button{background:#087d70!important}
+.code-bench strong{color:#a9e3d1;margin-right:12px}.bench-tabs{border-bottom:1px solid #3a5369;padding-bottom:8px;margin-bottom:8px}
+.bench-editor{margin:10px 0;display:grid;grid-template-columns:54px minmax(0,1fr);height:350px}
+.bench-large .bench-editor{height:70vh}
+.code-bench .bench-editor :is(pre,textarea){font:14px/22px monospace!important;border:none!important;background:#091627!important;border-radius:0!important;resize:none!important;white-space:pre!important;color:#e0f2ff!important;padding:12px!important;height:100%!important;max-height:none!important;box-sizing:border-box;margin:0!important;width:100%!important;letter-spacing:normal}
+.code-bench .bench-editor pre{color:#829cb7!important;overflow:hidden!important;text-align:right;user-select:none}
+.code-bench small,.code-bench label{color:#bcd3e3!important}.code-bench .bench-bottom pre{color:#c5f7e2;background:#0a1727;white-space:pre-wrap;overflow:auto;max-height:310px}
+.career-bars{margin:14px 0}.career-bars p{margin:5px 0}.career-bars>div{background:#bed3ed;height:12px;border-radius:8px}.career-bars>div>div{background:#0d8776;height:100%;border-radius:8px}

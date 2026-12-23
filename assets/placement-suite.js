@@ -102,6 +102,12 @@ export function suite(db,uid,helpers={}){
   }
   for(const r of records.filter(r=>r.done))timeline.push([r.created,r.kind,r.title]);
   grid(page,[["Achievement date","Type","Record"],...timeline.sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(([d,t,n])=>[date(d),t,n])]);
+  btn(root,"Download passport PDF",async()=>{
+   const {careerDoc}=await import("./career-doc.js");
+   const extra=await ok(db.from("career_awards").select("title,issued").eq("student",uid));
+   const details=[apps.length+" applications · "+apps.filter(a=>a.result==="Selected").length+" offers","", "SKILLS (SELF-ASSESSED)",...records.filter(r=>r.kind==="Skill").map(x=>x.title+" · "+x.score+"%"),"","PLACEMENT TIMELINE",...timeline.map(([d,t,n])=>date(d)+" · "+t+" · "+n),"","CODING CERTIFICATES",...extra.map(x=>x.issued.slice(0,10)+" · "+x.title)];
+   careerDoc("Placement-passport",student?.full_name||"Placement passport","FDE Mission 2027 · "+(student?.roll_no||"Student"),details.join("\n"))
+  });
   btn(root,"Print passport / Save PDF",()=>print("Placement passport",page));
   const heat=box(root,"Preparation activity · last 13 weeks");
   const counts=new Map((await rpc("heatmap")).map(r=>[r.day_key,Number(r.actions)]));

@@ -1793,7 +1793,7 @@ async function dashboardExtras(root){
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of [...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
+    for(const n of [...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
     db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
       if(error||!data||!overview.isConnected||owner!==account)return;
       next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
@@ -1949,9 +1949,11 @@ Tournament Arena|प्रतियोगिता|పోటీలు|સ્પ�
 Learning Network|अध्ययन समूह|అభ్యాస వేదిక|અભ્યાસ સમૂહ
 Drive Rooms|भर्ती कक्ष|నియామక గదులు|ભરતી રૂમ
 My Workspace|मेरा कार्यक्षेत्र|నా కార్యస్థలం|મારું કાર્યસ્થળ`.split("\n")){const row=line.split("|");labels.set(row[0],row)}
+const boostPages=['Career Mentor', 'Daily Coding', 'Placement Trends'];
 const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const categories=[
+ ["Career Boost",new RegExp("^("+boostPages.join("|")+")$")],
  ["Career Studio",new RegExp("^("+studioPages.join("|")+")$")],
  ["Placement Live",new RegExp("^("+pulsePages.join("|")+")$")],
  ["Preferences",/^(Account and Alerts|AI Settings)$/],
@@ -2167,6 +2169,8 @@ function mount(){
   const live=deferred(pulsePages,loadPulse);
   const loadStudio=async()=> (await import("./studio.js")).studio({...options,state,tr});
   const studio=deferred(studioPages,loadStudio);
+  const loadBoost=async()=> (await import("./boost.js")).boost({...options,state});
+  const careerBoost=deferred(boostPages,loadBoost);
   const work=workshop({db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker});
   const pro=careerRelease({db,account,admin,record:work.record,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist:()=>save()});
   const plus=suite(db,account,{admin,generateLocal,resumePicker,navigate});
@@ -2174,7 +2178,7 @@ function mount(){
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
-  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
+  const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -2225,7 +2229,7 @@ function mount(){
       }
     };
     restoreOrder();
-    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio()]).then(results=>{
+    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio(),loadBoost()]).then(results=>{
       if(!panels.isConnected||options.account!==account)return;
       for(const result of results){
        if(result.status==="fulfilled")addPanels(result.value.panels);

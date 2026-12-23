@@ -37,6 +37,18 @@ async function send(job:Job,pair:Signing,digest?:string|null){
  await response.body?.cancel();
  return response.ok?"sent":[404,410].includes(response.status)?"expired":response.status===429||response.status>=500?"retry":"failed";
 }
+// Opt-in, static utility template. No placement or profile details go in message parameters.
+const waToken=env("WHATSAPP_ACCESS_TOKEN"),sender=env("WHATSAPP_PHONE_NUMBER_ID"),template=env("WHATSAPP_TEMPLATE"),language=env("WHATSAPP_LANGUAGE")||"en_US",version=env("WHATSAPP_GRAPH_VERSION");
+const whatsappReady=!!waToken&&/^\d+$/.test(sender)&&/^[a-z0-9_]+$/.test(template)&&/^v\d+\.\d+$/.test(version);
+async function whatsapp(destination:string){
+ if(!/^\d{7,15}$/.test(destination))return false;
+ const res=await fetch("https://graph.facebook.com/"+version+"/"+sender+"/messages",{
+  method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),
+  headers:{Authorization:"Bearer "+waToken,"Content-Type":"application/json"},
+  body:JSON.stringify({messaging_product:"whatsapp",to:destination,type:"template",template:{name:template,language:{code:language}}})
+ });
+ const result=await res.json();return res.ok&&!!result.messages?.[0]?.id
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers});
  if(req.method!=="POST")return reply({},405);
@@ -55,7 +67,7 @@ Deno.serve(async req=>{
  }
  const pair:Signing=configured?signing:{subject:site.split("#")[0],publicKey:cfg?.publicKey,privateKey:cfg?.privateKey};
  const pushReady=token===null&&!configured?!!pair.publicKey:validSigning(pair);
- if(token===null)return reply({mailReady,pushReady,publicKey:pushReady?pair.publicKey:null});
+ if(token===null)return reply({mailReady,pushReady,whatsappReady,publicKey:pushReady?pair.publicKey:null});
  const {data,error}=await db.rpc("delivery_claim",{mail_ready:mailReady,push_ready:pushReady});
  if(error)return reply({error:"Queue unavailable"},503);
  const work=await Promise.all((data as Job[]).map(async job=>{
@@ -64,6 +76,16 @@ Deno.serve(async req=>{
   const result=await db.rpc("delivery_finish",{ticket:job.ticket,attempt:job.attempt,outcome});
   return !result.error
  }));
+ if(whatsappReady){
+  const batch=await db.rpc("career_claim");
+  if(batch.error)return reply({error:"WhatsApp queue unavailable"},503);
+  const completed=await Promise.all((batch.data||[]).map(async(row:{ticket:string,destination:string})=>{
+   const sent=await whatsapp(row.destination).catch(()=>false);
+   const saved=await db.from("career_outbox").update({state:sent?"accepted":"failed"}).eq("broadcast",row.ticket);
+   return !saved.error
+  }));
+  work.push(...completed)
+ }
  const heartbeat=await db.rpc("fde_dispatch_tick",{p_claimed:work.length,p_finalized:work.filter(Boolean).length});
  if(heartbeat.error)console.warn("Install production-checks.sql to record notification worker activity");
  return reply({processed:work.length},work.every(Boolean)?200:503)

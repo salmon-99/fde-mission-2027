@@ -174,6 +174,8 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
     output.textContent=r.error||[r.verdict,metrics(r),r.total?r.passed+"/"+r.total+" hidden tests":"",r.output].join("\n");await history();
    }catch(e){output.textContent="Runner unavailable. Check code-judge deployment.";throw e}
   }),output);
+  const submit=output.previousElementSibling;
+  import("./workbench.js").then(({workbench})=>{if(root.isConnected)workbench({root,lang,source,stdin,output,submit,node,action,account})}).catch(()=>{});
   const builder=box(root,"Custom practice tests"),topic=field(builder,"Topic"),cases=node("div"),results=node("div"),tests=[];
   builder.append(node("p","Practice only · up to five cases. Each execution uses one of six available runs per minute. Source and inputs go to the configured runner."),cases);
   function add(){
