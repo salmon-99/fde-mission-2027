@@ -1,3 +1,4 @@
+import {careerCenter} from "./career-center.js";
 import {academy,academyPages} from "./academy.js";
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -140,8 +141,20 @@ async function leaderboard(root){
     checked(await db.from("practice_aliases").upsert({user_id:account,nickname:input.value.trim()}));mount();
   }));
   if(alias)root.append(action("Leave leaderboard",async()=>{checked(await db.from("practice_aliases").delete().eq("user_id",account));mount();}));
-  const rows=checked(await db.rpc("practice_rankings"));
-  table(root,["Rank","Nickname","Solved","Quiz average","Points"],rows.map((r,i)=>[i+1,r.nickname,r.solved,r.quiz_average+"%",r.points]));
+  const live=node("div"),stamp=node("small");root.append(stamp,live);
+  async function refresh(){
+    if(!root.isConnected)return;
+    try{
+      if(!document.hidden){
+        const rows=checked(await db.rpc("practice_rankings"));
+        live.replaceChildren();
+        table(live,["Rank","Nickname","Solved","Quiz average","Points"],rows.map((r,i)=>[i+1,r.nickname,r.solved,r.quiz_average+"%",r.points]));
+        stamp.textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 30 seconds";
+      }
+    }catch(e){stamp.textContent="Standings unavailable. Retrying in 30 seconds. "+e.message}
+    if(root.isConnected)setTimeout(refresh,30000)
+  }
+  await refresh();
 }
 async function offers(root){
   const form=node("div",null,"tool-row");
@@ -755,6 +768,10 @@ function performanceView(root){
 }
 function reports(root){
   const history=state.interviewReports||[];
+  if(history.length)root.append(action("Download interview reports",()=>{
+    const blob=new Blob([history.map(r=>[r.date,r.round,r.question,r.feedback].join("\n")).join("\n\n")],{type:"text/plain;charset=utf-8"});
+    const a=node("a");a.download="interview-reports.txt";a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }));
   root.append(action("Start AI interview",()=>navigate("AI Interview Simulator")));
   if(!history.length)root.append(node("p","Request feedback in the AI Interview Simulator to save your first report."));
   for(const item of history){
@@ -1348,9 +1365,12 @@ function voiceInterview(root){
  else root.append(node("p","Speech recognition is unavailable. Type an answer or use a browser with speech recognition."));
  root.append(action("Stop audio",stop),action("Review answer",async()=>{
    if(!question.textContent||!answer.value.trim())throw Error("Generate a question and answer it first.");
-   const result=await generateLocal("In "+lang.value+", give brief feedback with a strength and improvement. Question: "+question.textContent+" Answer: "+answer.value,status);
+   const result=await generateLocal("In "+lang.value+", score this practice answer out of 100 for accuracy, clarity and relevance. Give one strength and one concrete improvement. Question: "+question.textContent+" Answer: "+answer.value,status);
+   if(!root.isConnected)return;
    review.textContent=result;speak(result);
- }),status,review);
+   state.interviewReports=[{date:day(),round:"Voice · "+role.value,question:question.textContent,feedback:result},...(state.interviewReports||[])].slice(0,30);
+   save();
+ }),status,review,action("Open saved interview reports",()=>navigate("Interview Reports")));
 }
 async function digitalID(root){
  const profile=checked(await db.from("student_profiles").select("name,education").maybeSingle());
@@ -1733,7 +1753,7 @@ async function dashboardExtras(root){
   if(account)launch(db,account,{navigate,tr}).home(root);
   if(account){
     const tools=node("section",null,"card");tools.append(node("h2","Academy"));
-    for(const name of academyPages.slice(0,5))tools.append(action(name,()=>navigate(name)));
+    for(const name of ["Career Center",...academyPages.slice(0,5)])tools.append(action(name,()=>navigate(name)));
     root.append(tools);
   }
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
@@ -1835,7 +1855,7 @@ for(const row of [
 ])labels.set(row[0],row);
 const tr=key=>labels.get(key)?.[lang]||key;
 const categories=[
- ["Academy",new RegExp("^("+academyPages.join("|")+")$")],
+ ["Academy",new RegExp("^(Career Center|"+academyPages.join("|")+")$")],
  ["Launch",new RegExp("^("+pages48.join("|")+")$")],
  ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
  ["Placement suite",new RegExp("^("+modules.join("|")+")$")],
@@ -1986,7 +2006,8 @@ function mount(){
   if(!admin&&hiddenModules.includes(page)){root.append(node("p","This page has been turned off by the placement office."));return;}
   const release=launch(db,account,{admin,navigate,generateLocal,resumePicker,tr});
   const learn=academy(db,account,{admin,navigate,generateLocal,resumePicker,runExercise});
-  const view=admin?analytics:(views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]);
+  const center=careerCenter({db,account,node,action,field,table,checked,navigate});
+  const view=admin?analytics:(page==="Career Center"?center.home:views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]);
   root.append(node("h2",admin?"Placement analytics":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
@@ -1996,7 +2017,7 @@ function mount(){
   if(admin){
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
     root.append(node("p","Drag panel headings to reorder this dashboard."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
-    for(const [title,renderPanel] of [...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
+    for(const [title,renderPanel] of [...center.panels,...learn.panels,...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;

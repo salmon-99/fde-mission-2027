@@ -78,18 +78,30 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
  }
  async function profiles(root){
   const sites=[["LeetCode","https://leetcode.com/u/"],["GeeksforGeeks","https://www.geeksforgeeks.org/profile/"],["GitHub","https://github.com/"]];
+  local.snapshots||={};
   for(const [name,url] of sites){
    const b=box(root,name),handle=field(b,"Public username","text",local[name]||""),out=el("div");
-   button(b,"Connect public profile",async()=>{
+   const history=el("div");
+   function trend(){
+    history.replaceChildren();
+    const items=(local.snapshots[name]||[]).filter(i=>i.handle===handle.value.trim());
+    if(items.length)grid(history,[["Synced",name==="GitHub"?"Annual contributions":"Solved","Change"],...items.map((i,k)=>[date(i.at),i.value,k?i.value-items[k-1].value:"—"]).reverse()]);
+   }
+   function snapshot(h,value){
+    if(!Number.isFinite(value))return;
+    local.snapshots[name]=[...(local.snapshots[name]||[]),{at:Date.now(),handle:h,value}].slice(-20);persist();trend()
+   }
+   handle.oninput=trend;trend();
+   button(b,"Connect or sync public profile",async()=>{
     const h=handle.value.trim();if(!/^[a-zA-Z0-9_-]{1,60}$/.test(h))throw Error("Use a public username only.");
     local[name]=h;persist();out.replaceChildren();link(out,"View "+name+" profile",url+h+"/");
     if(name!=="GitHub"){
      jump(out,[name]);const {data,error}=await db.functions.invoke("coding-profile",{body:{site:name,handle:h}});
      if(error||data?.error)return "Profile linked. Live stats need the optional provider configuration.";
-     out.append(el("p",data.solved+" public problems solved · "+date(Date.now())));return;
+     snapshot(h,data.solved);out.append(el("p",data.solved+" public problems solved · "+date(Date.now())));return;
     }
     const stats=await db.functions.invoke("coding-profile",{body:{site:name,handle:h}});
-    if(stats.data?.calendar){
+    if(stats.data?.calendar){snapshot(h,stats.data.calendar.totalContributions);
      const cal=stats.data.calendar,wrap=el("div"),grid=el("div"),detail=el("p","Select a day for its count.");
      wrap.style.overflowX="auto";grid.style.cssText="display:flex;gap:3px;width:max-content";
      for(const week of cal.weeks){
@@ -111,7 +123,7 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
     const chart=el("div");chart.style.cssText="display:grid;grid-template-columns:repeat(7,1fr);gap:4px";
     out.append(el("p","Recent GitHub public events · UTC · limited to the latest 300 events. Private activity is excluded."),chart);
     for(let i=27;i>=0;i--){const d=new Date(Date.now()-i*86400000).toISOString().slice(0,10),n=days[d]||0;const cell=el("span",d.slice(5)+" · "+n);cell.style.cssText="padding:6px;border-radius:5px;font-size:11px;color:#fff;background:"+(n?"#047857":"#526783");chart.append(cell)}
-   });b.append(out);if(local[name])link(out,"View saved profile",url+local[name]+"/");
+   });b.append(out,history);if(local[name])link(out,"View saved profile",url+local[name]+"/");
   }
   const b=box(root,"Problem revision"),url=field(b,"Problem URL"),topic=field(b,"Topic"),listBox=el("div");
   local.problems||=[];
@@ -257,6 +269,28 @@ export function launch(db,uid,{admin,navigate,generateLocal,resumePicker,saveSta
    const section=box(root,a.course+(a.revoked?" · Revoked":""));
    const href=new URL("verify.html?code="+a.id,location.href).href;
    link(section,"Open printable certificate · "+a.issued,href);
+   if(!a.revoked)button(section,"Download certificate (PNG)",async()=>{
+    const [info]=await rpc("verify",{code:a.id});
+    if(!info||info.revoked)throw Error("Certificate is no longer valid.");
+    const qr=(await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm")).default,img=new Image();
+    img.src=await qr.toDataURL(href,{width:218});await img.decode();
+    const canvas=el("canvas");canvas.width=1800;canvas.height=1200;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fcfcf8";ctx.fillRect(0,0,1800,1200);
+    ctx.strokeStyle="#13475a";ctx.lineWidth=8;ctx.strokeRect(37,37,1726,1126);
+    ctx.strokeStyle="#ad8038";ctx.lineWidth=2;ctx.strokeRect(56,56,1688,1088);
+    ctx.textAlign="center";
+    function line(text,y,font,color="#12364b"){ctx.fillStyle=color;ctx.font=font;ctx.fillText(text,900,y,1530)}
+    line("FDE MISSION 2027",170,"bold 38px sans-serif","#157369");
+    line("Certificate of completion",330,"90px Georgia");
+    line("Awarded to",460,"34px sans-serif");
+    line(info.recipient,570,"bold 74px Georgia");
+    line("For completing",672,"34px sans-serif");
+    line(info.course,760,"bold 52px sans-serif");
+    line("Issued "+info.issued,862,"32px sans-serif");
+    ctx.drawImage(img,791,882);line(a.id,1120,"22px monospace");
+    const download=el("a");download.href=canvas.toDataURL();download.download="certificate-"+a.id+".png";download.click()
+   });
    if(admin){
     const info=await rpc("verify",{code:a.id});section.prepend(el("strong",info[0]?.recipient));
     button(section,a.revoked?"Reinstate":"Revoke",async()=>{if(confirm("Change certificate validity?")){await ok(from("awards").update({revoked:!a.revoked}).eq("id",a.id));await reload(root,awards)}});
