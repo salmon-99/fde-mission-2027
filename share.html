@@ -16,23 +16,23 @@ const root=document.querySelector("section");
 const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;root.append(el);return el;};
 try{
  const params=new URLSearchParams(location.search);
- const certificate=params.has("certificate");
- const id=params.get(certificate?"certificate":"portfolio");
+ const course=params.has("course"),certificate=course||params.has("certificate");
+ const id=params.get(course?"course":certificate?"certificate":"portfolio");
  const config=window.FDE_SUPABASE;
  const db=createClient(config.url,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
- const {data,error}=await db.rpc(certificate?"verify_practice_certificate":"view_shared_portfolio",{p_id:id});
+ const {data,error}=await db.rpc(course?"lms_verify":certificate?"verify_practice_certificate":"view_shared_portfolio",{p_id:id});
  if(error)throw error;
  const item=data?.[0];
  root.replaceChildren();
  if(!item)add("p",certificate?"Certificate ID not found.":"This portfolio is unavailable.");
  else if(certificate){
    add("h1","Certificate of completion");add("h2",item.recipient);
-   add("p","Completed all three practice checks in "+item.title+".");
+   add("p",course?"Passed the final course exam for "+item.title+". Approved by FDE Mission 2027.":"Completed all three practice checks in "+item.title+".");
    add("p","Verified issue date · "+new Date(item.issued_at).toLocaleDateString());
    add("p","Verification ID · "+id);add("p",location.href);
    try{
     const qr=(await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm")).default;
-    const url=new URL("share.html",location.href);url.searchParams.set("certificate",id);
+    const url=new URL("share.html",location.href);url.searchParams.set(course?"course":"certificate",id);
     const src=await qr.toDataURL(url.href,{width:192,margin:3});
     const img=add("img","");img.alt="Scan to verify this certificate";img.src=src;img.style.display="block";await img.decode()
    }catch{add("p","QR unavailable. Use the verification link above.")}

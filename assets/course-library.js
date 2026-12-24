@@ -1,4 +1,4 @@
-import {courses,tracks} from "./course-catalog.js";
+import {courses as original,tracks} from "./course-catalog.js";
 import {careerDoc} from "./career-doc.js";
 
 const symbols=["<html>","{ css }","B","JS","TS","React","Next.js","Spring","Boot","REST","JPA","ORM","SQL","PG","Design","AI","ML","NN","DL","CV","LLM"];
@@ -20,9 +20,9 @@ function meter(c){
  const p=el("progress");p.max=7;p.value=count(c);p.setAttribute("aria-label",c.title+" completion");return p
 }
 function cover(c){
- const i=courses.indexOf(c),b=el("span",null,"cl-cover cl-t"+c.track);
+ const i=original.findIndex(x=>x.id===c.id),b=el("span",null,"cl-cover cl-t"+c.track);
  b.setAttribute("aria-hidden","true");
- b.append(el("span",c.level,"cl-level"),el("strong",symbols[i]),el("span",String(i+1).padStart(2,"0"),"cl-num"));
+ b.append(el("span",c.level,"cl-level"),el("strong",symbols[i]||c.title.slice(0,6)),el("span",i<0?"NEW":String(i+1).padStart(2,"0"),"cl-num"));
  return b
 }
 function set(c,i,value){
@@ -33,17 +33,34 @@ function set(c,i,value){
  }
  save()
 }
-export function library(root,selected){
+import {catalogue,classroom,recommendations} from "./learning.js";
+export async function library(root,selected){
+ const ctx=window.placementTools?.learning?.();
+ let courses=original,offline=false;
+ if(ctx){
+  try{
+   courses=await catalogue(ctx);
+   for(const c of courses)if(!c.answers){
+    c.question="Which concept fits this definition? "+c.lessons[0].why;
+    c.correct=c.lessons[0].term;c.answers=c.lessons.slice(0,3).map(l=>l.term)
+   }
+  }catch{offline=true}
+ }
+ if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
+
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
  root.className="course-library";
  heading.append(el("small","FDE MISSION 2027   /   LEARNING LIBRARY"),el("h1","Courses & syllabi"),summary);
  summary.setAttribute("role","status");
  search.type="search";search.placeholder="Search by course, skill or topic";search.setAttribute("aria-label",search.placeholder);
  let group=-1;
- ["All subjects",...tracks,"In progress","Completed"].forEach((label,i)=>{
+ ["All subjects",...tracks,"In progress","Completed","Favourites"].forEach((label,i)=>{
   tabs.append(btn(label,()=>{group=i-1;draw()}))
  });
- catalog.append(heading,search,tabs,grid);detail.hidden=true;root.replaceChildren(catalog,detail);
+ catalog.append(heading,search,tabs);
+ if(ctx&&!offline)recommendations(catalog,courses,ctx);
+ if(offline)catalog.append(el("p","Live courses unavailable. Showing original guides only. Reopen Courses to retry."));
+ catalog.append(grid);detail.hidden=true;root.replaceChildren(catalog,detail);
  function draw(){
   [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i-1)));
   grid.replaceChildren();
@@ -51,16 +68,20 @@ export function library(root,selected){
   const exact=term.length<=3&&courses.find(c=>c.id===term);
   const list=courses.filter(c=>{
    const text=[c.title,c.id,tracks[c.track],...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
-   return (exact?c===exact:text.includes(term))&&(group===-1||group===c.track||group===4&&count(c)>0&&count(c)<7||group===5&&count(c)===7)
+   return (exact?c===exact:text.includes(term))&&(group===-1||group===c.track||group===4&&count(c)>0&&count(c)<7||group===5&&count(c)===7||group===6&&state.checks[key(c,"star")])
   });
   summary.textContent=list.length+" of "+courses.length+" courses  ·  "+courses.filter(c=>count(c)===7).length+" completed  ·  Each course includes a project and a knowledge check.";
   for(const c of list){
    const row=el("article"),card=btn("",()=>open(c),"cl-card"),body=el("span",null,"cl-body");
    card.dataset.id=c.id;card.setAttribute("aria-label","Open "+c.title+" syllabus");
-   body.append(el("small",tracks[c.track]),el("strong",c.title),el("span",count(c)===7?"Completed · Certificate available":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
+   body.append(el("small",tracks[c.track]),el("strong",c.title),el("span",count(c)===7?"Self-study completed":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
    card.append(cover(c),body);
    const foot=el("div",null,"cl-foot");
-   foot.append(link("▶ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
+   const star=btn(state.checks[key(c,"star")]?"★":"☆",()=>{
+    state.checks[key(c,"star")]=!state.checks[key(c,"star")];save();draw()
+   },"lesson-star");
+   star.setAttribute("aria-label","Favourite "+c.title);star.setAttribute("aria-pressed",String(!!state.checks[key(c,"star")]));
+   foot.append(star,link("▶ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
    row.append(card,foot);grid.append(row)
   }
   if(!list.length)grid.append(el("p","No matching courses."),btn("Clear filters",()=>{group=-1;search.value="";draw()}))
@@ -121,8 +142,16 @@ export function library(root,selected){
    hint.textContent=completed?"Your self-study record is ready. This certificate has no external accreditation.":"Complete all five topics, the project and the knowledge check to unlock your certificate.";
    name.hidden=exportBtn.hidden=!completed
   }
-  detail.append(back,info,lessons,project,quiz,finish);update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
+  const room=el("div");
+  detail.append(back,info,room,lessons,project,quiz,finish);
+  if(ctx&&c.lessons)classroom(room,c,ctx);
+  update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
  }
  search.oninput=draw;draw();
  const c=courses.find(c=>c.id===selected);if(c)open(c)
 }
+
+window.addEventListener("fde-learning-session",()=>{
+ const root=document.getElementById("learning-library");
+ if(root){root.replaceChildren();library(root)}
+});

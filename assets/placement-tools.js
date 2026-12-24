@@ -809,7 +809,8 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./course-catalog.js").then(({courses})=>{
+  import("./learning.js").then(async m=>{
+    const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
     draw()
@@ -2231,7 +2232,9 @@ function mount(){
       };
     }
     };
-    addPanels([["Operations center",ops.control],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
+    addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
+     const m=await import("./learning.js");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
+    }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     const restoreOrder=()=>{
       for(const name of saved){
         const panel=[...panels.children].find(n=>n.dataset.title===name);
@@ -2251,7 +2254,7 @@ function mount(){
   showLoading(root,view).catch(error=>failedView(root,error,view));
 }
 window.addEventListener("fde-nav",()=>{if(account&&!admin)launchShell(db,account,false,tr,navigate).catch(reportError)});
-window.placementTools={mount,generate:generateLocal};
+window.placementTools={mount,generate:generateLocal,learning:()=>account&&!admin?{db,account,generate:generateLocal}:null};
 mount();
 if(db)db.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user?.id||null;
@@ -2259,6 +2262,7 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
   if(account!==id){
     stopWatch?.();stopMaintenance?.();stopGuard?.();stopFocus?.();hiddenModules=[];account=id;window.fdeAI?.setUser(id);setTimeout(()=>{
      if(account!==id)return;
+     window.dispatchEvent(new Event("fde-learning-session"));
      if(id&&!admin&&location.hash==="#notifications"&&pages.includes("Notification Center")){
        history.replaceState(null,"",location.pathname+location.search);
        navigate("Notification Center")
