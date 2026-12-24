@@ -1,0 +1,88 @@
+%PDF-1.4
+%FDE! ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R /F3 4 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/BaseFont /Courier /Encoding /WinAnsiEncoding /Name /F3 /Subtype /Type1 /Type /Font
+>>
+endobj
+5 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://www.youtube.com/watch?v=V_xro1bcAuA)
+>> /Border [ 0 0 0 ] /Rect [ 44 22 230 46 ] /Subtype /Link /Type /Annot
+>>
+endobj
+6 0 obj
+<<
+/Annots [ 5 0 R ] /Contents 10 0 R /MediaBox [ 0 0 595 842 ] /Parent 9 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 
+  /Trans <<
+
+>> /Type /Page
+>>
+endobj
+7 0 obj
+<<
+/PageMode /UseNone /Pages 9 0 R /Type /Catalog
+>>
+endobj
+8 0 obj
+<<
+/Author (FDE Mission 2027) /CreationDate (D:20000101000000+00'00') /Creator (anonymous) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (Deep Learning - Build a PyTorch training and validation loop) /Trapped /False
+>>
+endobj
+9 0 obj
+<<
+/Count 1 /Kids [ 6 0 R ] /Type /Pages
+>>
+endobj
+10 0 obj
+<<
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1912
+>>
+stream
+Gatm<D/\/e&H;*)E?EZ4?pq]o_Zlon\p@*<+BHi(#V[Y`@r%ne6^$JA^OA\1Or.>;h9HIE*c6e\n[[\$B2c&(O/c9i!I1*Lq)\r5L?&rF93b#j+\jB&o'O6cJC)Y`+rc=Y=C)h2\XMRm$NeY0c,>N&AVn\NN_Fj6]!boiXl7??^LfnjR]fCp#sF`\CpKWp^7Go$]7K&G#m)q3&0LkJ]q]c6W80IK_f0-V*TgSO=;mkNbua;2U=ofd.B;d$BMZ5^g!oU<+<f0L]@)1VJEh*a/qieX%@k,DM?2!'Cs*;Rrqf-t/s<iIcS1h9n_t9/Im`d1m]J9].PYe$[&=g]TSF@M&1WVhcF7c;dk]8?e_t\(,E-O&996(+m;=gV!%\A>hdC^S%]UQ:,I27G0_H-ugKc.lOM]7`;Ntu,FdZjiG=_<O4Ja6+VKGr#+GsViEh6_5><lFc"!9[FHn,Im_Vk_CB`^'If%DDILR37sM]?nE`8XV]"G^:%.p/)$1?3Xc6!XIpVtl4fVH@j>gU'X5]]NcoL/&neP^(>&LP.laMslA<CV3#qMU'$B]eY,c77e.C2VVN^QbB^./d3Res2H!cWF.e2%p,qp4;R$B/XIi.gpN"%1bf_6KqJr*qm%f3D7YnG17SWA6WIWNAiWW7)N&RWb6&(^o(8<JU=3ENDc(Y\50\"1`)dNMH1CFe3]8\]_Kmikf>t9C(M+t/j@AHp'G_V/SPXZ<Vk'Kf\,gSdb]E`CLJ$[]%\\((lU`5V7lc`raO-'J8UqZKd<6&XU1t2AcmFstg(k?,kFj<4DrC/s4d>=jO%?lK'of?OBch8!mET8-R<,$67tk-HC(RdPG6pn2J+8k!\bi`1=2TRf%kQURZ"-o6b/t-V*sLX&9\mYaZRj/pYO5c2WRGn,V0,+HO.,9#VR3us-U+:=*:bP^aV`7Jg^Q4-8@32U2_O8pe(O272r`T8kor<n'Y$GQ'bdS/W:&1_'`pdh948It1Fa;XHM*f',h*\6']'Pt=hVh_?h.ZeT8@%#$!\8sGUVkWX:$ELgqu\XIDGZP]`/]Gnrbp(=k-F2s*]:j!C"iuDW*K[gg)9T5)87-J-cR3a.5=+<9n"K-+>Ke1:]fUAO^1W=EF24;.ZNhk57eO+,jM0LWO896UD^e<etT(Eo9JkQ+kq2XJ/LN@nBB`4d;8rXPq7m-a[)F@5tQ)6e^aq1gUZn"Ve*/Eqj6RG=4\:91RH2dDX<^JW#qt2)j,'e(IhWFXV`5*"^7&I0C@8h$SFof#:r1EW.iOCthFUCLgrm<LZnI*0`3fnLsHEVLhs8;";-:9H\:Qnn#gU[9(JNSZ#?LF^U?)koh-.p)>!CM]HtA3Fq?9l2sZ(Ykl7D-=#$U/B<(9JYq-qO%gTQ67F-3AssBli4BS%>(s-dOg;6/cMUQu8>)[dIK"OnUq\NZhnlL+d8m7$9nYME2jmtbRd7k?dElDB9WpB%j!HRQ'BWi\1fOD:Br)iPo7r3i:Y9k4,gUZ@V'_nc,aA!R*giBmC(a-c((X)5&2acj4c9Ol1S#3AADB9RTeu*Ar?O&5'_Y.hZOM*':](H"V4k`*Sd9BmDDJmN1tRN]U7o[cR),eoN18%5:7.5bZi+T'(Cq.dhm)#:\>iKYrOHj7]t*$b&`;"7YI$Z&;(.EG7A8?]2m%K)*-TT,)4.,``21kjiGp8teNP?tgeCcdgg:ea(:.r8U%._cXbg#G=C"Mu?Eq??OBOppAFnJ*^.]Z;6h3F\(@LU6&];l\r""2LqoX2#2]>.=3]Hm51;u;:D,O>1-ISp:*]%-:JLZ)b)M;CWpH2Z^EKh)?nnh7HW`!m8U7#V&LYC)&;ftuu^+3nLIk&7^`JRr(a`7WYMd<W8huLM4E\V,'\Ec`((/OpMo5V?D9]rb]f:-jSC.4/6#EsW<Dha'j~>endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000061 00000 n 
+0000000112 00000 n 
+0000000219 00000 n 
+0000000331 00000 n 
+0000000436 00000 n 
+0000000608 00000 n 
+0000000820 00000 n 
+0000000888 00000 n 
+0000001208 00000 n 
+0000001267 00000 n 
+trailer
+<<
+/ID 
+[<39b78df81025492b05a71d06e1669911><39b78df81025492b05a71d06e1669911>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 8 0 R
+/Root 7 0 R
+/Size 11
+>>
+startxref
+3271
+%%EOF

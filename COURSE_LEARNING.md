@@ -23,3 +23,17 @@ Create or edit five chapters with distinct terms, definitions and application qu
 The existing Supabase project has the schema and 21 assessment sets installed. For an empty project install existing account and admin helpers, then apply supabase/course-learning.sql once. The public repository excludes the private assessment sets. Restore the course and final tables together from a secure backup, or use the admin form to create courses and assessment sets. The trigger separates final questions into a restricted table. Do not expose service credentials in the browser.
 
 Run node tests/course-catalog.mjs and node tests/learning.mjs with Node 24.
+
+## Timed assessment and learning materials
+
+Apply supabase/course-plus.sql after course-learning.sql with Supabase Cron enabled. It replaces final grading with a server-timed ten-minute attempt. Starting again during an attempt returns its saved answers, randomized paper and remaining time. A final has one question per chapter drawn from its scenario or definition, with randomized order. Only answers saved before the deadline count. Expired attempts are graded on submission, reopening, or the next expiry worker run. Reload a course after an offline exam to see the recorded result.
+
+The course leaderboard is optional. Join with a nickname or leave to remove the listing. Ranking uses passed courses and shows tied ranks for equal totals.
+
+The original 21 courses include worked notes and exercises under Reference notes and downloads. Run solutions in the appropriate local environment and compare them to the expected outcome. The completion boxes are self-assessments.
+
+YouTube captions are requested when playback starts. YouTube does not supply full caption text through its iframe API. For searchable transcript and AI summaries, admins can import authorized WebVTT, SRT or plain text in the editor. Timed files support seeking and highlighting. Select the main video chapter before asking for a summary. For admin-uploaded English MP4 or WebM videos, enable automatic transcription and select the file. This downloads Whisper Tiny and runs it in the browser. Use a supported audio codec, up to 30 minutes and 50 MiB. Check accuracy before publishing.
+
+Approval automatically generates a QR PDF in private storage. An admin can retry generation from the approved record. Students can download from the verified certificate panel. Revoking disables verification and new storage access but cannot recall a previously downloaded PDF.
+
+Run node tests/course-plus.mjs from the project root for chapter and caption checks.

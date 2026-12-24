@@ -1,3 +1,4 @@
+import {autoTranscript,exercise,leaderboard,timed,transcript,importCaptions,issue,downloadAward} from "./course-plus.js";
 import {chapters} from "./course-chapters.js";
 import {careerDoc} from "./career-doc.js";
 import {courses as originals,tracks} from "./course-catalog.js";
@@ -38,7 +39,8 @@ export async function catalogue({db}){
  const position=id=>originals.findIndex(x=>x.id===id);
  return rows.map(merge).sort((a,b)=>(position(a.id)<0?100:position(a.id))-(position(b.id)<0?100:position(b.id)))
 }
-export function recommendations(root,list,{generate}){
+export function recommendations(root,list,ctx){
+ const {generate}=ctx;leaderboard(root,ctx);
  const b=panel(root,"AI course recommendations"),goal=field(b,"Goal or target role"),status=node("p"),reply=node("p");
  b.append(button("Recommend my next courses",async()=>{
   if(!goal.value.trim())throw Error("Add a goal first.");
@@ -58,12 +60,12 @@ function loadPlayer(){
   document.head.append(script)
  });return youtube
 }
-async function player(root,c,{db,account}){
+async function player(root,c,{db,account},bridge){
  const box=panel(root,"Video player & chapter playlist",true),list=field(box,"Choose a video chapter","select"),host=node("div",null,"lesson-video"),status=node("p");
  const entries=(chapters[c.video]||[[0,c.title]]).map(([t,label])=>({id:c.video,t,label:clock(t)+" · "+label}));
  c.lessons.forEach((l,i)=>{
-  if(l.file)entries.push({file:l.file,t:0,label:"Unit "+(i+1)+" · "+c.units[i]});
-  if(l.youtube)entries.push({id:l.youtube,t:0,label:"Unit "+(i+1)+" · YouTube"})
+  if(l.file)entries.push({unit:i,file:l.file,t:0,label:"Unit "+(i+1)+" · "+c.units[i]});
+  if(l.youtube)entries.push({unit:i,id:l.youtube,t:0,label:"Unit "+(i+1)+" · YouTube"})
  });
  entries.forEach((e,i)=>list.add(new Option(e.label,i)));
  const key="fde.video."+account+"."+c.id+".";
@@ -73,6 +75,7 @@ async function player(root,c,{db,account}){
  const play=button("Play / resume",()=>start(true));
  box.append(play,button("Start selected chapter",()=>start(false)),host,status);
  list.onchange=()=>{status.textContent="Select Start selected chapter to jump to this point."};
+ const captions=transcript(box,list,entries,c,t=>start(false,t),bridge);
  const bookmarks=panel(box,"My video bookmarks"),label=field(bookmarks,"Bookmark label"),marks=node("div");
  label.maxLength=90;
  const markKey="video-marks-"+c.id;
@@ -104,7 +107,7 @@ async function player(root,c,{db,account}){
  }
  function capture(force=false){
   if(!active||!media)return;
-  const t=Math.floor(active.time());
+  const t=Math.floor(active.time());if(Number.isFinite(t))captions.position(t);
   if(!Number.isFinite(t)||t<=0||t===last)return;
   localStorage.setItem(key+media,String(t));localStorage.setItem(key+"recent",JSON.stringify({media}));
   if(force||Math.abs(t-last)>=10){
@@ -113,7 +116,7 @@ async function player(root,c,{db,account}){
  }
  function stop(){capture(true);active?.stop();active=null;media=null}
  async function start(resume,at){
-  const own=++version;stop();host.replaceChildren();
+  const own=++version;stop();host.replaceChildren();captions.load();
   const e=entries[+list.value],id=e.file||e.id;
   await loaded;
   if(!box.isConnected||version!==own)return;
@@ -129,7 +132,7 @@ async function player(root,c,{db,account}){
   }else{
    const api=await loadPlayer();if(own!==version||!box.isConnected)return;
    const target=node("div");host.append(target);
-   const yt=new api.Player(target,{videoId:id,host:"https://www.youtube-nocookie.com",playerVars:{start:seconds,playsinline:1,origin:location.origin},events:{
+   const yt=new api.Player(target,{videoId:id,host:"https://www.youtube-nocookie.com",playerVars:{cc_load_policy:1,start:seconds,playsinline:1,origin:location.origin},events:{
     onReady:ev=>{if(own===version&&box.isConnected)ev.target.playVideo()},
     onStateChange:ev=>{if(own===version&&[0,2].includes(ev.data))capture(true)},
     onError:()=>{status.textContent="Playback unavailable. ";const a=node("a","Open on YouTube");a.href="https://www.youtube.com/watch?v="+id;a.target="_blank";a.rel="noopener";status.append(a)}
@@ -156,12 +159,12 @@ function writing(root,c){
   const a=node("a");a.download=c.id+"-notes.png";a.href=canvas.toDataURL();a.click()
  }),button("Clear sheet",()=>{if(confirm("Clear your handwriting?"))clear()}))
 }
-function tutor(root,c,{generate}){
+function tutor(root,c,{generate},bridge){
  const b=panel(root,"AI study assistant"),unit=field(b,"Topic","select",c.units),text=field(b,"Video transcript, excerpt or study question","textarea"),status=node("p"),out=node("p");
- text.rows=5;out.style.whiteSpace="pre-wrap";b.append(node("p","Uses local Ollama. Paste the transcript for a video summary. Notes and practice use the selected topic."));
+ text.rows=5;out.style.whiteSpace="pre-wrap";b.append(node("p","Uses local Ollama. Summaries use the selected video transcript when available, or your pasted excerpt. Notes and practice use the selected topic."));
  for(const [name,task] of [["Summarize video","Summarize only the supplied transcript, include key examples and flag gaps."],["Generate chapter notes","Write structured notes with an example and common errors."],["Generate practice exam","Write five multiple-choice practice questions. Put answers and explanations at the end."],["Ask a doubt","Answer the learner's question using the course reference, distinguishing any additional explanation."]]){
   b.append(button(name,async()=>{
-   const i=unit.selectedIndex,l=c.lessons[i],excerpt=text.value.trim()||(name==="Summarize video"?l.transcript:"");
+   const i=unit.selectedIndex,l=c.lessons[i],excerpt=text.value.trim()||(name==="Summarize video"?bridge.text||l.transcript:"");
    if(excerpt?.length>20000)throw Error("Use sections of up to 20,000 characters for each request.");
    if(!excerpt&&["Summarize video","Ask a doubt"].includes(name))throw Error(name==="Ask a doubt"?"Enter a question first.":"Paste the video transcript or a section of it first.");
    const context=name==="Summarize video"?"":c.title+" · "+c.units[i]+" · "+l.term+" — "+l.why+" · "+c.project;
@@ -197,7 +200,7 @@ async function credentials(root,c,{db,account}){
   b.replaceChildren(node("summary","Verified course certificate"));
   if(cert)b.append(node("p",cert.recipient+" · "+cert.status));
   if(cert?.status==="Approved"){
-   const a=node("a","View or print QR certificate ↗");a.href="share.html?course="+encodeURIComponent(cert.id);a.rel="noopener";a.target="_blank";b.append(a)
+   const a=node("a","View or print QR certificate ↗");a.href="share.html?course="+encodeURIComponent(cert.id);a.rel="noopener";a.target="_blank";b.append(a,button("Download verified PDF",()=>downloadAward(db,cert)))
   }else if(!cert||cert.status==="Rejected"){
    const name=field(b,"Recipient name");name.maxLength=100;
    b.append(node("p","An admin must approve your request. Anyone with the QR link can see your name, course and issue date."),button("Request verification",async()=>{
@@ -211,23 +214,13 @@ async function credentials(root,c,{db,account}){
 function assessments(b,c,ctx,record){
  const {db}=ctx,progress=node("p"),final=panel(b,"Final exam · 80% required"),exam=node("div"),cert=node("div");
  const units=panel(b,"Five chapter quizzes",true);units.append(progress);
- const start=button("Start final exam",async()=>{
-  const rows=await read(db.rpc("lms_paper",{p_course:c.id}));
-  if(rows.length!==5)throw Error("Pass all five chapter quizzes first.");
-  exam.replaceChildren();
-  const inputs=rows.map(({prompt},i)=>[prompt,field(exam,(i+1)+". "+prompt,"select",["",...shuffle(terms(c))])]);
-  exam.append(button("Submit final exam",async()=>{
-   if(inputs.some(([,f])=>!f.value))throw Error("Answer all five questions.");
-   const score=await read(db.rpc("lms_grade",{p_course:c.id,p_unit:0,p_answers:Object.fromEntries(inputs.map(([k,f])=>[k,f.value]))}));
-   record.best=Math.max(record.best||0,score);record.attempts++;record.passed||=score>=80;
-   exam.replaceChildren(node("p",score+"% · "+(score>=80?"Passed":"Review your chapters and try again.")));update()
-  }))
- });
- const stats=node("p");final.append(stats,start,exam);
+ const stats=node("p");final.append(stats,exam);
  function update(){
   progress.textContent=record.chapters.length+" of 5 passed";
-  start.hidden=record.chapters.length!==5;
-  stats.textContent=(start.hidden?"Pass all five chapter quizzes to unlock. ":"Answer at least four questions correctly. ")+(record.attempts?"Best score "+record.best+"% · "+record.attempts+" attempts":"");
+  stats.textContent=(record.chapters.length!==5?"Pass all five chapter quizzes to unlock. ":"Answer at least four questions correctly. ")+(record.attempts?"Best score "+record.best+"% · "+record.attempts+" attempts":"");
+  if(record.chapters.length===5&&!exam.children.length)timed(exam,c,ctx,terms,score=>{
+   record.best=Math.max(record.best||0,score);record.attempts++;record.passed||=score>=80;update()
+  });
   if(record.passed&&!cert.children.length)credentials(cert,c,ctx).catch(e=>cert.append(node("p",e.message)))
  }
  c.lessons.forEach((l,i)=>{
@@ -245,17 +238,18 @@ function assessments(b,c,ctx,record){
  b.append(final,cert);update()
 }
 export function classroom(root,c,ctx){
- player(root,c,ctx).catch(e=>root.append(node("p",e.message)));
+ const bridge={};player(root,c,ctx,bridge).catch(e=>root.append(node("p",e.message)));
  const notes=panel(root,"Reference notes and downloads");
  for(const [i,l] of c.lessons.entries()){
   notes.append(node("h4",c.units[i]),node("p",l.term+" · "+l.why));
+  exercise(notes,c,i);
   if(l.pdf)notes.append(button("Download chapter "+(i+1)+" PDF",async()=>{
    const blob=await read(bucket(ctx.db).download(l.pdf)),a=node("a");
    a.href=URL.createObjectURL(blob);a.download=c.id+"-"+(i+1)+".pdf";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }))
  }
  notes.append(button("Download reference notes",()=>careerDoc(c.id+"-reference",c.title,"Reference notes",c.lessons.map((l,i)=>c.units[i]+"\n"+l.term+" - "+l.why).join("\n\n"))));
- writing(root,c);tutor(root,c,ctx);
+ writing(root,c);tutor(root,c,ctx,bridge);
  const area=node("div");root.append(area);
  async function load(){
   const {db,account}=ctx;
@@ -316,10 +310,14 @@ export async function courseAdmin(root,{db,table}){
   const row=panel(cert,r.recipient+" · "+r.title+" · "+r.status);
   const result=enroll.find(x=>x.student===r.student&&x.course===r.course);
   row.append(node("p","Student "+r.student+" · Best "+(result?.best??"unknown")+" · Check recipient identity before approval."));
+  if(r.status==="Approved")row.append(button("Prepare certificate PDF",async b=>{await issue(db,r.id);b.textContent="PDF ready"}));
   for(const choice of r.status==="Pending"?["Approved","Rejected"]:r.status==="Approved"?["Revoked"]:[]){
    row.append(button(({Approved:"Approve",Rejected:"Reject",Revoked:"Revoke"})[choice],async()=>{
     if(!confirm("Change "+r.recipient+"’s certificate to "+choice+"?"))return;
-    await read(db.rpc("lms_decide",{p_id:r.id,p_status:choice}));await reload("Certificate "+choice.toLowerCase())
+    await read(db.rpc("lms_decide",{p_id:r.id,p_status:choice}));if(choice==="Approved"){
+     try{await issue(db,r.id)}catch{await reload("Approved. PDF upload failed. Use Prepare certificate PDF to retry.");return}
+    }
+    await reload("Certificate "+choice.toLowerCase())
    }))
   }
  }
@@ -335,6 +333,7 @@ export async function courseAdmin(root,{db,table}){
   function input(b,name,value,type="text",opts=[]){const f=field(b,name,type,opts);f.value=value??"";return f}
   const title=input(form,"Course title",c?.title),track=input(form,"Track",tracks[c?.track??0],"select",tracks),prereq=input(form,"Prerequisites",c?.prereq||"Start here"),level=input(form,"Level",c?.level||"Beginner","select",["Beginner","Intermediate","Advanced"]);
   const video=input(form,"Main YouTube URL or ID",c?.video),channel=input(form,"Channel name",c?.channel),project=input(form,"Project",c?.project,"textarea");
+  const captions=input(form,"Main video transcript",c?.transcript,"textarea");importCaptions(form,captions);
   const fields=Array.from({length:5},(_,i)=>{
    const l=c?.lessons[i]||{},b=panel(form,"Chapter "+(i+1)),data={};
    data.unit=input(b,"Chapter objective",c?.units[i]);
@@ -348,16 +347,17 @@ export async function courseAdmin(root,{db,table}){
     f.accept=kind==="pdf"?"application/pdf":"video/mp4,video/webm";data[kind]=f;
     if(l[kind]){b.append(node("small","Attached · "+l[kind].split("/").at(-1)));data["clear"+kind]=field(b,"Remove attachment from course","checkbox")}
    }
-   return data
+   autoTranscript(b,data.file,data.transcript);importCaptions(b,data.transcript);return data
   });
   const msg=node("p");msg.setAttribute("role","status");
   form.append(node("p","Maximum file size 50 MiB or your project’s lower limit. Saving publishes course edits immediately."),button(c?"Save edits":"Publish course",async()=>{
+   if(fields.some(f=>f.transcript.dataset.busy))throw Error("Wait for the transcript to finish before saving.");
    const required=[title,prereq,channel,project,...fields.flatMap(f=>[f.unit,f.term,f.why,f.ask])];
    if(required.some(x=>!x.value.trim())||title.value.trim().length>120)throw Error("Fill all course, chapter and exam fields. Keep the title within 120 characters.");
    const lessons=fields.map(f=>({term:f.term.value.trim(),why:f.why.value.trim(),youtube:f.youtube.value.trim()?videoId(f.youtube.value):"",transcript:f.transcript.value.trim()}));
    const questions=fields.map(f=>f.ask.value.trim());
    if(new Set(questions).size!==5||new Set(lessons.map(l=>l.term.toLowerCase())).size!==5)throw Error("Use five distinct concepts and questions.");
-   const info={track:track.selectedIndex,level:level.value,prereq:prereq.value,project:project.value,channel:channel.value,video:videoId(video.value),units:fields.map(f=>f.unit.value),lessons,paper:questions};
+   const info={transcript:captions.value.trim(),track:track.selectedIndex,level:level.value,prereq:prereq.value,project:project.value,channel:channel.value,video:videoId(video.value),units:fields.map(f=>f.unit.value),lessons,paper:questions};
    for(const f of fields)for(const kind of ["file","pdf"]){
     const file=f[kind].files[0];if(file&&(file.size>52428800||!f[kind].accept.split(",").includes(file.type)))throw Error("Check file format and size.")
    }

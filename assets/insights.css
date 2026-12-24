@@ -157,3 +157,9 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .course-library .cl-foot .lesson-star{font-size:23px;line-height:1;width:36px;min-height:40px}
 .course-library .cl-foot .lesson-star[aria-pressed=true]{color:#b45e02}
 @media(max-width:540px){.study-module{padding:12px}.study-module .study-module{padding:9px}}
+.study-module pre{background:#102c40;color:#e2f7f3;line-height:1.65;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px}
+.study-module table{width:100%;border-collapse:collapse}
+.study-module th,.study-module td{padding:9px 6px;text-align:left;border-bottom:1px solid var(--mission-rule,#cedbe5)}
+.course-cues{position:relative;max-height:270px;overflow:auto}
+.course-library .course-cues button{width:100%;text-align:left;color:inherit;background:transparent;border:1px solid var(--mission-rule,#cedbe5)}
+.course-library .course-cues button[aria-current=true]{background:#0c6c61;color:white}
