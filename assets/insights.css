@@ -163,3 +163,16 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .course-cues{position:relative;max-height:270px;overflow:auto}
 .course-library .course-cues button{width:100%;text-align:left;color:inherit;background:transparent;border:1px solid var(--mission-rule,#cedbe5)}
 .course-library .course-cues button[aria-current=true]{background:#0c6c61;color:white}
+
+.studyDesk{display:grid;gap:12px;padding:clamp(8px,2vw,20px);overflow-wrap:anywhere;min-width:0}
+.studyDesk *{min-width:0;max-width:100%;box-sizing:border-box}
+.studyDesk label{display:block;font-weight:600;margin-block:9px}
+.studyDesk :is(input:not([type=checkbox]),textarea,select,iframe){display:block;width:100%;margin-top:6px;border:1px solid #9db6c7;border-radius:9px;padding:10px}
+.studyDesk input[type=checkbox]{width:auto;margin-inline:10px}
+.studyDesk iframe{background:white;height:265px}
+.studyDesk button{justify-self:start;margin:3px;white-space:normal}
+.studyDesk pre{white-space:pre-wrap;overflow:auto;max-height:420px}
+.studyDesk textarea{font:14px/1.6 monospace}
+.studyDesk strong{background:#d6f7ea;color:#095444;padding:6px 12px;border-radius:14px;justify-self:start}
+.studyHeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px}
+.studyHeat span{border-radius:6px;color:#083b3d;text-align:center;padding:8px 0;font:12px system-ui}

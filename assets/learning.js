@@ -1,3 +1,4 @@
+import {studyHub,adminHub,enrollBox,offline} from "./study-hub.js";
 import {autoTranscript,exercise,leaderboard,timed,transcript,importCaptions,issue,downloadAward} from "./course-plus.js";
 import {chapters} from "./course-chapters.js";
 import {careerDoc} from "./career-doc.js";
@@ -40,7 +41,7 @@ export async function catalogue({db}){
  return rows.map(merge).sort((a,b)=>(position(a.id)<0?100:position(a.id))-(position(b.id)<0?100:position(b.id)))
 }
 export function recommendations(root,list,ctx){
- const {generate}=ctx;leaderboard(root,ctx);
+ const {generate}=ctx;leaderboard(root,ctx);studyHub(root,list,ctx);
  const b=panel(root,"AI course recommendations"),goal=field(b,"Goal or target role"),status=node("p"),reply=node("p");
  b.append(button("Recommend my next courses",async()=>{
   if(!goal.value.trim())throw Error("Add a goal first.");
@@ -249,16 +250,19 @@ export function classroom(root,c,ctx){
   }))
  }
  notes.append(button("Download reference notes",()=>careerDoc(c.id+"-reference",c.title,"Reference notes",c.lessons.map((l,i)=>c.units[i]+"\n"+l.term+" - "+l.why).join("\n\n"))));
+ notes.append(button("Download offline study pack",()=>offline(c,ctx.db)));
  writing(root,c);tutor(root,c,ctx,bridge);
  const area=node("div");root.append(area);
  async function load(){
   const {db,account}=ctx;
   const record=await read(db.from("lms_enrollments").select("*").eq("course",c.id).eq("student",account).maybeSingle());
   area.replaceChildren();
-  if(!record)area.append(button("Enroll for quizzes and certification",async()=>{
-   await read(db.from("lms_enrollments").insert({course:c.id}));await load()
-  }));
-  else assessments(area,c,ctx,record);
+  if(!record)await enrollBox(area,c,ctx,load);
+  else {
+   assessments(area,c,ctx,record);
+   const rule=await read(db.from("lms_rules").select("weekly_limit").eq("course",c.id).maybeSingle());
+   if(rule?.weekly_limit)area.prepend(node("p","Final exam starts per week: "+rule.weekly_limit+" · Resets Monday at midnight IST."))
+  }
   await reviews(area,c,ctx,!!record)
  }
  load().catch(e=>area.append(node("p",e.message)))
@@ -282,7 +286,7 @@ export async function courseAdmin(root,{db,table}){
   read(db.from("lms_enrollments").select("*").order("joined",{ascending:false})),
   read(db.from("lms_certificates").select("*").order("status"))
  ]);
- const courses=catalogRows.map(merge);
+ const courses=catalogRows.map(merge);adminHub(root,courses,{db});
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
  const stats=panel(root,"Enrollment and performance",true);

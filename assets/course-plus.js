@@ -12,15 +12,20 @@ function section(parent,title){
  const d=el("details");d.className="study-module";d.append(el("summary",title));parent.append(d);return d
 }
 export function exercise(parent,c,i){
- const data=labs[c.id]?.[i];if(!data)return;
+ const data=labs[c.id]?.[i]||["","Apply "+c.lessons[i].term+" in a working example.",c.lessons[i].why];
  const [sample,task,check]=data,link=el("a","Download unit "+(i+1)+" notes · PDF");
  link.href="notes/chapters/"+c.id+"-"+(i+1)+".pdf";link.download=c.id+"-"+(i+1)+".pdf";
- parent.append(link);
+ if(labs[c.id]?.[i])parent.append(link);
  const b=section(parent,"Coding exercise "+(i+1)),code=el("pre",sample),draft=el("textarea"),key="lab-"+c.id+"-"+i;
  draft.rows=6;draft.spellcheck=false;draft.placeholder="Draft your solution here and run it in the course environment.";draft.setAttribute("aria-label","Solution for chapter "+(i+1));
  draft.value=state.courseNotes?.[key]||"";
  draft.onchange=()=>{state.courseNotes??={};state.courseNotes[key]=draft.value;save()};
- b.append(el("p",task),code,action("Copy example",()=>navigator.clipboard.writeText(sample)),draft,action("Copy my solution",()=>navigator.clipboard.writeText(draft.value)));
+ const lab=el("div");
+ b.append(action("Open playground",async btn=>{
+  const {mount}=await import("./playground.js");
+  lab.replaceChildren();mount(lab,window.placementTools.learning(),c.id,draft.value||sample);lab.scrollIntoView({block:"nearest"})
+ }));
+ b.append(el("p",task),code,action("Copy example",()=>navigator.clipboard.writeText(sample)),draft,action("Copy my solution",()=>navigator.clipboard.writeText(draft.value)),lab);
  section(b,"Check your result").append(el("p",check));
  const label=el("label"),done=el("input");done.type="checkbox";done.checked=!!state.checks[key];
  done.onchange=()=>{state.checks[key]=done.checked;save()};label.append(done," I tested my solution");b.append(label)
