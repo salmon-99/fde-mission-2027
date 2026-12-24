@@ -175,18 +175,29 @@ async function loadDashboard(){
   for(const id of ["user-total","active-total","weekly-logins"])$(id).textContent="—";
  }finally{$("refresh-activity").disabled=false;$("refresh-activity").textContent="↻ Refresh"}
 }
+let adminId=null;
+function leaveDashboard(){
+ contentEl.hidden=true;
+ $("admin-identity").textContent="";
+ location.replace("./");
+}
+if(client)client.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT" || (adminId && session?.user?.id!==adminId))leaveDashboard();
+});
+window.addEventListener("pageshow",e=>{if(e.persisted){contentEl.hidden=true;location.reload()}});
 async function start(){
  if(!client){showError("Supabase configuration is missing. Return to the website and check assets/supabase-config.js.");return}
  try{
   const {data,error}=await client.auth.getSession();if(error)throw error;
   const user=data.session?.user;if(!user){location.replace("./");return}
+  adminId=user.id;
   const assurance=await client.auth.mfa.getAuthenticatorAssuranceLevel();
   if(assurance.error||assurance.data.nextLevel==="aal2"&&assurance.data.currentLevel!=="aal2"){location.replace("./");return}
   const ready=await client.rpc("fde_session_ready");if(ready.error)throw ready.error;
   if(!ready.data){location.replace("./");return}
   const access=await client.rpc("get_my_account_access");if(access.error)throw access.error;
   const info=Array.isArray(access.data)?access.data[0]:access.data;
-  if(!info?.is_admin){showError("Admin access is restricted to accounts assigned the Admin role.");return}
+  if(info?.is_admin!==true||info.is_enabled!==true){showError("Admin access is restricted to accounts assigned the Admin role.");return}
   $("admin-identity").textContent=user.email||"Administrator";
   startUserActivityTracking(client);
   contentEl.hidden=false;await loadDashboard();
@@ -210,10 +221,10 @@ $("refresh-activity").addEventListener("click",loadDashboard);
 $("load-older-activity").addEventListener("click",loadOlderActivity);
 $("announcement-form").addEventListener("submit",async event=>{
  event.preventDefault();
- const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Posting…";
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Posting…";
  try{
   await saveAnnouncement(null,$("announcement-title").value,$("announcement-body").value,$("announcement-active").checked);
-  event.currentTarget.reset();$("announcement-active").checked=true;
+  form.reset();$("announcement-active").checked=true;
  }catch(error){$("announcement-error").textContent="Could not save announcement: "+errorText(error);$("announcement-error").hidden=false}
  finally{button.disabled=false;button.textContent="Post announcement"}
 });
@@ -241,7 +252,7 @@ $("add-user-form").addEventListener("submit",async event=>{
 });
 $("admin-signout").addEventListener("click",async()=>{
  const button=$("admin-signout");button.disabled=true;
- try{await client.rpc("log_my_auth_activity",{p_event_type:"logout"});await client.auth.signOut();location.replace("./")}
+ try{await client.rpc("log_my_auth_activity",{p_event_type:"logout"});const {error}=await client.auth.signOut();if(error)throw error;leaveDashboard()}
  catch(error){button.disabled=false;window.alert("Could not sign out: "+String(error?.message||error))}
 });
 start();

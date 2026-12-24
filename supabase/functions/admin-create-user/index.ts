@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set([
   "https://salmon-99.github.io",
@@ -46,19 +46,10 @@ Deno.serve(async (request: Request) => {
   const caller = callerData?.user;
   if (callerError || !caller) return jsonResponse(401, { error: "Invalid sign-in session" }, origin);
 
-  const primaryAdmin = String(caller.email || "").toLowerCase() === "salmonpamidi57@gmail.com";
-  if (!primaryAdmin) {
-    const { data: controls, error: controlsError } = await adminClient
-      .from("app_user_controls")
-      .select("app_role,is_enabled")
-      .eq("user_id", caller.id)
-      .maybeSingle();
-    if (controlsError) return jsonResponse(500, { error: "Could not verify administrator access" }, origin);
-    if (controls?.app_role !== "admin" || controls?.is_enabled !== true) {
-      return jsonResponse(403, { error: "Admin access required" }, origin);
-    }
-  }
-
+  const {data:ready}=await callerClient.rpc("fde_session_ready");
+  const {data:access}=await callerClient.rpc("get_my_account_access");
+  const info=Array.isArray(access)?access[0]:access;
+  if(ready!==true||info?.is_enabled!==true||info?.is_admin!==true) return jsonResponse(403,{error:"Admin access required"},origin);
   let input: { name?: unknown; email?: unknown; role?: unknown };
   try {
     input = await request.json();
@@ -88,16 +79,10 @@ Deno.serve(async (request: Request) => {
     return jsonResponse(400, { error: inviteError?.message || "Could not send the invitation" }, origin);
   }
 
-  const { error: controlError } = await adminClient
-    .from("app_user_controls")
-    .upsert(
-      { user_id: inviteData.user.id, app_role: role, is_enabled: true, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" }
-    );
-  if (controlError) {
-    await adminClient.auth.admin.deleteUser(inviteData.user.id);
-    return jsonResponse(500, { error: "User invitation setup failed; the new account was rolled back" }, origin);
-  }
-
-  return jsonResponse(200, { ok: true, email, role, message: "Invitation sent" }, origin);
+  const {error:controlError}=await adminClient.rpc("fde_finish_invitation",{
+    p_user:inviteData.user.id,p_role:role,p_actor:caller.id
+  });
+  if(controlError)return jsonResponse(500,{error:"Invitation sent. Review the account role in the dashboard before continuing."},origin);
+  return jsonResponse(200,{ok:true,email,role,message:"Invitation sent"},origin);
 });
+

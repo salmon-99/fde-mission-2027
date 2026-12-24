@@ -17,10 +17,11 @@ let mode="signin",message="",isError=false,pending=false,identity=null,sequence=
 const escapeText=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const notice=(m,bad=false)=>{message=m;isError=bad;paint();};
 async function loadUserAnnouncements(){
+  const owner=identity?.id;
   if(!auth)return;
   try{
     const {data,error}=await auth.rpc("get_active_announcements");
-    if(error||!data?.length)return;
+    if(error||!data?.length||!owner||owner!==identity?.id)return;
     let wrap=document.getElementById("fde-announcements");
     if(!wrap){wrap=document.createElement("section");wrap.id="fde-announcements";wrap.className="fde-announcements";wrap.setAttribute("aria-label","Site announcements");document.body.prepend(wrap);}
     wrap.replaceChildren();
@@ -48,6 +49,7 @@ const feedback=e=>{const t=String(e?.message||"Authentication request failed");i
 function block(){
   document.documentElement.classList.remove("fde-authenticated");
   identity=null;
+  document.getElementById("fde-announcements")?.remove();
   const navButton=document.getElementById("fde-global-signout");if(navButton)navButton.remove();
   const adminLink=document.getElementById("fde-admin-dashboard-link");if(adminLink)adminLink.remove();
   const identityEl=document.getElementById("fde-auth-identity");if(identityEl)identityEl.remove();
@@ -55,6 +57,7 @@ function block(){
 }
 function allow(user,isAdmin=false){
   if(!user){block();return;}
+  if(identity?.id!==user.id)document.getElementById("fde-announcements")?.remove();
   identity=user;
   document.documentElement.classList.add("fde-authenticated");
   if(gate)gate.textContent="";
@@ -74,7 +77,7 @@ function allow(user,isAdmin=false){
       });
       bar.appendChild(btn);
     }
-    if(isAdmin || String(user.email||"").toLowerCase()===ADMIN_EMAIL){
+    if(isAdmin){
       if(!document.getElementById("fde-admin-dashboard-link")){
         const link=document.createElement("a");link.id="fde-admin-dashboard-link";link.className="fde-logout fde-admin-link";link.href="admin.html";link.textContent="Admin dashboard";link.title="View registered users and recent sign-in activity";bar.appendChild(link);
       }
@@ -163,7 +166,7 @@ async function submit(e){
       await verify();
     }
   }catch(ex){notice(feedback(ex),true);}
-  finally{pending=false;paint();}
+  finally{pending=false;if(!gate.querySelector("[data-retry-session], [data-setup-mfa]"))paint();}
 }
 async function verify(){
   const id=++sequence;
@@ -197,6 +200,7 @@ async function verify(){
         gate.innerHTML='<section class="fde-auth-card"><h1>Set up two-step verification</h1><p>Your placement office requires an authenticator app.</p><button class="fde-auth-submit">Create setup QR</button><div></div><p role="alert"></p><button class="fde-auth-switch">Sign out</button></section>';
         const begin=gate.querySelector(".fde-auth-submit"),panel=gate.querySelector("div"),notice=gate.querySelector("[role=alert]");
         gate.querySelector(".fde-auth-switch").onclick=()=>auth.auth.signOut({scope:"local"});
+        begin.dataset.setupMfa="true";
         begin.onclick=async()=>{
           begin.disabled=true;
           try{
@@ -222,6 +226,7 @@ async function verify(){
     let isAdmin=false;
     try{
       const {data:accessData,error:accessError}=await auth.rpc("get_my_account_access");
+      if(id!==sequence)return;
       if(accessError)throw accessError;
       const access=Array.isArray(accessData)?accessData[0]:accessData;
       if(!access)throw Error("Account access could not be verified.");
@@ -229,7 +234,7 @@ async function verify(){
         if(!access.is_enabled){
           sequence++;await auth.auth.signOut();block();message="Website access for this account is disabled. Contact the administrator.";isError=true;paint();return;
         }
-        isAdmin=Boolean(access.is_admin);
+        isAdmin=access.is_admin===true;
       }
     }catch(accessError){throw accessError}
     const ready=await auth.rpc("fde_session_ready");
@@ -241,7 +246,7 @@ async function verify(){
   }catch(ex){
     if(id!==sequence)return;
     block();notice(feedback(ex),true);
-    const retry=document.createElement("button");retry.type="button";retry.textContent="Retry session check";retry.className="fde-auth-switch";
+    const retry=document.createElement("button");retry.dataset.retrySession="true";retry.type="button";retry.textContent="Retry session check";retry.className="fde-auth-switch";
     retry.onclick=()=>{retry.disabled=true;verify()};gate.querySelector("section")?.append(retry);
   }
 }

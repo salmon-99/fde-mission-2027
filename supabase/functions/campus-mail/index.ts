@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const headers = {
   "Access-Control-Allow-Origin": "https://salmon-99.github.io",
@@ -17,9 +17,12 @@ Deno.serve(async req=>{
   const caller=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{
     global:{headers:{Authorization:authorization}},auth:{persistSession:false}
   });
-  const {data:admin,error}=await caller.rpc("is_fde_admin");
-  if(error||admin!==true)return reply({error:"Administrator required"},403);
-  const input=await req.json();
+  const {data:ready}=await caller.rpc("fde_session_ready");
+  const {data:access}=await caller.rpc("get_my_account_access");
+  const info=Array.isArray(access)?access[0]:access;
+  if(ready!==true||info?.is_enabled!==true||info?.is_admin!==true)return reply({error:"Administrator required"},403);
+  const input=await req.json().catch(()=>null);
+  if(!input?.application)return reply({error:"Application required"},400);
   const {data:app}=await caller.from("campus_applications").select("*").eq("id",input.application).single();
   if(!app)return reply({error:"Unknown application"},404);
   const {data:drive}=await caller.from("placement_drives").select("*").eq("id",app.drive).single();
@@ -35,7 +38,7 @@ Deno.serve(async req=>{
     text="Your published status: "+app.result;
   }else if(input.kind==="Exam reminder"&&app.result!=="Not selected"){
     const {data:exam}=await caller.from("campus_exams").select("title,starts_at,venue").eq("drive",app.drive)
-      .gt("starts_at",new Date().toISOString()).order("starts_at").limit(1).maybeSingle();
+      .eq("published",true).gt("starts_at",new Date().toISOString()).order("starts_at").limit(1).maybeSingle();
     if(exam)text=exam.title+" · "+new Date(exam.starts_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST\n"+exam.venue;
   }
   if(!text)return reply({error:"No corresponding published result or upcoming exam"},400);
