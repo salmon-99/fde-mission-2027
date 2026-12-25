@@ -105,5 +105,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A placement-preparation-portal
+          git add -f \
+            placement-preparation-portal/HELP.md \
+            placement-preparation-portal/.github/modernize/java-upgrade/.gitignore \
+            placement-preparation-portal/.github/modernize/java-upgrade/hooks/scripts/recordToolUse.ps1 \
+            placement-preparation-portal/.github/modernize/java-upgrade/hooks/scripts/recordToolUse.sh
           git commit -m "[skip ci] Restore exact cleaned placement portal source"
           git push origin HEAD:placement-portal-cleanup
