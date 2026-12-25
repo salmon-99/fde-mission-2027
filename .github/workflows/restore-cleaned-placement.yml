@@ -40,7 +40,7 @@ jobs:
           segment7 = (
               (root / "part-07a.b64").read_text().strip()
               + (root / "part-07b.b64").read_text().strip()
-              + (root / "part-07-tail.b64").read_text().strip()
+              + "".join((root / f"part-07-tail-{i:02d}.b64").read_text().strip() for i in range(1, 6))
           )
 
           if len(segment7) != 10000:
