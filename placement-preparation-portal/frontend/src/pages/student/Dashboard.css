@@ -1,0 +1,24 @@
+.placement-dashboard {
+    min-height: calc(100vh - 114px);
+    background: #050817;
+    color: #f4f6ff;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+.placement-dashboard * { box-sizing: border-box; }
+.dashboard-content { width: min(1080px, calc(100% - 40px)); margin: 28px auto 40px; }
+.student-banner { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border: 1px solid #252d40; border-radius: 14px; background: #0c1323; color: #cbd4e6; font-size: 13px; line-height: 1.6; }
+.student-banner p { margin: 0; }
+.banner-dot { flex: 0 0 auto; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: #9289ff; }
+.dashboard-heading { margin: 28px 0 18px; }
+.dashboard-eyebrow { margin: 0 0 8px; color: #b7a5ff; font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+.dashboard-heading h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); }
+.dashboard-heading > p:last-child { margin: 8px 0 0; color: #9ba9c0; font-size: 13px; }
+.dashboard-module-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dashboard-module-card { min-height: 148px; display: flex; gap: 14px; padding: 20px; border: 1px solid #252d40; border-radius: 15px; background: #0c1323; color: inherit; text-decoration: none; transition: border-color 160ms ease, transform 160ms ease; }
+.dashboard-module-card:hover { transform: translateY(-2px); border-color: #6554d9; }
+.dashboard-module-icon { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: #211e47; color: #b9aaff; }
+.dashboard-module-copy { display: flex; flex-direction: column; gap: 8px; }
+.dashboard-module-copy strong { font-size: 15px; }
+.dashboard-module-copy small { color: #9ba9c0; font-size: 12px; line-height: 1.55; }
+@media (max-width: 800px) { .dashboard-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .dashboard-content { width: min(100% - 28px, 1080px); } .dashboard-module-grid { grid-template-columns: 1fr; } .dashboard-module-card { min-height: 120px; } }
