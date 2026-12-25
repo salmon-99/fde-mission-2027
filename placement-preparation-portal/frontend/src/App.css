@@ -1,0 +1,28 @@
+:root {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: #f4f6ff;
+  background: #050817;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body { min-width: 320px; min-height: 100vh; background: #050817; }
+button { font: inherit; }
+.student-layout { min-height: 100vh; color: #f4f6ff; background: #050817; }
+.student-topbar { height: 66px; padding: 0 4%; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; border-bottom: 1px solid #171d2d; }
+.student-brand { display: flex; align-items: center; gap: 9px; }
+.student-brand-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(140deg, #8b5cf6, #4f46e5); }
+.student-brand-dot { width: 8px; height: 8px; border: 1px solid #283248; border-radius: 50%; background: #11182b; }
+.student-role { justify-self: center; padding: 8px 15px; border-radius: 9px; background: #4c3ee4; font-size: 13px; font-weight: 700; }
+.student-account { justify-self: end; display: flex; align-items: center; }
+.student-sign-out { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 12px; border: 1px solid #5545e8; border-radius: 10px; background: #5545e8; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.student-sign-out:hover { filter: brightness(1.12); }
+.student-navigation { min-height: 48px; padding: 7px 4%; display: flex; align-items: center; gap: 5px; overflow-x: auto; border-bottom: 1px solid #1b2232; scrollbar-width: none; }
+.student-navigation::-webkit-scrollbar { display: none; }
+.student-nav-link { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; color: #c4cddd; background: #0c1221; font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.student-nav-link:hover { color: #fff; background: #182039; }
+.student-nav-link.active { color: #fff; background: #5041e5; }
+.student-page-content { min-width: 0; min-height: calc(100vh - 114px); }
+@media (max-width: 760px) { .student-topbar { height: 60px; padding: 0 14px; } .student-navigation { padding: 7px 12px; } }
+@media (max-width: 420px) { .student-sign-out { padding: 8px 9px; font-size: 11px; } }
