@@ -1,0 +1,34 @@
+.roadmap-page { width: min(1100px, calc(100% - 40px)); margin: 28px auto 40px; color: #f4f6ff; }
+.roadmap-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.roadmap-eyebrow { display: inline-flex; align-items: center; gap: 7px; color: #b7a5ff; font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+.roadmap-heading h1 { margin: 10px 0 6px; font-size: clamp(26px, 4vw, 36px); }
+.roadmap-heading p, .roadmap-message { color: #9ba9c0; font-size: 13px; }
+.roadmap-primary-button { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid #5948d9; border-radius: 10px; background: #5140d9; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.roadmap-overview { display: grid; grid-template-columns: auto 1fr minmax(100px, 32%); align-items: center; gap: 14px; padding: 17px; border: 1px solid #252d40; border-radius: 14px; background: #0c1323; }
+.roadmap-overview-icon, .roadmap-next-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 11px; background: #211e47; color: #b9aaff; }
+.roadmap-overview-copy { display: grid; gap: 3px; }
+.roadmap-overview-copy span, .roadmap-overview-copy small { color: #9ba9c0; font-size: 11px; }
+.roadmap-overview-copy strong { font-size: 21px; }
+.roadmap-progress-track { height: 8px; overflow: hidden; border-radius: 99px; background: #252d40; }
+.roadmap-progress-track span { display: block; height: 100%; border-radius: inherit; background: #8b78ff; }
+.roadmap-list { display: grid; gap: 12px; margin-top: 18px; }
+.roadmap-step { display: grid; grid-template-columns: 28px 1fr; align-items: stretch; gap: 10px; }
+.roadmap-step-marker { display: flex; justify-content: center; padding-top: 17px; color: #8f83ff; }
+.roadmap-step.completed .roadmap-step-marker { color: #5ee0b4; }
+.roadmap-step-card, .roadmap-empty { padding: 17px; border: 1px solid #252d40; border-radius: 13px; background: #0c1323; }
+.roadmap-step-topline, .roadmap-step-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.roadmap-step-number { color: #b9aaff; font-size: 10px; font-weight: 800; letter-spacing: .8px; }
+.roadmap-step-category, .roadmap-step-footer { color: #9ba9c0; font-size: 11px; }
+.roadmap-step-card h2 { margin: 10px 0 6px; font-size: 16px; }
+.roadmap-step-card p { margin: 0 0 12px; color: #9ba9c0; font-size: 12px; line-height: 1.55; }
+.roadmap-step-footer span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+.roadmap-step-status { color: #c5baff; }
+.roadmap-step.completed .roadmap-step-status { color: #5ee0b4; }
+.roadmap-empty { margin-top: 18px; text-align: center; color: #9ba9c0; }
+.roadmap-empty h2 { color: #fff; font-size: 16px; }
+.roadmap-next-card { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 17px; border: 1px solid #332c64; border-radius: 13px; background: #10132a; }
+.roadmap-next-card h2 { margin: 0 0 5px; font-size: 14px; }
+.roadmap-next-card p { margin: 0; color: #9ba9c0; font-size: 11px; }
+.roadmap-next-card > div:nth-child(2) { flex: 1; }
+.roadmap-next-card button { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 9px; background: #5140d9; color: white; cursor: pointer; }
+@media (max-width: 650px) { .roadmap-heading { align-items: flex-start; flex-direction: column; } .roadmap-overview { grid-template-columns: auto 1fr; } .roadmap-progress-track { grid-column: 1 / -1; } .roadmap-next-card { align-items: flex-start; } }
