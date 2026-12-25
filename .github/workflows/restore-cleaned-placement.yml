@@ -1,0 +1,111 @@
+name: Restore exact cleaned placement portal
+
+on:
+  push:
+    branches:
+      - placement-portal-cleanup
+    paths:
+      - 'placement-preparation-portal/source-archive/**'
+      - '.github/workflows/restore-cleaned-placement.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout cleanup branch
+        uses: actions/checkout@v4
+        with:
+          ref: placement-portal-cleanup
+          fetch-depth: 0
+
+      - name: Verify archive and recover the two-character transfer mismatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import io
+          import lzma
+          import pathlib
+          import tarfile
+          import sys
+
+          root = pathlib.Path("placement-preparation-portal/source-archive")
+          order = [
+              "01", "02", "03", "04", "05", "06",
+              "08", "09", "10", "11", "12", "13", "14"
+          ]
+          parts = [(root / f"part-{name}.b64").read_text().strip() for name in order]
+          damaged = (root / "part-07.b64").read_text().strip()
+
+          expected_sha = "f1947546212b8aee331f48b67390a33ea8480c3065dbbec872db0b4295ceb94e"
+          expected_files = 141
+
+          if len(damaged) != 10002:
+              raise SystemExit(f"Unexpected part-07 length: {len(damaged)}")
+          if any(len(part) != 10000 for part in parts[:-1]) or len(parts[-1]) != 3200:
+              raise SystemExit("One or more archive parts have an unexpected length")
+
+          # The transfer contains exactly two extra adjacent Base64 characters.
+          # Find their exact position by requiring the original archive SHA-256,
+          # then independently inspect the tar member list before extraction.
+          recovered = None
+          for offset in range(len(damaged) - 1):
+              candidate = damaged[:offset] + damaged[offset + 2:]
+              encoded = "".join(parts[:6]) + candidate + "".join(parts[6:])
+              try:
+                  compressed = base64.b64decode(encoded, validate=True)
+                  if not compressed.startswith(b"\xfd7zXZ\x00"):
+                      continue
+                  if hashlib.sha256(compressed).hexdigest() != expected_sha:
+                      continue
+                  raw = lzma.decompress(compressed)
+                  with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+                      members = archive.getmembers()
+                      names = [member.name for member in members]
+                      if len(members) != expected_files:
+                          continue
+                      if not all(name.startswith("placement-preparation-portal/") for name in names):
+                          continue
+                      if any(".." in pathlib.PurePosixPath(name).parts for name in names):
+                          continue
+                  recovered = compressed
+                  print(f"Archive verified; corrected the transfer at character offset {offset}.")
+                  break
+              except (ValueError, lzma.LZMAError, tarfile.TarError, EOFError):
+                  continue
+
+          if recovered is None:
+              raise SystemExit("Could not reconstruct the exact original archive. No project files were changed.")
+
+          pathlib.Path("/tmp/placement-preparation-portal.tar.xz").write_bytes(recovered)
+          print(f"SHA-256 verified: {expected_sha}")
+          PY
+
+      - name: Restore the exact project folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf placement-preparation-portal
+          tar -xJf /tmp/placement-preparation-portal.tar.xz -C .
+          test -f placement-preparation-portal/README.md
+          test -f placement-preparation-portal/frontend/package.json
+          test -f placement-preparation-portal/pom.xml
+          test ! -d placement-preparation-portal/source-archive
+          count=$(find placement-preparation-portal -type f | wc -l)
+          test "$count" -eq 141
+          echo "Restored and verified $count project files."
+
+      - name: Commit exact project files to the cleanup branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A placement-preparation-portal
+          git commit -m "[skip ci] Restore exact cleaned placement portal source"
+          git push origin HEAD:placement-portal-cleanup
