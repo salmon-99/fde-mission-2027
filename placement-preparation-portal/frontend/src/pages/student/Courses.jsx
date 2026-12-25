@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    ArrowRight,
     BookOpen,
-    CheckCircle2,
     Clock3,
     PlayCircle,
     Search,
@@ -12,30 +10,16 @@ import {
 
 import "./Courses.css";
 
-const filters = ["All Courses", "In Progress", "Completed"];
-const colors = ["purple", "green", "blue", "orange"];
-
-function getPercent(completed = 0, total = 0) {
-    return total > 0 ? Math.round((completed / total) * 100) : 0;
-}
+const filters = ["All Courses", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
 function normalizeCourse(course, index) {
     return {
         id: course.id ?? course._id ?? `course-${index}`,
-        title: course.title ?? course.name ?? "Untitled course",
+        title: course.title ?? "Untitled course",
         category: course.category ?? "General",
         description: course.description ?? "Course details are not available yet.",
-        completed: Number(course.completed ?? course.completedTopics ?? 0),
-        total: Number(
-            course.total ??
-            course.totalTopics ??
-            course.totalLessons ??
-            course.lessons?.length ??
-            0
-        ),
-        duration: course.duration ?? "Self-paced",
-        level: course.level ?? "All levels",
-        color: course.color ?? colors[index % colors.length],
+        instructorName: course.instructorName ?? "",
+        level: String(course.level ?? "BEGINNER").toUpperCase(),
     };
 }
 
@@ -89,31 +73,20 @@ export default function Courses() {
     }, []);
 
     const filteredCourses = useMemo(() => {
-        const searchValue = search.trim().toLowerCase();
+        const query = search.trim().toLowerCase();
 
         return courses.filter((course) => {
             const matchesSearch =
-                course.title.toLowerCase().includes(searchValue) ||
-                course.category.toLowerCase().includes(searchValue);
-            const progress = getPercent(course.completed, course.total);
-            const matchesFilter =
-                activeFilter === "All Courses" ||
-                (activeFilter === "In Progress" && progress > 0 && progress < 100) ||
-                (activeFilter === "Completed" && progress === 100);
+                course.title.toLowerCase().includes(query) ||
+                course.category.toLowerCase().includes(query) ||
+                course.description.toLowerCase().includes(query) ||
+                course.instructorName.toLowerCase().includes(query);
+            const matchesLevel =
+                activeFilter === "All Courses" || course.level === activeFilter;
 
-            return matchesSearch && matchesFilter;
+            return matchesSearch && matchesLevel;
         });
     }, [courses, search, activeFilter]);
-
-    const completedTopics = courses.reduce(
-        (total, course) => total + course.completed,
-        0
-    );
-    const totalTopics = courses.reduce(
-        (total, course) => total + course.total,
-        0
-    );
-    const overallProgress = getPercent(completedTopics, totalTopics);
 
     if (loading) {
         return (
@@ -127,12 +100,8 @@ export default function Courses() {
         return (
             <main className="courses-page">
                 <h1>Courses could not be loaded</h1>
-                <p>{error}</p>
-                <button
-                    className="courses-video-button"
-                    type="button"
-                    onClick={loadCourses}
-                >
+                <p role="alert">{error}</p>
+                <button className="courses-video-button" type="button" onClick={loadCourses}>
                     Try again
                 </button>
             </main>
@@ -147,8 +116,8 @@ export default function Courses() {
                         <Sparkles size={15} />
                         YOUR LEARNING SPACE
                     </span>
-                    <h1>My Courses</h1>
-                    <p>Keep learning and build the skills you need for placement.</p>
+                    <h1>Courses</h1>
+                    <p>Browse the courses published by your placement team.</p>
                 </div>
 
                 <button
@@ -161,22 +130,8 @@ export default function Courses() {
                 </button>
             </header>
 
-            <section className="courses-summary">
-                <div className="courses-summary-icon">
-                    <BookOpen size={21} />
-                </div>
-                <div className="courses-summary-copy">
-                    <span>Overall learning progress</span>
-                    <strong>{overallProgress}%</strong>
-                    <small>{completedTopics} of {totalTopics} topics completed</small>
-                </div>
-                <div className="courses-summary-track" aria-label={`${overallProgress}% complete`}>
-                    <span style={{ width: `${overallProgress}%` }} />
-                </div>
-            </section>
-
             <section className="courses-toolbar">
-                <div className="courses-filters" aria-label="Filter courses">
+                <div className="courses-filters" aria-label="Filter courses by level">
                     {filters.map((filter) => (
                         <button
                             key={filter}
@@ -184,7 +139,9 @@ export default function Courses() {
                             className={`courses-filter ${activeFilter === filter ? "active" : ""}`}
                             onClick={() => setActiveFilter(filter)}
                         >
-                            {filter}
+                            {filter === "All Courses"
+                                ? filter
+                                : filter.charAt(0) + filter.slice(1).toLowerCase()}
                         </button>
                     ))}
                 </div>
@@ -203,53 +160,42 @@ export default function Courses() {
 
             <section className="course-grid">
                 {filteredCourses.length > 0 ? (
-                    filteredCourses.map((course) => {
-                        const progress = getPercent(course.completed, course.total);
-                        const isComplete = progress === 100;
-
-                        return (
-                            <article className="course-card" key={course.id}>
-                                <div className={`course-card-icon ${course.color}`}>
-                                    <BookOpen size={21} />
-                                </div>
-                                <div className="course-card-topline">
-                                    <span className="course-category">{course.category}</span>
-                                    {isComplete && (
-                                        <span className="course-completed">
-                                            <CheckCircle2 size={13} />
-                                            Completed
-                                        </span>
-                                    )}
-                                </div>
-                                <h2>{course.title}</h2>
-                                <p className="course-description">{course.description}</p>
-                                <div className="course-meta">
-                                    <span><Clock3 size={14} />{course.duration}</span>
-                                    <span>{course.level}</span>
-                                </div>
-                                <div className="course-progress-label">
-                                    <span>{course.completed}/{course.total} topics</span>
-                                    <strong>{progress}%</strong>
-                                </div>
-                                <div className="course-progress-track" aria-label={`${progress}% complete`}>
-                                    <span className={course.color} style={{ width: `${progress}%` }} />
-                                </div>
-                                <button
-                                    className="course-continue-button"
-                                    type="button"
-                                    onClick={() => navigate("/student/videos")}
-                                >
-                                    {isComplete ? "Review Course" : "Continue Learning"}
-                                    <ArrowRight size={16} />
-                                </button>
-                            </article>
-                        );
-                    })
+                    filteredCourses.map((course) => (
+                        <article className="course-card" key={course.id}>
+                            <div className="course-card-icon">
+                                <BookOpen size={21} />
+                            </div>
+                            <div className="course-card-topline">
+                                <span className="course-category">{course.category}</span>
+                                <span className="course-level">{course.level}</span>
+                            </div>
+                            <h2>{course.title}</h2>
+                            <p className="course-description">{course.description}</p>
+                            <div className="course-meta">
+                                <span><Clock3 size={14} />Self-paced</span>
+                                {course.instructorName && (
+                                    <span>Instructor: {course.instructorName}</span>
+                                )}
+                            </div>
+                            <button
+                                className="course-continue-button"
+                                type="button"
+                                onClick={() => navigate("/student/videos")}
+                            >
+                                View Video Lessons
+                                <PlayCircle size={15} />
+                            </button>
+                        </article>
+                    ))
                 ) : (
                     <div className="courses-empty">
                         <BookOpen size={25} />
                         <h2>No courses found</h2>
-                        <p>Try a different search or select another course filter.</p>
+                        <p>
+                            {courses.length
+                                ? "Try another search or select a different course level."
+                                : "No published courses are available yet."}
+                        </p>
                         <button
                             className="course-continue-button"
                             type="button"
