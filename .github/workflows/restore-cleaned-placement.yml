@@ -73,7 +73,7 @@ jobs:
               file_count = sum(member.isfile() for member in members)
               if file_count != 141:
                   raise SystemExit(f"Expected 141 project files, found {file_count}")
-              if not all(name.startswith("placement-preparation-portal/") for name in names):
+              if not all(name == "placement-preparation-portal" or name.startswith("placement-preparation-portal/") for name in names):
                   raise SystemExit("Unexpected archive root")
               if any(".." in pathlib.PurePosixPath(name).parts for name in names):
                   raise SystemExit("Unsafe parent-directory traversal in archive")
