@@ -30,7 +30,7 @@ The following guides illustrate how to use some features concretely:
 * [Accessing Data with MongoDB](https://spring.io/guides/gs/accessing-data-mongodb/)
 * [Validation](https://spring.io/guides/gs/validating-form-input/)
 * [Using WebSocket to build an interactive web application](https://spring.io/guides/gs/messaging-stomp-websocket/)
-* [Building a RESTful Web Service with Spring Boot Actuator/](https://spring.io/guides/gs/actuator-service/)
+* [Building a RESTful Web Service with Spring Boot Actuator](https://spring.io/guides/gs/actuator-service/)
 
 ### Maven Parent overrides
 
