@@ -37,41 +37,40 @@ jobs:
           order = ["01", "02", "03", "04", "05", "06",
                    "08", "09", "10", "11", "12", "13", "14"]
           parts = [(root / f"part-{name}.b64").read_text().strip() for name in order]
-          damaged = (root / "part-07.b64").read_text().strip()
+          segment7 = (
+              (root / "part-07a.b64").read_text().strip()
+              + (root / "part-07b.b64").read_text().strip()
+              + (root / "part-07-tail.b64").read_text().strip()
+          )
 
-          if len(damaged) != 10002:
-              raise SystemExit(f"Unexpected part-07 length: {len(damaged)}")
+          if len(segment7) != 10000:
+              raise SystemExit(f"Unexpected reconstructed part-07 length: {len(segment7)}")
           if any(len(part) != 10000 for part in parts[:-1]) or len(parts[-1]) != 3200:
               raise SystemExit("Unexpected archive part length")
 
-          recovered = None
-          for offset in range(len(damaged) - 1):
-              candidate = damaged[:offset] + damaged[offset + 2:]
-              encoded = "".join(parts[:6]) + candidate + "".join(parts[6:])
-              try:
-                  compressed = base64.b64decode(encoded, validate=True)
-                  if not compressed.startswith(b"\xfd7zXZ\x00"):
-                      continue
-                  raw = lzma.decompress(compressed)
-                  with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
-                      members = archive.getmembers()
-                      names = [member.name for member in members]
-                      if len(members) != 141:
-                          continue
-                      if not all(name.startswith("placement-preparation-portal/") for name in names):
-                          continue
-                      if any(".." in pathlib.PurePosixPath(name).parts for name in names):
-                          continue
-                  recovered = compressed
-                  print(f"Archive integrity verified; repaired two extra characters at offset {offset}.")
-                  print("Archive SHA-256:", hashlib.sha256(compressed).hexdigest())
-                  break
-              except (ValueError, lzma.LZMAError, tarfile.TarError, EOFError):
-                  continue
+          encoded = "".join(parts[:6]) + segment7 + "".join(parts[6:])
+          compressed = base64.b64decode(encoded, validate=True)
+          digest = hashlib.sha256(compressed).hexdigest()
+          expected = "f1947546212b8aee331f48b67390a33ea8480c3065dbbec872db0b4295ceb94e"
+          if digest != expected:
+              raise SystemExit(f"Archive SHA-256 mismatch: {digest}")
+          if not compressed.startswith(b"\xfd7zXZ\x00"):
+              raise SystemExit("Archive does not have the expected XZ header")
 
-          if recovered is None:
-              raise SystemExit("Archive could not be verified. No project files were changed.")
-          pathlib.Path("/tmp/placement-preparation-portal.tar.xz").write_bytes(recovered)
+          raw = lzma.decompress(compressed)
+          with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+              members = archive.getmembers()
+              names = [member.name for member in members]
+              if len(members) != 141:
+                  raise SystemExit(f"Expected 141 archive entries, found {len(members)}")
+              if not all(name.startswith("placement-preparation-portal/") for name in names):
+                  raise SystemExit("Unexpected archive root")
+              if any(".." in pathlib.PurePosixPath(name).parts for name in names):
+                  raise SystemExit("Unsafe parent-directory traversal in archive")
+
+          print(f"Archive SHA-256 verified: {digest}")
+          print(f"Archive integrity verified: {len(members)} entries.")
+          pathlib.Path("/tmp/placement-preparation-portal.tar.xz").write_bytes(compressed)
           PY
 
       - name: Restore the exact project folder
