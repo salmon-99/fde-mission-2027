@@ -35,20 +35,26 @@ jobs:
 
           root = pathlib.Path("placement-preparation-portal/source-archive")
           order = ["01", "02", "03", "04", "05", "06",
-                   "08", "09", "10", "11", "12", "13", "14"]
+                   "08", "09", "11", "12", "13", "14"]
           parts = [(root / f"part-{name}.b64").read_text().strip() for name in order]
           segment7 = (
               (root / "part-07a.b64").read_text().strip()
               + (root / "part-07b.b64").read_text().strip()
               + "".join((root / f"part-07-tail-{i:02d}.b64").read_text().strip() for i in range(1, 6))
           )
+          segment10 = "".join(
+              (root / f"part-10-frag-{i:02d}.b64").read_text().strip()
+              for i in range(1, 11)
+          )
 
           if len(segment7) != 10000:
               raise SystemExit(f"Unexpected reconstructed part-07 length: {len(segment7)}")
+          if len(segment10) != 10000:
+              raise SystemExit(f"Unexpected reconstructed part-10 length: {len(segment10)}")
           if any(len(part) != 10000 for part in parts[:-1]) or len(parts[-1]) != 3200:
               raise SystemExit("Unexpected archive part length")
 
-          encoded = "".join(parts[:6]) + segment7 + "".join(parts[6:])
+          encoded = "".join(parts[:6]) + segment7 + "".join(parts[6:8]) + segment10 + "".join(parts[8:])
           compressed = base64.b64decode(encoded, validate=True)
           digest = hashlib.sha256(compressed).hexdigest()
           expected = "f1947546212b8aee331f48b67390a33ea8480c3065dbbec872db0b4295ceb94e"
