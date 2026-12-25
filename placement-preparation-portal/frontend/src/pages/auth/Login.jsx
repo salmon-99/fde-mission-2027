@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { GraduationCap, LockKeyhole, Mail } from "lucide-react";
 import "./login.css";
 import api from "../../api/axiosClient";
-import studentService from "../../api/studentService";
 
 export default function Login() {
     const navigate = useNavigate();
@@ -57,24 +56,9 @@ export default function Login() {
                 JSON.stringify({ ...user, role })
             );
 
-            let attendanceNotice = "";
-
-            if (role === "STUDENT") {
-                try {
-                    await studentService.markAttendanceAtLogin();
-                } catch (attendanceError) {
-                    attendanceNotice =
-                        attendanceError.response?.data?.message ||
-                        "Login succeeded, but attendance could not be marked.";
-                }
-            }
-
             navigate(
                 role === "ADMIN" ? "/admin/dashboard" : "/student/dashboard",
-                {
-                    replace: true,
-                    state: { attendanceNotice },
-                }
+                { replace: true }
             );
         } catch (loginError) {
             setError(
