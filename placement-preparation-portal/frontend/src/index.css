@@ -1,0 +1,26 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    width: 100%;
+    min-width: 320px;
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    display: block;
+    min-height: 100vh;
+    font-family: "DM Sans", Arial, sans-serif;
+}
+
+#root {
+    max-width: none;
+    padding: 0;
+    text-align: left;
+}
