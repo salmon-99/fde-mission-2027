@@ -90,7 +90,7 @@ jobs:
           rm -rf placement-preparation-portal
           tar -xJf /tmp/placement-preparation-portal.tar.xz -C .
           test -f placement-preparation-portal/CLEANUP_NOTES.md
-test -f placement-preparation-portal/frontend/README.md
+          test -f placement-preparation-portal/frontend/README.md
           test -f placement-preparation-portal/frontend/package.json
           test -f placement-preparation-portal/pom.xml
           test ! -d placement-preparation-portal/source-archive
