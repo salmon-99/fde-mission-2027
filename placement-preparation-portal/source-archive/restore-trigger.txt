@@ -1,0 +1,1 @@
+Trigger verified archive restore after fragment repair.
