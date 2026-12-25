@@ -57,10 +57,13 @@ The default local configuration connects to MySQL and MongoDB on localhost. Set 
 - `MONGO_URI`
 - `JWT_SECRET`, `JWT_EXPIRATION`
 - `FRONTEND_URLS`
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional initial admin account)
 
-`JWT_SECRET` must be a base64-encoded value containing at least 32 bytes. The default key is for local development only. Set a unique secret in deployments and keep it out of source control.
+`JWT_SECRET` must be base64-encoded and contain at least 32 bytes. The default key is for local development only. Set a unique secret in deployments and keep it out of source control.
 
-For production, activate the `prod` Spring profile and provide all required database, JWT, and frontend-origin environment variables.
+To create an administrator on a fresh database, provide both `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The password must contain at least 12 characters. If either value is omitted, no administrator is created. An existing account with that email is not overwritten.
+
+For production, activate the `prod` Spring profile and provide all required database, JWT, frontend-origin, and optional admin-bootstrap environment variables.
 
 ## Build and test
 
@@ -68,4 +71,4 @@ Run `npm run lint` and `npm run build` inside `frontend/`.
 
 Run `mvn test` from the project root after configuring the databases.
 
-The source upload has not yet been validated with a complete frontend or backend build in this environment.
+The uploaded branch has not yet been validated with a complete frontend or backend build in this environment.
