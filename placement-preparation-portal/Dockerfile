@@ -8,7 +8,7 @@ RUN mvn -B -DskipTests dependency:go-offline
 COPY src ./src
 RUN mvn -B clean package -DskipTests
 
-# Stage 2: Run the application as a non-root user
+# Stage 2: Run on a slim JRE image
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 

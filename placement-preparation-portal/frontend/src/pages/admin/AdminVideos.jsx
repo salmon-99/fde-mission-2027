@@ -24,15 +24,24 @@ export default function AdminVideos() {
             setVideos(response.data);
             setError("");
         } catch (err) {
-            setError(err.response?.status === 403 ? "This page requires an admin account." : "Could not load videos.");
+            setError(
+                err.response?.status === 403
+                    ? "This page requires an admin account."
+                    : "Could not load videos."
+            );
         }
     }
 
-    useEffect(() => { loadVideos(); }, []);
+    useEffect(() => {
+        loadVideos();
+    }, []);
 
     function updateField(event) {
         const { name, value, type, checked } = event.target;
-        setForm((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
+        setForm((current) => ({
+            ...current,
+            [name]: type === "checkbox" ? checked : value,
+        }));
     }
 
     async function handleSubmit(event) {
@@ -40,10 +49,14 @@ export default function AdminVideos() {
         setLoading(true);
         setError("");
         setMessage("");
+
         const payload = {
             ...form,
-            durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
+            durationMinutes: form.durationMinutes
+                ? Number(form.durationMinutes)
+                : null,
         };
+
         try {
             if (editingId) {
                 await api.put(`/admin/videos/${editingId}`, payload);
@@ -52,11 +65,15 @@ export default function AdminVideos() {
                 await api.post("/admin/videos", payload);
                 setMessage("Video created.");
             }
+
             setForm(emptyForm);
             setEditingId(null);
             await loadVideos();
         } catch (err) {
-            setError(err.response?.data?.message || "Could not save the video. Check the form and your admin access.");
+            setError(
+                err.response?.data?.message ||
+                "Could not save the video. Check the form and your admin access."
+            );
         } finally {
             setLoading(false);
         }
@@ -78,6 +95,7 @@ export default function AdminVideos() {
 
     async function deleteVideo(videoId) {
         if (!window.confirm("Delete this video?")) return;
+
         try {
             await api.delete(`/admin/videos/${videoId}`);
             setMessage("Video deleted.");
@@ -95,35 +113,98 @@ export default function AdminVideos() {
     }
 
     return (
-        <main className="admin-form-page">
+        <main>
             <h1>Manage Video Lessons</h1>
-            <form onSubmit={handleSubmit} className="admin-form">
+
+            <form onSubmit={handleSubmit}>
                 <label htmlFor="title">Title</label>
-                <input id="title" name="title" value={form.title} onChange={updateField} maxLength={150} required />
+                <input
+                    id="title"
+                    name="title"
+                    value={form.title}
+                    onChange={updateField}
+                    maxLength={150}
+                    required
+                />
+
                 <label htmlFor="description">Description</label>
-                <textarea id="description" name="description" value={form.description} onChange={updateField} maxLength={2000} />
+                <textarea
+                    id="description"
+                    name="description"
+                    value={form.description}
+                    onChange={updateField}
+                    maxLength={2000}
+                />
+
                 <label htmlFor="videoUrl">Video URL</label>
-                <input id="videoUrl" name="videoUrl" type="url" value={form.videoUrl} onChange={updateField} maxLength={1000} required />
+                <input
+                    id="videoUrl"
+                    name="videoUrl"
+                    type="url"
+                    value={form.videoUrl}
+                    onChange={updateField}
+                    maxLength={1000}
+                    required
+                />
+
                 <label htmlFor="category">Category</label>
-                <input id="category" name="category" value={form.category} onChange={updateField} maxLength={100} />
+                <input
+                    id="category"
+                    name="category"
+                    value={form.category}
+                    onChange={updateField}
+                    maxLength={100}
+                />
+
                 <label htmlFor="durationMinutes">Duration in minutes</label>
-                <input id="durationMinutes" name="durationMinutes" type="number" min="1" max="1440" value={form.durationMinutes} onChange={updateField} />
-                <label className="admin-checkbox"><input name="published" type="checkbox" checked={form.published} onChange={updateField} /> Publish for students</label>
-                {error && <p role="alert" className="form-error">{error}</p>}
-                {message && <p className="form-success">{message}</p>}
-                <button type="submit" disabled={loading}>{loading ? "Saving…" : editingId ? "Save changes" : "Create video"}</button>
-                {editingId && <button type="button" onClick={cancelEditing}>Cancel edit</button>}
+                <input
+                    id="durationMinutes"
+                    name="durationMinutes"
+                    type="number"
+                    min="1"
+                    max="1440"
+                    value={form.durationMinutes}
+                    onChange={updateField}
+                />
+
+                <label>
+                    <input
+                        name="published"
+                        type="checkbox"
+                        checked={form.published}
+                        onChange={updateField}
+                    />
+                    Publish for students
+                </label>
+
+                {error && <p role="alert">{error}</p>}
+                {message && <p>{message}</p>}
+
+                <button type="submit" disabled={loading}>
+                    {loading ? "Saving…" : editingId ? "Save changes" : "Create video"}
+                </button>
+
+                {editingId && (
+                    <button type="button" onClick={cancelEditing}>
+                        Cancel edit
+                    </button>
+                )}
             </form>
+
             <h2>Existing videos</h2>
-            <div className="admin-record-list">
-                {videos.map((video) => (
-                    <article key={video.id}>
-                        <div><h3>{video.title}</h3><p>{video.category || "Uncategorized"} · {video.published ? "Published" : "Draft"}</p></div>
-                        <button type="button" onClick={() => startEditing(video)}>Edit</button>
-                        <button type="button" onClick={() => deleteVideo(video.id)}>Delete</button>
-                    </article>
-                ))}
-            </div>
+
+            {videos.map((video) => (
+                <article key={video.id}>
+                    <h3>{video.title}</h3>
+                    <p>{video.category || "Uncategorized"} · {video.published ? "Published" : "Draft"}</p>
+                    <button type="button" onClick={() => startEditing(video)}>
+                        Edit
+                    </button>
+                    <button type="button" onClick={() => deleteVideo(video.id)}>
+                        Delete
+                    </button>
+                </article>
+            ))}
         </main>
     );
 }

@@ -51,7 +51,10 @@ public class JwtService {
         return generateToken(userDetails.getUsername());
     }
 
-    public String generateToken(Map<String, Object> extraClaims, String email) {
+    public String generateToken(
+            Map<String, Object> extraClaims,
+            String email) {
+
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Email is required");
         }
@@ -83,6 +86,7 @@ public class JwtService {
     public <T> T extractClaim(
             String token,
             Function<Claims, T> claimsResolver) {
+
         Claims claims = extractAllClaims(token);
         return claimsResolver.apply(claims);
     }
@@ -123,7 +127,10 @@ public class JwtService {
         }
     }
 
-    public boolean isTokenValid(String token, UserDetails userDetails) {
+    public boolean isTokenValid(
+            String token,
+            UserDetails userDetails) {
+
         if (userDetails == null) {
             return false;
         }

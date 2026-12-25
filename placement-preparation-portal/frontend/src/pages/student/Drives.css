@@ -78,7 +78,9 @@
     padding: 22px;
     border: 1px solid #252d41;
     border-radius: 16px;
-    background: radial-gradient(circle at top right, rgb(104 76 224 / 10%), transparent 35%), #101625;
+    background:
+            radial-gradient(circle at top right, rgb(104 76 224 / 10%), transparent 35%),
+            #101625;
     transition: border-color 160ms ease, transform 160ms ease;
 }
 

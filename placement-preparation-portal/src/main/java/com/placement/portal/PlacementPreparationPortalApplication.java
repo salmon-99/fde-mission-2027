@@ -6,7 +6,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class PlacementPreparationPortalApplication {
 
-    public static void main(String[] args) {
-        SpringApplication.run(PlacementPreparationPortalApplication.class, args);
-    }
+	public static void main(String[] args) {
+		SpringApplication.run(
+				PlacementPreparationPortalApplication.class,
+				args
+		);
+	}
 }

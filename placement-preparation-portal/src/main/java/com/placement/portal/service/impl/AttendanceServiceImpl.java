@@ -1,3 +1,4 @@
+
 package com.placement.portal.service.impl;
 
 import com.placement.portal.dto.AttendanceResponse;
@@ -37,31 +38,38 @@ public class AttendanceServiceImpl implements AttendanceService {
     public AttendanceResponse recordAttendance(MarkAttendanceRequest request) {
         if (request == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Attendance request is required"
+                    HttpStatus.BAD_REQUEST,
+                    "Attendance request is required"
             );
         }
 
-        String email = request.getStudentEmail().trim().toLowerCase(Locale.ROOT);
+        String email = request.getStudentEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
         User student = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Student was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Student was not found"
                 ));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Attendance can only be recorded for a student"
+                    HttpStatus.BAD_REQUEST,
+                    "Attendance can only be recorded for a student"
             );
         }
 
         if (student.getStatus() != AccountStatus.ACTIVE) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Student account is not active"
+                    HttpStatus.BAD_REQUEST,
+                    "Student account is not active"
             );
         }
 
         if (attendanceRepository.existsByStudent_IdAndAttendanceDate(
-                student.getId(), request.getAttendanceDate())) {
+                student.getId(),
+                request.getAttendanceDate())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Attendance is already recorded for this student and date"
@@ -84,9 +92,11 @@ public class AttendanceServiceImpl implements AttendanceService {
             LocalDate from,
             LocalDate to) {
 
-        User student = userRepository.findByEmailIgnoreCase(studentEmail.trim())
+        User student = userRepository
+                .findByEmailIgnoreCase(studentEmail.trim())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Student was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Student was not found"
                 ));
 
         if ((from == null) != (to == null)) {
@@ -97,6 +107,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         List<Attendance> records;
+
         if (from == null) {
             records = attendanceRepository
                     .findByStudent_IdOrderByAttendanceDateDesc(student.getId());
@@ -107,13 +118,18 @@ public class AttendanceServiceImpl implements AttendanceService {
                         "'from' date must not be after 'to' date"
                 );
             }
+
             records = attendanceRepository
                     .findByStudent_IdAndAttendanceDateBetweenOrderByAttendanceDateDesc(
-                            student.getId(), from, to
+                            student.getId(),
+                            from,
+                            to
                     );
         }
 
-        return records.stream().map(this::toResponse).toList();
+        return records.stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
@@ -121,7 +137,8 @@ public class AttendanceServiceImpl implements AttendanceService {
     public List<AttendanceResponse> getAttendanceForDate(LocalDate date) {
         if (date == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Attendance date is required"
+                    HttpStatus.BAD_REQUEST,
+                    "Attendance date is required"
             );
         }
 

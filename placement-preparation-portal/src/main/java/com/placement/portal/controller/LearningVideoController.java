@@ -30,11 +30,15 @@ public class LearningVideoController {
             @RequestParam(required = false) String search) {
 
         if (search != null && !search.isBlank()) {
-            return ResponseEntity.ok(videoService.searchPublishedVideos(search));
+            return ResponseEntity.ok(
+                    videoService.searchPublishedVideos(search)
+            );
         }
 
         if (category != null && !category.isBlank()) {
-            return ResponseEntity.ok(videoService.getPublishedVideosByCategory(category));
+            return ResponseEntity.ok(
+                    videoService.getPublishedVideosByCategory(category)
+            );
         }
 
         return ResponseEntity.ok(videoService.getPublishedVideos());
@@ -61,7 +65,9 @@ public class LearningVideoController {
             @PathVariable Long videoId,
             @Valid @RequestBody LearningVideoRequest request) {
 
-        return ResponseEntity.ok(videoService.updateVideo(videoId, request));
+        return ResponseEntity.ok(
+                videoService.updateVideo(videoId, request)
+        );
     }
 
     @DeleteMapping("/admin/videos/{videoId}")

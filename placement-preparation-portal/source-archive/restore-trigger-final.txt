@@ -1,1 +1,0 @@
-Run the final full-archive integrity check.

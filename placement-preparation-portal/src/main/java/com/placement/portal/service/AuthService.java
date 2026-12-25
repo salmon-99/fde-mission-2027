@@ -6,6 +6,8 @@ import com.placement.portal.dto.RegisterRequest;
 import com.placement.portal.dto.UserResponse;
 
 public interface AuthService {
+
     UserResponse register(RegisterRequest request);
+
     AuthResponse login(LoginRequest request);
 }

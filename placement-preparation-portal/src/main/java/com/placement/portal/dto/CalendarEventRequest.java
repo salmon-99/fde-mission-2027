@@ -1,3 +1,4 @@
+
 package com.placement.portal.dto;
 
 import com.placement.portal.enums.CalendarEventType;

@@ -30,11 +30,15 @@ public class CourseController {
             @RequestParam(required = false) String search) {
 
         if (search != null && !search.isBlank()) {
-            return ResponseEntity.ok(courseService.searchPublishedCourses(search));
+            return ResponseEntity.ok(
+                    courseService.searchPublishedCourses(search)
+            );
         }
 
         if (category != null && !category.isBlank()) {
-            return ResponseEntity.ok(courseService.getPublishedCoursesByCategory(category));
+            return ResponseEntity.ok(
+                    courseService.getPublishedCoursesByCategory(category)
+            );
         }
 
         return ResponseEntity.ok(courseService.getPublishedCourses());
@@ -61,7 +65,9 @@ public class CourseController {
             @PathVariable Long courseId,
             @Valid @RequestBody CourseRequest request) {
 
-        return ResponseEntity.ok(courseService.updateCourse(courseId, request));
+        return ResponseEntity.ok(
+                courseService.updateCourse(courseId, request)
+        );
     }
 
     @DeleteMapping("/admin/courses/{courseId}")

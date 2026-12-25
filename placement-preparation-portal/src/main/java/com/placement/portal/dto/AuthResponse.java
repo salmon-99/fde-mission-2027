@@ -18,6 +18,8 @@ public class AuthResponse {
     @Builder.Default
     private String tokenType = "Bearer";
 
+    /** Token lifetime in seconds. */
     private long expiresIn;
+
     private UserResponse user;
 }

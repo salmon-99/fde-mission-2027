@@ -1,3 +1,4 @@
+
 package com.placement.portal.dto;
 
 import jakarta.validation.constraints.*;
@@ -18,10 +19,17 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 72, message = "Password must contain 8 to 72 characters")
+    @Size(
+            min = 8,
+            max = 72,
+            message = "Password must contain 8 to 72 characters"
+    )
     private String password;
 
     @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^[6-9][0-9]{9}$", message = "Enter a valid Indian mobile number")
+    @Pattern(
+            regexp = "^[6-9][0-9]{9}$",
+            message = "Enter a valid Indian mobile number"
+    )
     private String phone;
 }

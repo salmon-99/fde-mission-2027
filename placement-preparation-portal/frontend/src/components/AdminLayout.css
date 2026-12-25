@@ -68,13 +68,18 @@
     justify-content: center;
     gap: 7px;
     padding: 0 11px;
-    border: 1px solid #5545e8;
+    border: 1px solid #252d40;
     border-radius: 9px;
-    background: #5545e8;
+    background: #101625;
     color: #f4f6ff;
+    cursor: pointer;
+}
+
+.admin-logout {
+    border-color: #5545e8;
+    background: #5545e8;
     font-size: 12px;
     font-weight: 700;
-    cursor: pointer;
 }
 
 .admin-logout:hover {

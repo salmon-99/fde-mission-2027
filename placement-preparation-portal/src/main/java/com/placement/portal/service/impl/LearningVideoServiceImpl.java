@@ -27,8 +27,10 @@ public class LearningVideoServiceImpl implements LearningVideoService {
     @Override
     public LearningVideoResponse createVideo(LearningVideoRequest request) {
         validateRequest(request);
+
         LearningVideo video = new LearningVideo();
         copyRequestToEntity(request, video);
+
         return toResponse(videoRepository.save(video));
     }
 
@@ -36,41 +38,69 @@ public class LearningVideoServiceImpl implements LearningVideoService {
     @Transactional(readOnly = true)
     public List<LearningVideoResponse> getPublishedVideos() {
         return videoRepository.findByPublishedTrueOrderByCreatedAtDesc()
-                .stream().map(this::toResponse).toList();
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<LearningVideoResponse> getPublishedVideosByCategory(String category) {
-        if (category == null || category.isBlank()) return getPublishedVideos();
+    public List<LearningVideoResponse> getPublishedVideosByCategory(
+            String category) {
+
+        if (category == null || category.isBlank()) {
+            return getPublishedVideos();
+        }
+
         return videoRepository
-                .findByCategoryIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(category.trim())
-                .stream().map(this::toResponse).toList();
+                .findByCategoryIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(
+                        category.trim()
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LearningVideoResponse> searchPublishedVideos(String query) {
-        if (query == null || query.isBlank()) return getPublishedVideos();
+        if (query == null || query.isBlank()) {
+            return getPublishedVideos();
+        }
+
         return videoRepository
-                .findByTitleContainingIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(query.trim())
-                .stream().map(this::toResponse).toList();
+                .findByTitleContainingIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(
+                        query.trim()
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LearningVideoResponse> getAllVideos() {
-        return videoRepository.findAll().stream().map(this::toResponse).toList();
+        return videoRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
-    public LearningVideoResponse updateVideo(Long videoId, LearningVideoRequest request) {
+    public LearningVideoResponse updateVideo(
+            Long videoId,
+            LearningVideoRequest request) {
+
         validateRequest(request);
+
         LearningVideo video = videoRepository.findById(videoId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Video was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Video was not found"
                 ));
+
         copyRequestToEntity(request, video);
+
         return toResponse(videoRepository.save(video));
     }
 
@@ -78,27 +108,48 @@ public class LearningVideoServiceImpl implements LearningVideoService {
     public void deleteVideo(Long videoId) {
         LearningVideo video = videoRepository.findById(videoId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Video was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Video was not found"
                 ));
+
         videoRepository.delete(video);
     }
 
     private void validateRequest(LearningVideoRequest request) {
-        if (request == null
-                || request.getTitle() == null || request.getTitle().isBlank()
-                || request.getVideoUrl() == null || request.getVideoUrl().isBlank()) {
+        if (request == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Video title and URL are required"
+                    HttpStatus.BAD_REQUEST,
+                    "Video request is required"
+            );
+        }
+
+        if (request.getTitle() == null || request.getTitle().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Video title is required"
+            );
+        }
+
+        if (request.getVideoUrl() == null || request.getVideoUrl().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Video URL is required"
             );
         }
     }
 
-    private void copyRequestToEntity(LearningVideoRequest request, LearningVideo video) {
+    private void copyRequestToEntity(
+            LearningVideoRequest request,
+            LearningVideo video) {
+
         video.setTitle(request.getTitle().trim());
         video.setDescription(request.getDescription());
         video.setVideoUrl(request.getVideoUrl().trim());
-        video.setCategory(request.getCategory() == null
-                ? null : request.getCategory().trim().toLowerCase(Locale.ROOT));
+        video.setCategory(
+                request.getCategory() == null
+                        ? null
+                        : request.getCategory().trim().toLowerCase(Locale.ROOT)
+        );
         video.setDurationMinutes(request.getDurationMinutes());
         video.setPublished(Boolean.TRUE.equals(request.getPublished()));
     }

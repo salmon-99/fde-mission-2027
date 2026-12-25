@@ -80,7 +80,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     || !userDetails.isAccountNonLocked()
                     || !userDetails.isAccountNonExpired()
                     || !userDetails.isCredentialsNonExpired()
-                    || !jwtService.isTokenValid(jwt, userDetails.getUsername())) {
+                    || !jwtService.isTokenValid(
+                    jwt,
+                    userDetails.getUsername())) {
                 sendUnauthorizedResponse(response);
                 return;
             }
@@ -88,11 +90,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
-                                userDetails, null, userDetails.getAuthorities()
+                                userDetails,
+                                null,
+                                userDetails.getAuthorities()
                         );
 
                 authentication.setDetails(
-                        new WebAuthenticationDetailsSource().buildDetails(request)
+                        new WebAuthenticationDetailsSource()
+                                .buildDetails(request)
                 );
 
                 SecurityContext context =
@@ -111,10 +116,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private void sendUnauthorizedResponse(HttpServletResponse response)
-            throws IOException {
+    private void sendUnauthorizedResponse(
+            HttpServletResponse response) throws IOException {
 
         SecurityContextHolder.clearContext();
+
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         response.setContentType("application/json");

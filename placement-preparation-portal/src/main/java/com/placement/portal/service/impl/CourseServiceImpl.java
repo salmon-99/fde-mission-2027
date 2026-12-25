@@ -1,3 +1,4 @@
+
 package com.placement.portal.service.impl;
 
 import com.placement.portal.dto.CourseRequest;
@@ -27,8 +28,10 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public CourseResponse createCourse(CourseRequest request) {
         validateRequest(request);
+
         Course course = new Course();
         copyRequestToEntity(request, course);
+
         return toResponse(courseRepository.save(course));
     }
 
@@ -36,41 +39,67 @@ public class CourseServiceImpl implements CourseService {
     @Transactional(readOnly = true)
     public List<CourseResponse> getPublishedCourses() {
         return courseRepository.findByPublishedTrueOrderByCreatedAtDesc()
-                .stream().map(this::toResponse).toList();
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CourseResponse> getPublishedCoursesByCategory(String category) {
-        if (category == null || category.isBlank()) return getPublishedCourses();
+        if (category == null || category.isBlank()) {
+            return getPublishedCourses();
+        }
+
         return courseRepository
-                .findByCategoryIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(category.trim())
-                .stream().map(this::toResponse).toList();
+                .findByCategoryIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(
+                        category.trim()
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CourseResponse> searchPublishedCourses(String query) {
-        if (query == null || query.isBlank()) return getPublishedCourses();
+        if (query == null || query.isBlank()) {
+            return getPublishedCourses();
+        }
+
         return courseRepository
-                .findByTitleContainingIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(query.trim())
-                .stream().map(this::toResponse).toList();
+                .findByTitleContainingIgnoreCaseAndPublishedTrueOrderByCreatedAtDesc(
+                        query.trim()
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CourseResponse> getAllCourses() {
-        return courseRepository.findAll().stream().map(this::toResponse).toList();
+        return courseRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
-    public CourseResponse updateCourse(Long courseId, CourseRequest request) {
+    public CourseResponse updateCourse(
+            Long courseId,
+            CourseRequest request) {
+
         validateRequest(request);
+
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Course was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Course was not found"
                 ));
+
         copyRequestToEntity(request, course);
+
         return toResponse(courseRepository.save(course));
     }
 
@@ -78,24 +107,48 @@ public class CourseServiceImpl implements CourseService {
     public void deleteCourse(Long courseId) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Course was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Course was not found"
                 ));
+
         courseRepository.delete(course);
     }
 
     private void validateRequest(CourseRequest request) {
-        if (request == null
-                || request.getTitle() == null || request.getTitle().isBlank()
-                || request.getCategory() == null || request.getCategory().isBlank()
-                || request.getLevel() == null) {
+        if (request == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Course title, category, and level are required"
+                    "Course request is required"
+            );
+        }
+
+        if (request.getTitle() == null || request.getTitle().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Course title is required"
+            );
+        }
+
+        if (request.getCategory() == null
+                || request.getCategory().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Course category is required"
+            );
+        }
+
+        if (request.getLevel() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Course level is required"
             );
         }
     }
 
-    private void copyRequestToEntity(CourseRequest request, Course course) {
+    private void copyRequestToEntity(
+            CourseRequest request,
+            Course course) {
+
         course.setTitle(request.getTitle().trim());
         course.setDescription(request.getDescription());
         course.setCategory(request.getCategory().trim().toLowerCase(Locale.ROOT));

@@ -1,3 +1,4 @@
+
 package com.placement.portal.security;
 
 import com.placement.portal.entity.User;
@@ -17,28 +18,58 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
+    // ==========================================
+    // CONSTRUCTOR
+    // ==========================================
+
+    public CustomUserDetailsService(
+            UserRepository userRepository
+    ) {
         this.userRepository = userRepository;
     }
+
+    // ==========================================
+    // LOAD USER BY EMAIL
+    // ==========================================
 
     @Override
     public UserDetails loadUserByUsername(String email)
             throws UsernameNotFoundException {
 
         if (email == null || email.isBlank()) {
-            throw new UsernameNotFoundException("Invalid email or password");
+
+            throw new UsernameNotFoundException(
+                    "Invalid email or password"
+            );
         }
 
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = email
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        // FIND USER FROM MYSQL DATABASE
 
         User user = userRepository
                 .findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() ->
-                        new UsernameNotFoundException("Invalid email or password")
+                        new UsernameNotFoundException(
+                                "Invalid email or password"
+                        )
                 );
 
-        boolean isActive = user.getStatus() == AccountStatus.ACTIVE;
-        boolean isSuspended = user.getStatus() == AccountStatus.SUSPENDED;
+        // ==========================================
+        // CHECK ACCOUNT STATUS
+        // ==========================================
+
+        boolean isActive =
+                user.getStatus() == AccountStatus.ACTIVE;
+
+        boolean isSuspended =
+                user.getStatus() == AccountStatus.SUSPENDED;
+
+        // ==========================================
+        // BUILD SPRING SECURITY USER
+        // ==========================================
 
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())

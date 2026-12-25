@@ -1,26 +1,279 @@
-.admin-drives-page { width: min(1100px, calc(100% - 40px)); margin: 30px auto 48px; color: #f4f6ff; }
-.admin-drives-heading { margin-bottom: 22px; }
-.admin-drives-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #b7a5ff; font-size: 11px; font-weight: 800; letter-spacing: 1px; }
-.admin-drives-heading h1 { margin: 10px 0 6px; font-size: 30px; }
-.admin-drives-heading p, .admin-drives-message { color: #9ba9c0; font-size: 13px; }
-.admin-drives-error { padding: 12px; border: 1px solid #73334c; border-radius: 9px; color: #ff9bad; }
-.admin-drive-form-card, .admin-drive-list-card { margin-top: 16px; padding: 20px; border: 1px solid #252d40; border-radius: 14px; background: #0c1323; }
-.admin-drive-form-card h2, .admin-drive-list-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 15px; font-size: 17px; }
-.admin-drive-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.admin-drive-form label { display: grid; gap: 6px; color: #cbd4e6; font-size: 12px; }
-.admin-drive-form input, .admin-drive-form textarea { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #2b3449; border-radius: 8px; outline: none; background: #080e1b; color: #fff; font: inherit; font-size: 12px; }
-.admin-drive-form textarea { resize: vertical; }
-.admin-drive-wide { grid-column: 1 / -1; }
-.admin-drive-checkbox { display: flex !important; align-items: center; gap: 8px !important; }
-.admin-drive-checkbox input { width: auto; min-height: auto; }
-.admin-drive-submit, .admin-drive-action, .admin-drive-delete { padding: 9px 12px; border: 1px solid #5c4adf; border-radius: 8px; background: #5140d9; color: white; font-size: 11px; font-weight: 700; cursor: pointer; }
-.admin-drive-submit { justify-self: start; }
-.admin-drive-list { display: grid; gap: 10px; }
-.admin-drive-row { display: flex; align-items: center; gap: 10px; padding: 13px; border: 1px solid #252d40; border-radius: 10px; background: #090f1d; }
-.admin-drive-info { display: grid; flex: 1; gap: 5px; }
-.admin-drive-info strong { font-size: 13px; }
-.admin-drive-info span { color: #9ba9c0; font-size: 11px; }
-.admin-drive-status { color: #ff9bad; font-size: 10px; }
-.admin-drive-status.active { color: #5ee0b4; }
-.admin-drive-delete { display: grid; place-items: center; padding: 8px; border-color: #75344a; background: #3b1c2a; }
-@media (max-width: 700px) { .admin-drive-form { grid-template-columns: 1fr; } .admin-drive-wide { grid-column: auto; } .admin-drive-row { align-items: flex-start; flex-wrap: wrap; } .admin-drive-info { flex-basis: 100%; } }
+.admin-drives-page {
+    width: min(100% - 40px, 1180px);
+    margin: 0 auto;
+    padding: 36px 0 56px;
+    color: #f4f6ff;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+.admin-drives-heading {
+    margin-bottom: 24px;
+}
+
+.admin-drives-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #b7a5ff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+}
+
+.admin-drives-heading h1 {
+    margin: 12px 0 8px;
+    font-size: clamp(28px, 4vw, 38px);
+    letter-spacing: -0.7px;
+}
+
+.admin-drives-heading p {
+    margin: 0;
+    color: #a9b3ca;
+    font-size: 14px;
+}
+
+.admin-drives-error {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border: 1px solid rgb(244 63 104 / 35%);
+    border-radius: 10px;
+    background: rgb(244 63 104 / 9%);
+    color: #ff9bad;
+    font-size: 13px;
+}
+
+.admin-drive-form-card,
+.admin-drive-list-card {
+    margin-bottom: 20px;
+    padding: 22px;
+    border: 1px solid #252d41;
+    border-radius: 15px;
+    background: #101625;
+}
+
+.admin-drive-form-card h2,
+.admin-drive-list-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 18px;
+    color: #f4f6ff;
+    font-size: 17px;
+}
+
+.admin-drive-form-card h2 svg {
+    color: #b7a5ff;
+}
+
+.admin-drive-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.admin-drive-form label {
+    display: grid;
+    gap: 7px;
+    color: #d9dfed;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.admin-drive-form input,
+.admin-drive-form textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid #2a3348;
+    border-radius: 9px;
+    outline: none;
+    background: #0b1120;
+    color: #f4f6ff;
+    font: inherit;
+    font-size: 13px;
+}
+
+.admin-drive-form textarea {
+    min-height: 82px;
+    resize: vertical;
+}
+
+.admin-drive-form input:focus,
+.admin-drive-form textarea:focus {
+    border-color: #7660ed;
+    box-shadow: 0 0 0 3px rgb(118 96 237 / 13%);
+}
+
+.admin-drive-form input::placeholder,
+.admin-drive-form textarea::placeholder {
+    color: #77829a;
+}
+
+.admin-drive-wide {
+    grid-column: 1 / -1;
+}
+
+.admin-drive-form .admin-drive-checkbox {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 9px;
+    color: #a9b3ca;
+    font-weight: 500;
+}
+
+.admin-drive-checkbox input {
+    width: 16px;
+    min-height: 16px;
+    height: 16px;
+    accent-color: #6652ed;
+}
+
+.admin-drive-submit {
+    min-height: 42px;
+    justify-self: start;
+    padding: 0 17px;
+    border: 0;
+    border-radius: 9px;
+    background: linear-gradient(100deg, #5742e8, #7651ec);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-drive-submit:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.admin-drive-submit:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.admin-drive-list {
+    display: grid;
+    gap: 10px;
+}
+
+.admin-drive-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid #252d41;
+    border-radius: 10px;
+    background: #0b1120;
+}
+
+.admin-drive-info {
+    display: grid;
+    flex: 1;
+    gap: 5px;
+    min-width: 0;
+}
+
+.admin-drive-info strong {
+    overflow: hidden;
+    color: #e8ebf6;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-drive-info span {
+    color: #8995ad;
+    font-size: 11px;
+}
+
+.admin-drive-status {
+    padding: 5px 9px;
+    border: 1px solid #42485a;
+    border-radius: 999px;
+    color: #a9b3ca;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.admin-drive-status.active {
+    border-color: rgb(41 201 158 / 25%);
+    background: rgb(41 201 158 / 9%);
+    color: #65dfbb;
+}
+
+.admin-drive-action,
+.admin-drive-delete {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #303950;
+    border-radius: 8px;
+    background: #141b2c;
+    color: #dce2ef;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.admin-drive-action {
+    padding: 0 10px;
+}
+
+.admin-drive-action:hover {
+    border-color: #7660ed;
+    color: #c5b7ff;
+}
+
+.admin-drive-delete {
+    width: 34px;
+    color: #ff9bad;
+}
+
+.admin-drive-delete:hover {
+    border-color: rgb(244 63 104 / 45%);
+    background: rgb(244 63 104 / 10%);
+}
+
+.admin-drives-message {
+    margin: 0;
+    padding: 18px 0;
+    color: #a9b3ca;
+    font-size: 13px;
+}
+
+@media (max-width: 760px) {
+    .admin-drives-page {
+        width: min(100% - 28px, 1180px);
+        padding-top: 26px;
+    }
+
+    .admin-drive-row {
+        flex-wrap: wrap;
+    }
+
+    .admin-drive-info {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 520px) {
+    .admin-drive-form-card,
+    .admin-drive-list-card {
+        padding: 17px;
+    }
+
+    .admin-drive-form {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-drive-wide,
+    .admin-drive-form .admin-drive-checkbox {
+        grid-column: auto;
+    }
+
+    .admin-drive-action {
+        flex: 1;
+    }
+}

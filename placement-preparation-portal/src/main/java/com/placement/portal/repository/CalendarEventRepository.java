@@ -8,9 +8,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
-public interface CalendarEventRepository extends JpaRepository<CalendarEvent, Long> {
+public interface CalendarEventRepository
+        extends JpaRepository<CalendarEvent, Long> {
 
-    List<CalendarEvent> findByStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+    List<CalendarEvent>
+    findByStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
             LocalDateTime dayEnd,
             LocalDateTime dayStart
     );

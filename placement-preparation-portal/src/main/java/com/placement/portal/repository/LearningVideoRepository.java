@@ -7,7 +7,8 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface LearningVideoRepository extends JpaRepository<LearningVideo, Long> {
+public interface LearningVideoRepository
+        extends JpaRepository<LearningVideo, Long> {
 
     List<LearningVideo> findByPublishedTrueOrderByCreatedAtDesc();
 

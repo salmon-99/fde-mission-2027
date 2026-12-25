@@ -1,3 +1,4 @@
+
 package com.placement.portal.service.impl;
 
 import com.placement.portal.dto.CalendarEventRequest;
@@ -27,8 +28,10 @@ public class CalendarEventServiceImpl implements CalendarEventService {
     @Override
     public CalendarEventResponse createEvent(CalendarEventRequest request) {
         validateRequest(request);
+
         CalendarEvent event = new CalendarEvent();
         copyRequestToEntity(request, event);
+
         return toResponse(eventRepository.save(event));
     }
 
@@ -37,7 +40,8 @@ public class CalendarEventServiceImpl implements CalendarEventService {
     public List<CalendarEventResponse> getEventsForDay(LocalDate date) {
         if (date == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Calendar date is required"
+                    HttpStatus.BAD_REQUEST,
+                    "Calendar date is required"
             );
         }
 
@@ -46,7 +50,8 @@ public class CalendarEventServiceImpl implements CalendarEventService {
 
         return eventRepository
                 .findByStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
-                        nextDayStart, dayStart
+                        nextDayStart,
+                        dayStart
                 )
                 .stream()
                 .map(this::toResponse)
@@ -57,12 +62,17 @@ public class CalendarEventServiceImpl implements CalendarEventService {
     public CalendarEventResponse updateEvent(
             Long eventId,
             CalendarEventRequest request) {
+
         validateRequest(request);
+
         CalendarEvent event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Calendar event was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Calendar event was not found"
                 ));
+
         copyRequestToEntity(request, event);
+
         return toResponse(eventRepository.save(event));
     }
 
@@ -70,25 +80,32 @@ public class CalendarEventServiceImpl implements CalendarEventService {
     public void deleteEvent(Long eventId) {
         CalendarEvent event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Calendar event was not found"
+                        HttpStatus.NOT_FOUND,
+                        "Calendar event was not found"
                 ));
+
         eventRepository.delete(event);
     }
 
     private void validateRequest(CalendarEventRequest request) {
         if (request == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Calendar event request is required"
+                    HttpStatus.BAD_REQUEST,
+                    "Calendar event request is required"
             );
         }
+
         if (request.getStartsAt() == null || request.getEndsAt() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Start and end date/time are required"
+                    HttpStatus.BAD_REQUEST,
+                    "Start and end date/time are required"
             );
         }
+
         if (!request.getEndsAt().isAfter(request.getStartsAt())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Event end must be after its start"
+                    HttpStatus.BAD_REQUEST,
+                    "Event end must be after its start"
             );
         }
     }
@@ -96,6 +113,7 @@ public class CalendarEventServiceImpl implements CalendarEventService {
     private void copyRequestToEntity(
             CalendarEventRequest request,
             CalendarEvent event) {
+
         event.setTitle(request.getTitle().trim());
         event.setDescription(request.getDescription());
         event.setType(request.getType());

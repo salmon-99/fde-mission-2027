@@ -80,6 +80,7 @@ export default function AdminDrives() {
                 method: "POST",
                 body: JSON.stringify(form),
             });
+
             setForm(emptyForm);
             await loadDrives();
         } catch (err) {
@@ -103,6 +104,7 @@ export default function AdminDrives() {
 
     async function deleteDrive(id) {
         if (!window.confirm("Delete this placement drive?")) return;
+
         try {
             await request(`/api/admin/drives/${encodeURIComponent(id)}`, {
                 method: "DELETE",
@@ -117,10 +119,10 @@ export default function AdminDrives() {
         <main className="admin-drives-page">
             <header className="admin-drives-heading">
                 <div>
-                    <span className="admin-drives-eyebrow">
-                        <BriefcaseBusiness size={15} />
-                        PLACEMENT MANAGEMENT
-                    </span>
+          <span className="admin-drives-eyebrow">
+            <BriefcaseBusiness size={15} />
+            PLACEMENT MANAGEMENT
+          </span>
                     <h1>Manage Drives</h1>
                     <p>Add and manage placement opportunities for students.</p>
                 </div>
@@ -130,21 +132,81 @@ export default function AdminDrives() {
 
             <section className="admin-drive-form-card">
                 <h2><Plus size={18} /> Add a drive</h2>
+
                 <form className="admin-drive-form" onSubmit={handleSubmit}>
-                    <label>Company<input name="company" value={form.company} onChange={updateField} required /></label>
-                    <label>Role<input name="role" value={form.role} onChange={updateField} required /></label>
-                    <label>Package<input name="packageName" value={form.packageName} onChange={updateField} placeholder="e.g. 8 LPA" /></label>
-                    <label>Location<input name="location" value={form.location} onChange={updateField} /></label>
-                    <label>Deadline<input type="date" name="deadline" value={form.deadline} onChange={updateField} /></label>
-                    <label>Eligibility<input name="eligibility" value={form.eligibility} onChange={updateField} /></label>
-                    <label className="admin-drive-wide">Description<textarea name="description" value={form.description} onChange={updateField} rows="3" /></label>
-                    <label className="admin-drive-checkbox"><input type="checkbox" name="active" checked={form.active} onChange={updateField} /> Active and visible to students</label>
-                    <button className="admin-drive-submit" type="submit" disabled={saving}>{saving ? "Saving…" : "Add drive"}</button>
+                    <label>
+                        Company
+                        <input name="company" value={form.company} onChange={updateField} required />
+                    </label>
+
+                    <label>
+                        Role
+                        <input name="role" value={form.role} onChange={updateField} required />
+                    </label>
+
+                    <label>
+                        Package
+                        <input
+                            name="packageName"
+                            value={form.packageName}
+                            onChange={updateField}
+                            placeholder="e.g. 8 LPA"
+                        />
+                    </label>
+
+                    <label>
+                        Location
+                        <input name="location" value={form.location} onChange={updateField} />
+                    </label>
+
+                    <label>
+                        Deadline
+                        <input
+                            type="date"
+                            name="deadline"
+                            value={form.deadline}
+                            onChange={updateField}
+                        />
+                    </label>
+
+                    <label>
+                        Eligibility
+                        <input
+                            name="eligibility"
+                            value={form.eligibility}
+                            onChange={updateField}
+                        />
+                    </label>
+
+                    <label className="admin-drive-wide">
+                        Description
+                        <textarea
+                            name="description"
+                            value={form.description}
+                            onChange={updateField}
+                            rows="3"
+                        />
+                    </label>
+
+                    <label className="admin-drive-checkbox">
+                        <input
+                            type="checkbox"
+                            name="active"
+                            checked={form.active}
+                            onChange={updateField}
+                        />
+                        Active and visible to students
+                    </label>
+
+                    <button className="admin-drive-submit" type="submit" disabled={saving}>
+                        {saving ? "Saving…" : "Add drive"}
+                    </button>
                 </form>
             </section>
 
             <section className="admin-drive-list-card">
                 <h2>Placement drives</h2>
+
                 {loading ? (
                     <p className="admin-drives-message">Loading drives…</p>
                 ) : drives.length === 0 ? (
@@ -155,11 +217,32 @@ export default function AdminDrives() {
                             <article className="admin-drive-row" key={drive.id}>
                                 <div className="admin-drive-info">
                                     <strong>{drive.company} — {drive.role}</strong>
-                                    <span>{drive.packageName || "Package not set"} · {drive.location || "Location not set"}</span>
+                                    <span>
+                    {drive.packageName || "Package not set"} ·{" "}
+                                        {drive.location || "Location not set"}
+                  </span>
                                 </div>
-                                <span className={`admin-drive-status ${drive.active ? "active" : ""}`}>{drive.active ? "Active" : "Inactive"}</span>
-                                <button type="button" className="admin-drive-action" onClick={() => toggleDrive(drive)}>{drive.active ? "Deactivate" : "Activate"}</button>
-                                <button type="button" className="admin-drive-delete" aria-label={`Delete ${drive.company} drive`} onClick={() => deleteDrive(drive.id)}><Trash2 size={16} /></button>
+
+                                <span className={`admin-drive-status ${drive.active ? "active" : ""}`}>
+                  {drive.active ? "Active" : "Inactive"}
+                </span>
+
+                                <button
+                                    type="button"
+                                    className="admin-drive-action"
+                                    onClick={() => toggleDrive(drive)}
+                                >
+                                    {drive.active ? "Deactivate" : "Activate"}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className="admin-drive-delete"
+                                    aria-label={`Delete ${drive.company} drive`}
+                                    onClick={() => deleteDrive(drive.id)}
+                                >
+                                    <Trash2 size={16} />
+                                </button>
                             </article>
                         ))}
                     </div>

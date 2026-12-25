@@ -38,25 +38,58 @@ export default function AdminAttendance() {
     }
 
     return (
-        <main className="admin-form-page">
+        <main>
             <h1>Record Student Attendance</h1>
-            <form onSubmit={handleSubmit} className="admin-form">
+
+            <form onSubmit={handleSubmit}>
                 <label htmlFor="studentEmail">Student email</label>
-                <input id="studentEmail" name="studentEmail" type="email" value={form.studentEmail} onChange={updateField} required />
+                <input
+                    id="studentEmail"
+                    name="studentEmail"
+                    type="email"
+                    value={form.studentEmail}
+                    onChange={updateField}
+                    required
+                />
+
                 <label htmlFor="attendanceDate">Date</label>
-                <input id="attendanceDate" name="attendanceDate" type="date" value={form.attendanceDate} onChange={updateField} required />
+                <input
+                    id="attendanceDate"
+                    name="attendanceDate"
+                    type="date"
+                    value={form.attendanceDate}
+                    onChange={updateField}
+                    required
+                />
+
                 <label htmlFor="status">Status</label>
-                <select id="status" name="status" value={form.status} onChange={updateField}>
+                <select
+                    id="status"
+                    name="status"
+                    value={form.status}
+                    onChange={updateField}
+                >
                     <option value="PRESENT">Present</option>
                     <option value="ABSENT">Absent</option>
                     <option value="LATE">Late</option>
                     <option value="EXCUSED">Excused</option>
                 </select>
+
                 <label htmlFor="note">Note (optional)</label>
-                <textarea id="note" name="note" value={form.note} onChange={updateField} maxLength={500} />
-                {message && <p className="form-success">{message}</p>}
-                {error && <p role="alert" className="form-error">{error}</p>}
-                <button type="submit" disabled={loading}>{loading ? "Saving…" : "Record attendance"}</button>
+                <textarea
+                    id="note"
+                    name="note"
+                    value={form.note}
+                    onChange={updateField}
+                    maxLength={500}
+                />
+
+                {message && <p>{message}</p>}
+                {error && <p role="alert">{error}</p>}
+
+                <button type="submit" disabled={loading}>
+                    {loading ? "Saving…" : "Record attendance"}
+                </button>
             </form>
         </main>
     );

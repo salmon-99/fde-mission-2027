@@ -43,20 +43,34 @@ public class Drive {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+
     public String getCompany() { return company; }
     public void setCompany(String company) { this.company = company; }
+
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
     public String getPackageName() { return packageName; }
-    public void setPackageName(String packageName) { this.packageName = packageName; }
+    public void setPackageName(String packageName) {
+        this.packageName = packageName;
+    }
+
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
+
     public String getDeadline() { return deadline; }
     public void setDeadline(String deadline) { this.deadline = deadline; }
+
     public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
     public String getEligibility() { return eligibility; }
-    public void setEligibility(String eligibility) { this.eligibility = eligibility; }
+    public void setEligibility(String eligibility) {
+        this.eligibility = eligibility;
+    }
+
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
 }

@@ -1,3 +1,4 @@
+
 package com.placement.portal.entity;
 
 import com.placement.portal.enums.Role;
