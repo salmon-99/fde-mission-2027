@@ -42,9 +42,10 @@ jobs:
               + (root / "part-07b.b64").read_text().strip()
               + "".join((root / f"part-07-tail-{i:02d}.b64").read_text().strip() for i in range(1, 6))
           )
-          segment10 = "".join(
-              (root / f"part-10-frag-{i:02d}.b64").read_text().strip()
-              for i in range(1, 11)
+          segment10 = (
+              (root / "part-10-frag-01.b64").read_text().strip()
+              + "".join((root / f"part-10-frag-{i:02d}.b64").read_text().strip()
+                        for i in range(3, 11))
           )
 
           if len(segment7) != 10000:
