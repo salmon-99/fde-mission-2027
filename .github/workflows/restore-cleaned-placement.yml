@@ -68,8 +68,11 @@ jobs:
           with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
               members = archive.getmembers()
               names = [member.name for member in members]
-              if len(members) != 141:
-                  raise SystemExit(f"Expected 141 archive entries, found {len(members)}")
+              if len(members) != 456:
+                  raise SystemExit(f"Expected 456 tar entries, found {len(members)}")
+              file_count = sum(member.isfile() for member in members)
+              if file_count != 141:
+                  raise SystemExit(f"Expected 141 project files, found {file_count}")
               if not all(name.startswith("placement-preparation-portal/") for name in names):
                   raise SystemExit("Unexpected archive root")
               if any(".." in pathlib.PurePosixPath(name).parts for name in names):
