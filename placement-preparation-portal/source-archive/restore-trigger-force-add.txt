@@ -1,0 +1,1 @@
+Trigger restoration with force-add for ignored source files.
