@@ -170,7 +170,7 @@ function readinessProgress(track){
 }
 function readinessArt(id){
   const drawings={
-    dsa:'<path d="M26 80h148M100 26v30M100 56 58 82M100 56l42 26"/><circle cx="100" cy="25" r="12"/><circle cx="58" cy="82" r="11"/><circle cx="142" cy="82" r="11"/><circle cx="38" cy="113" r="9"/><circle cx="78" cy="113" r="9"/><circle cx="122" cy="113" r="9"/><circle cx="162" cy="113" r="9"/><text x="24" y="40">O(log n)</text>',
+    dsa:'<path d="M100 25 58 82 38 113M58 82l20 31M100 25l42 57-20 31M142 82l20 31"/><circle cx="100" cy="25" r="12"/><circle cx="58" cy="82" r="11"/><circle cx="142" cy="82" r="11"/><circle cx="38" cy="113" r="9"/><circle cx="78" cy="113" r="9"/><circle cx="122" cy="113" r="9"/><circle cx="162" cy="113" r="9"/>',
     aptitude:'<path d="M36 112h128M52 110V82h20v28M84 110V61h20v49M116 110V40h20v70"/><circle cx="152" cy="53" r="20"/><path d="M152 53V39M152 53l10 7"/>',
     corecs:'<ellipse cx="50" cy="43" rx="20" ry="8"/><path d="M30 43v45c0 10 40 10 40 0V43M30 65c0 10 40 10 40 0"/><rect x="92" y="38" width="47" height="47" rx="8"/><text x="105" y="66">OS</text><circle cx="162" cy="52" r="9"/><circle cx="146" cy="92" r="9"/><circle cx="174" cy="92" r="9"/><path d="m156 58-7 25m18-25 7 25m-7 9h-14"/>',
     system:'<rect x="18" y="45" width="42" height="28" rx="6"/><rect x="78" y="45" width="48" height="28" rx="6"/><rect x="145" y="22" width="38" height="24" rx="6"/><rect x="145" y="72" width="38" height="24" rx="6"/><path d="M60 59h18m48 0h12m-2 0V34h9m-9 25v27h9"/>',
@@ -192,18 +192,52 @@ function readinessCoach(){
   const next=ranked.find(function(item){return item.progress.pct<100;})||ranked[0];
   const nextTopic=next?next.track.topics.find(function(topic,i){return !state.readinessChecks?.[next.track.id+":"+i];}):null;
   const attempts=state.readinessAttempts||[];
-  const average=attempts.length?Math.round(attempts.reduce(function(total,item){return total+item.score;},0)/attempts.length):null;
   const weakest=attempts.length?attempts.slice().sort(function(a,b){return a.score-b.score;})[0]:null;
   const pending=Object.keys(state.readinessTasks||{}).flatMap(function(id){return (state.readinessTasks[id]||[]).map(function(task){return Object.assign({trackId:id},task);});}).filter(function(task){return !task.done;});
   const due=pending.filter(function(task){return task.due;}).sort(function(a,b){return a.due.localeCompare(b.due);})[0];
   const weekly=ranked.flatMap(function(item){return item.track.topics.map(function(topic,index){return {track:item.track,topic:topic,index:index};}).filter(function(entry){return !state.readinessChecks?.[entry.track.id+":"+entry.index];});}).slice(0,5);
-  return '<section class="readiness-coach"><div class="readiness-coach-head"><div><span class="readiness-coach-kicker">PERSONALIZED STUDY COACH</span><h2>Your next best steps</h2><p>Recommendations update as you complete topics and mock tests.</p></div><span class="readiness-coach-icon">✦</span></div><div class="readiness-coach-grid"><article><small>FOCUS TRACK</small><b>'+(next?esc(next.track.title):'No tracks available')+'</b><span>'+(nextTopic?'Next topic: '+esc(nextTopic.name):'All topics completed')+'</span>'+(next?'<button onclick="openReadinessPractice(\''+next.track.id+'\')">Start practice →</button>':'')+'</article><article><small>MOCK TEST INSIGHT</small><b>'+(average===null?'No attempts yet':'Average score: '+average+'%')+'</b><span>'+(weakest?'Lowest score: '+weakest.score+'% · '+esc(readinessTrackList().find(function(track){return track.id===weakest.trackId;})?.title||'Track'):'Take a mock test to get a score-based recommendation.')+'</span></article><article><small>UPCOMING WORK</small><b>'+pending.length+' pending task'+(pending.length===1?'':'s')+'</b><span>'+(due?'Next due: '+esc(due.name)+' · '+esc(due.due):'No dated pending tasks')+'</span></article></div><div class="readiness-week-plan"><b>Suggested topics this week</b><ol>'+(weekly.length?weekly.map(function(item){return '<li>'+esc(item.topic.name)+' <small>· '+esc(item.track.title)+'</small></li>';}).join(''):'<li>All topics are complete. Review a mock test or add a new track.</li>')+'</ol></div></section>';
+  return `<div class="rd-next">
+    <div><small>${nextTopic?'Next topic':'Practice complete'}</small>
+    <strong>${nextTopic?esc(nextTopic.name):'All topics completed'}</strong></div>
+    ${next? `<button onclick="openReadinessPractice('${next.track.id}')">${nextTopic?'Practice':'Review'} →</button>`:''}
+  </div>
+  <details class="rd-plan"><summary>Weekly plan &amp; insights</summary>
+    <div><ol>${weekly.map(({topic,track})=>`<li><button onclick="openReadinessPractice('${track.id}')">${esc(topic.name)}</button> · ${esc(track.title)}</li>`).join('')}</ol>
+    <p>${weakest?`Lowest mock score · ${weakest.score}% · ${esc(tracks.find(t=>t.id===weakest.trackId)?.title||'Track')}`:'Take a mock test to see your results here.'}</p>
+    <p>${pending.length} pending task${pending.length===1?'':'s'}${due?' · '+esc(due.name)+' due '+esc(due.due):''}</p></div>
+  </details>`;
 }
 window.openReadinessPractice=function(id){activeReadinessTrackId=id;readinessTab='practice';page='Placement Readiness';render();};
 window.placementReadiness=function(){
-  const s=readinessSummary();
-  return '<section class="readiness-summary"><div class="readiness-overall"><div class="readiness-label">OVERALL PLACEMENT READINESS</div><div class="readiness-number">'+s.pct+'%</div><progress value="'+s.done+'" max="'+s.total+'"></progress><small>'+s.done+' of '+s.total+' topics completed across '+readinessTrackList().length+' tracks</small></div><div class="readiness-quick"><div class="readiness-chip streak-chip"><span>🔥</span><div><small>STUDY STREAK</small><b>'+s.streak+' Day Streak</b></div></div><div class="readiness-chip mock-chip"><span>◉</span><div><small>MOCK TESTS</small><b>'+s.attempts+' Attempted · Avg '+s.avg+'</b></div></div><button class="readiness-reset" onclick="resetReadiness()">⟳ Reset Progress</button><button onclick="exportReadinessProgress()">⇩ Export PDF</button><button onclick="addReadinessTrack()">+ Add Track</button></div></section>'+
-  readinessCoach()+'<section class="readiness-track-grid">'+readinessTrackList().map(function(t){const p=readinessProgress(t);return '<article class="readiness-track-card" role="link" tabindex="0" aria-label="Open track: '+t.title+'" onclick="openReadinessTrack(\''+t.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openReadinessTrack(\''+t.id+'\')}"><div class="readiness-track-art art-'+t.id+'"><span class="readiness-badge">'+t.badge+'</span>'+readinessArt(t.id)+'</div><div class="readiness-track-info"><div class="readiness-title-row"><h2>'+t.title+'</h2><span>'+p.pct+'% '+(p.pct===100?'✓':'•')+'</span></div><p>'+t.summary+'</p><div class="readiness-meter"><span style="width:'+p.pct+'%"></span></div><div class="readiness-open-track"><span>Open track</span><span>→</span></div></div></article>';}).join('')+'</section>';
+  const s=readinessSummary(), tracks=readinessTrackList();
+  return `<div class="rd">
+    <section class="rd-panel" aria-label="Study progress">
+      <div class="rd-stats">
+        <div class="rd-total"><span class="rd-ring" style="--pct:${s.pct}%"><b>${s.pct}%</b></span>
+          <div><strong>Overall progress</strong><small>${s.done} of ${s.total} topics complete</small></div>
+        </div>
+        <div><small>Study streak</small><strong>${s.streak} day${s.streak===1?'':'s'}</strong></div>
+        <div><small>Mock tests</small><strong>${s.attempts}</strong></div>
+        <div><small>Avg. score</small><strong>${s.attempts?s.avg:'—'}</strong></div>
+      </div>
+      ${readinessCoach()}
+    </section>
+    <div class="rd-head"><h2>Study tracks</h2>
+      <button onclick="addReadinessTrack()">+ Add track</button>
+    </div>
+    <section class="rd-grid" aria-label="Study tracks">${tracks.map(t=>{
+      const p=readinessProgress(t);
+      const parts=t.title.match(/^([A-Z]+\d+) - (.+)$/);
+      return `<button class="rd-card rd-${t.id}" onclick="openReadinessTrack('${t.id}')">
+        <span class="rd-art"><span>${esc(parts?parts[1]:t.badge)}</span>${readinessArt(t.id)}</span>
+        <span class="rd-body"><strong>${esc(parts?parts[2]:t.title)}</strong>
+          <span class="rd-count">${p.done} / ${p.total} topics <b>${p.pct===100?'✓ ':''}${p.pct}%</b></span>
+          <span class="rd-bar"><span style="width:${p.pct}%"></span></span>
+        </span></button>`;
+    }).join('')}</section>
+    <footer><button onclick="exportReadinessProgress()">Export PDF</button>
+      <button onclick="resetReadiness()">Reset progress</button></footer>
+  </div>`;
 };
 window.openReadinessTrack=function(id){activeReadinessTrackId=id;readinessTab='overview';page='Placement Readiness';render();};
 window.backToReadiness=function(){activeReadinessTrackId=null;page='Placement Readiness';render();};
@@ -216,7 +250,7 @@ window.readinessTrackDetail=function(){
   const p=readinessProgress(t);
   let body='';
   if(readinessTab==='overview'){
-    body='<div class="readiness-overview-layout"><div class="readiness-detail-art art-'+t.id+'">'+readinessArt(t.id)+'</div><div><div class="readiness-meta">'+t.badge+' · Career Readiness · 2026 Drive</div><h2>'+t.title+'</h2><p>'+t.summary+'</p><div class="readiness-progress-copy"><b>Track Readiness</b><span>'+p.done+'/'+p.total+' Topics ('+p.pct+'%)</span></div><div class="readiness-meter"><span style="width:'+p.pct+'%"></span></div><div class="readiness-two-panels"><section><small>KEY FOCUS AREAS</small><div class="readiness-tags">'+t.focus.map(function(x){return '<span>'+x+'</span>';}).join('')+'</div></section><section><small>TARGET COMPANIES</small><div class="readiness-tags">'+t.companies.map(function(x){return '<span>'+x+'</span>';}).join('')+'</div></section></div><label class="readiness-complete"><input type="checkbox" '+(state.readinessTrackDone?.[t.id]?'checked':'')+' onchange="toggleReadinessTrackComplete(\''+t.id+'\',this.checked)">Mark Track as Completed</label><label class="readiness-note-label">PERSONAL NOTES <span>Auto-saved</span><textarea oninput="setReadinessNote(\''+t.id+'\',this.value)" placeholder="Write key formulas, interview tips, or resource links for this track...">'+esc(state.readinessNotes?.[t.id]||'')+'</textarea></label><button class="readiness-export" onclick="window.print()">⇩ Export Summary / Print</button></div></div>';
+    body='<div class="readiness-overview-layout"><div class="readiness-detail-art art-'+t.id+'">'+readinessArt(t.id)+'</div><div><div class="readiness-meta">'+t.badge+' · Placement Readiness</div><h2>'+t.title+'</h2><p>'+t.summary+'</p><div class="readiness-progress-copy"><b>Track Readiness</b><span>'+p.done+'/'+p.total+' Topics ('+p.pct+'%)</span></div><div class="readiness-meter"><span style="width:'+p.pct+'%"></span></div><div class="readiness-two-panels"><section><small>KEY FOCUS AREAS</small><div class="readiness-tags">'+t.focus.map(function(x){return '<span>'+x+'</span>';}).join('')+'</div></section><section><small>TARGET COMPANIES</small><div class="readiness-tags">'+t.companies.map(function(x){return '<span>'+x+'</span>';}).join('')+'</div></section></div><label class="readiness-complete"><input type="checkbox" '+(state.readinessTrackDone?.[t.id]?'checked':'')+' onchange="toggleReadinessTrackComplete(\''+t.id+'\',this.checked)">Mark Track as Completed</label><label class="readiness-note-label">PERSONAL NOTES <span>Auto-saved</span><textarea oninput="setReadinessNote(\''+t.id+'\',this.value)" placeholder="Write key formulas, interview tips, or resource links for this track...">'+esc(state.readinessNotes?.[t.id]||'')+'</textarea></label><button class="readiness-export" onclick="window.print()">⇩ Export Summary / Print</button></div></div>';
   }else if(readinessTab==='practice'){
     const levels=['Easy','Medium','Hard'];
     body='<div class="readiness-panel-heading"><div><h2>Practice Content Checklist</h2><p>'+p.done+' of '+p.total+' topics completed ('+p.pct+'%)</p></div><select onchange="filterReadinessTopics(this.value)"><option value="All">Filter: All Topics</option>'+levels.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div><div class="readiness-meter wide"><span style="width:'+p.pct+'%"></span></div><div class="readiness-topic-groups">'+levels.map(function(level){const list=t.topics.map(function(topic,i){return {topic:topic,index:i};}).filter(function(x){return x.topic.level===level;});return list.length?'<section class="readiness-topic-group" data-level="'+level+'"><h3>'+level+' <small>'+list.length+' topics</small></h3>'+list.map(function(x){const key=t.id+":"+x.index;return '<label class="readiness-topic"><input type="checkbox" '+(state.readinessChecks?.[key]?'checked':'')+' onchange="toggleReadinessTopic(\''+t.id+'\','+x.index+',this.checked)"><span>'+x.topic.name+'<small>'+x.topic.count+' Problems</small></span><span class="readiness-star">'+(x.topic.level==='Easy'?'★':'☆')+'</span></label>';}).join('')+'</section>':'';}).join('')+'</div>';
@@ -232,7 +266,7 @@ window.readinessTrackDetail=function(){
     const attempts=(state.readinessAttempts||[]).filter(function(x){return x.trackId===t.id;});
     body='<div class="readiness-panel-heading"><div><h2>'+t.title+' Mock Quiz</h2><p>'+(t.questions?.length?'3 questions · instant score and review':'Add quiz questions to this track later.')+'</p></div></div>'+(t.questions?.length?'<form class="readiness-quiz" onsubmit="submitReadinessQuiz(event,\''+t.id+'\')">'+t.questions.map(function(q,i){return '<fieldset><legend>'+(i+1)+'. '+q.q+'</legend>'+q.choices.map(function(choice,j){return '<label><input required type="radio" name="q'+i+'" value="'+j+'"><span>'+choice+'</span></label>';}).join('')+'</fieldset>';}).join('')+'<button type="submit">Submit Quiz</button></form>':'<p class="readiness-empty">This custom track has no mock questions yet.</p>')+'<div class="readiness-attempt-list"><b>Previous attempts:</b> '+attempts.length+(attempts.length?attempts.map(function(x){return '<span>'+x.score+'% · '+esc(x.date)+'</span>';}).join(''):'')+'</div>';
   }
-  return '<button class="readiness-back" onclick="backToReadiness()">← Back to Tracks</button><header class="readiness-detail-header"><div><h1>'+t.title+'</h1><p>'+t.badge+' · Career Readiness · 2026 Drive</p><button class="track-edit-button" onclick="editReadinessTrack(\''+t.id+'\')">Edit Track</button></div><div class="readiness-timer"><span>25:00</span><button onclick="startReadinessTimer(this)">Start</button><button class="readiness-reset-small" onclick="resetReadinessTimer()">Reset</button></div></header><nav class="readiness-tabs"><button class="'+(readinessTab==='overview'?'active':'')+'" onclick="setReadinessTab(\'overview\')">◉ Overview</button><button class="'+(readinessTab==='practice'?'active':'')+'" onclick="setReadinessTab(\'practice\')">▣ Practice Content</button><button class="'+(readinessTab==='tasks'?'active':'')+'" onclick="setReadinessTab(\'tasks\')">▤ Pending Tasks</button><button class="'+(readinessTab==='mock'?'active':'')+'" onclick="setReadinessTab(\'mock\')">? Mock Tests</button><button class="'+(readinessTab==='mistakes'?'active':'')+'" onclick="setReadinessTab(\'mistakes\')">Mistake Notebook</button></nav><section class="readiness-detail-panel">'+body+'</section>';
+  return '<button class="readiness-back" onclick="backToReadiness()">← Back to Tracks</button><header class="readiness-detail-header"><div><h1>'+t.title+'</h1><p>'+t.badge+' · Placement Readiness</p><button class="track-edit-button" onclick="editReadinessTrack(\''+t.id+'\')">Edit Track</button></div><div class="readiness-timer"><span>25:00</span><button onclick="startReadinessTimer(this)">Start</button><button class="readiness-reset-small" onclick="resetReadinessTimer()">Reset</button></div></header><nav class="readiness-tabs"><button class="'+(readinessTab==='overview'?'active':'')+'" onclick="setReadinessTab(\'overview\')">◉ Overview</button><button class="'+(readinessTab==='practice'?'active':'')+'" onclick="setReadinessTab(\'practice\')">▣ Practice Content</button><button class="'+(readinessTab==='tasks'?'active':'')+'" onclick="setReadinessTab(\'tasks\')">▤ Pending Tasks</button><button class="'+(readinessTab==='mock'?'active':'')+'" onclick="setReadinessTab(\'mock\')">? Mock Tests</button><button class="'+(readinessTab==='mistakes'?'active':'')+'" onclick="setReadinessTab(\'mistakes\')">Mistake Notebook</button></nav><section class="readiness-detail-panel">'+body+'</section>';
 };
 window.toggleReadinessTrackComplete=function(id,value){state.readinessTrackDone=state.readinessTrackDone||{};state.readinessTrackDone[id]=value;markReadinessActivity();save();render();};
 window.setReadinessNote=function(id,value){state.readinessNotes=state.readinessNotes||{};state.readinessNotes[id]=value;save();};
