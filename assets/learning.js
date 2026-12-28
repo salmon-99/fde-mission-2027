@@ -306,6 +306,60 @@ export async function courseAdmin(root,{db,table}){
  const courses=catalogRows.map(merge);
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
+ const content=panel(root,"Edit course content",true);
+ const picker=select(content,"Select a course"),body=node("div");
+ content.append(body);
+ picker.onchange=()=>{
+  body.replaceChildren();
+  const row=catalogRows[picker.selectedIndex-1];
+  if(!row)return;
+  const course=courses.find(c=>c.id===row.id);
+  const inputs=[];
+  function editField(parent,name,value,type="text"){
+   const input=field(parent,name,type);
+   input.value=value??"";input.style.width="100%";
+   if(type==="textarea")input.rows=3;
+   inputs.push(input);return input
+  }
+  const prereq=editField(body,"Prerequisites",course.prereq);
+  const channel=editField(body,"YouTube channel name",course.channel);
+  const video=editField(body,"Main YouTube link or video ID",course.video);
+  const project=editField(body,"Practice project",course.project,"textarea");
+  const chapters=(course.lessons||[]).map((lesson,i)=>{
+   const box=panel(body,"Chapter "+(i+1)+" · "+course.units[i]);
+   return {
+    explanation:editField(box,"Chapter explanation",lesson.why,"textarea"),
+    video:editField(box,"Chapter YouTube link or video ID (optional)",lesson.youtube)
+   }
+  });
+  const status=node("p");status.setAttribute("role","status");
+  const publish=button("Save content",async()=>{
+   status.textContent="";
+   if([prereq,channel,video,project,...chapters.map(c=>c.explanation)].some(f=>!f.value.trim()))
+    throw Error("Fill in the course details and each chapter explanation.");
+   const info={...row.info,prereq:prereq.value.trim(),channel:channel.value.trim(),
+    video:videoId(video.value),project:project.value.trim()};
+   if(chapters.length)info.lessons=chapters.map((part,i)=>({
+    ...course.lessons[i],why:part.explanation.value.trim(),
+    youtube:part.video.value.trim()?videoId(part.video.value):""
+   }));
+   picker.disabled=choose.disabled=true;inputs.forEach(f=>f.disabled=true);
+   const other=units.querySelector("button");if(other)other.disabled=true;
+   try{
+    const result=await read(db.from("lms_courses").update({info,updated:new Date().toISOString()})
+     .eq("id",row.id).eq("updated",row.updated).select("updated").maybeSingle());
+    if(!result)throw Error("Course changed elsewhere. Reload before editing again.");
+    row.info=info;row.updated=result.updated;
+    Object.assign(course,merge(row));
+    status.textContent="Content saved for "+row.title+".";
+   }finally{
+    picker.disabled=choose.disabled=false;inputs.forEach(f=>f.disabled=false);
+    if(other)other.disabled=false
+   }
+  });
+  body.append(node("p","Changes appear when students reopen the course. Use the full course editor for PDF and video uploads."),publish,status);
+  inputs.forEach(f=>f.oninput=()=>status.textContent="Unsaved changes");
+ };
  const syllabus=panel(root,"Course syllabus",true),choose=select(syllabus,"Select a course"),units=node("div");
  syllabus.append(units);
  choose.onchange=()=>{
@@ -321,7 +375,7 @@ export async function courseAdmin(root,{db,table}){
   units.append(button("Save syllabus",async()=>{
    const values=fields.map(f=>f.value.trim());
    if(values.some(value=>!value))throw Error("Enter a syllabus topic for every unit.");
-   choose.disabled=true;fields.forEach(f=>f.disabled=true);
+   choose.disabled=picker.disabled=true;const saveContent=body.querySelector("button");if(saveContent)saveContent.disabled=true;fields.forEach(f=>f.disabled=true);
    try{
     const payload={info:{...row.info,units:values},updated:new Date().toISOString()};
     const result=await read(db.from("lms_courses").update(payload).eq("id",row.id).eq("updated",row.updated).select("updated").maybeSingle());
@@ -330,7 +384,7 @@ export async function courseAdmin(root,{db,table}){
     const course=courses.find(c=>c.id===row.id);
     course.units=values;course.updated=result.updated;
     notice.textContent="Syllabus saved for "+row.title+".";
-   }finally{choose.disabled=false;fields.forEach(f=>f.disabled=false)}
+   }finally{choose.disabled=picker.disabled=false;if(saveContent)saveContent.disabled=false;fields.forEach(f=>f.disabled=false)}
   }),notice)
  };
  adminHub(root,courses,{db});
