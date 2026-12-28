@@ -21,13 +21,14 @@ function meter(c){
  const p=el("progress");p.max=7;p.value=count(c);p.setAttribute("aria-label",c.title+" completion");return p
 }
 function cover(c){
- const i=original.findIndex(x=>x.id===c.id),b=el("span",null,"cl-cover cl-t"+c.track);
+ const i=original.findIndex(x=>x.id===c.id),b=el("span",null,"cl-cover cl-t"+(i<0?c.track:i%6));
  b.setAttribute("aria-hidden","true");
- b.append(el("span",c.level,"cl-level"),el("strong",symbols[i]||c.title.slice(0,6)),el("span",i<0?"NEW":String(i+1).padStart(2,"0"),"cl-num"));
+ b.append(el("span",c.level,"cl-level"),el("strong",symbols[i]||c.title.slice(0,6)),el("span",subject(c),"cl-num"));
  return b
 }
 function set(c,i,value){
  state.checks[key(c,i)]=value;
+ state.courseNotes??={};state.courseNotes.lastCourseId=c.id;
  if(count(c)===7){
   state.courseNotes??={};
   state.courseNotes[key(c,"date")]??=new Date().toLocaleDateString("en-IN",{dateStyle:"long"})
@@ -51,43 +52,58 @@ export async function library(root,selected){
 
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
  root.className="course-library";
- heading.append(el("small","FDE MISSION 2027   /   LEARNING LIBRARY"),el("h1","Courses & syllabi"),summary);
+ const filter=el("select"),resume=el("div",null,"cl-resume");
+ filter.setAttribute("aria-label","Subject");
+ ["All subjects",...tracks].forEach((name,i)=>filter.add(new Option(name,String(i-1))));
+ filter.onchange=draw;
  summary.setAttribute("role","status");
- search.type="search";search.placeholder="Search by course, skill or topic";search.setAttribute("aria-label",search.placeholder);
- let group=-1;
- ["All subjects",...tracks,"In progress","Completed","Favourites"].forEach((label,i)=>{
-  tabs.append(btn(label,()=>{group=i-1;draw()}))
+ search.type="search";search.placeholder="Search courses";search.setAttribute("aria-label",search.placeholder);
+ let group=0;
+ ["All courses","In progress","Completed","Favourites"].forEach((label,i)=>{
+  tabs.append(btn(label,()=>{group=i;draw()}))
  });
- catalog.append(heading,search,tabs);
+ heading.append(search,filter);
+ catalog.append(resume,heading,tabs,summary);
  if(ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing original guides only. Reopen Courses to retry."));
  catalog.append(grid);
  if(ctx&&!offline&&window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  detail.hidden=true;root.replaceChildren(catalog,detail);
  function draw(){
-  [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i-1)));
+  [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i)));
   grid.replaceChildren();
   const term=search.value.trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
   const exact=term.length<=3&&courses.find(c=>c.id===term);
   const list=courses.filter(c=>{
    const text=[c.title,c.id,subject(c),...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
-   return (exact?c===exact:text.includes(term))&&(group===-1||group===c.track||group===4&&count(c)>0&&count(c)<7||group===5&&count(c)===7||group===6&&state.checks[key(c,"star")])
+   return (exact?c===exact:text.includes(term))&&(filter.value==="-1"||Number(filter.value)===c.track)&&(group===0||group===1&&count(c)>0&&count(c)<7||group===2&&count(c)===7||group===3&&state.checks[key(c,"star")])
   });
-  summary.textContent=list.length+" of "+courses.length+" courses  ·  "+courses.filter(c=>count(c)===7).length+" completed  ·  Each course includes a project and a knowledge check.";
+  summary.textContent=list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed";
+  const active=courses.filter(c=>count(c)>0&&count(c)<7);
+  const next=active.find(c=>c.id===state.courseNotes?.lastCourseId)||active[0];
+  resume.hidden=!next||!!term||group!==0||filter.value!=="-1";
+  if(!resume.hidden){
+   const copy=el("div");
+   copy.append(el("small","Continue learning"),el("strong",next.title+" · "+percent(next)+"%"));
+   resume.replaceChildren(copy,btn("Resume →",()=>open(next)))
+  }
   for(const c of list){
    const row=el("article"),card=btn("",()=>open(c),"cl-card"),body=el("span",null,"cl-body");
    card.dataset.id=c.id;card.setAttribute("aria-label","Open "+c.title+" syllabus");
-   body.append(el("small",subject(c)),el("strong",c.title),el("span",count(c)===7?"Self-study completed":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
+   const stats=el("span",count(c)===7?"Completed":count(c)+" of 7 steps");
+   stats.append(el("b",percent(c)+"%"));
+   body.append(el("strong",c.title),stats,meter(c));
    card.append(cover(c),body);
    const foot=el("div",null,"cl-foot");
    const star=btn(state.checks[key(c,"star")]?"★":"☆",()=>{
-    state.checks[key(c,"star")]=!state.checks[key(c,"star")];save();draw()
+    state.checks[key(c,"star")]=!state.checks[key(c,"star")];save();draw();
+    (Array.from(grid.querySelectorAll(".cl-card")).find(n=>n.dataset.id===c.id)?.closest("article").querySelector(".lesson-star")||tabs.children[group]).focus({preventScroll:true})
    },"lesson-star");
    star.setAttribute("aria-label","Favourite "+c.title);star.setAttribute("aria-pressed",String(!!state.checks[key(c,"star")]));
-   foot.append(star,link("▶ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
+   foot.append(star,link("▶︎ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
    row.append(card,foot);grid.append(row)
   }
-  if(!list.length)grid.append(el("p","No matching courses."),btn("Clear filters",()=>{group=-1;search.value="";draw()}))
+  if(!list.length)grid.append(el("p",group===3&&!term?"No favourites here yet. Use the star on a course to save it.":"No matching courses."),btn("Clear filters",()=>{group=0;filter.value="-1";search.value="";draw();search.focus()}))
  }
  function open(c){
   root.dataset.course=c.id;
