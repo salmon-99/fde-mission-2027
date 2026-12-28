@@ -1967,7 +1967,7 @@ function studentNav(){
     }
     for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
-      const button=node("button",tr(title),page===title?"active":"");
+      const button=node("button",name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),page===title?"active":"");
       button.dataset.route=title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
       if(title===page)button.setAttribute("aria-current","page");
@@ -1978,7 +1978,7 @@ function studentNav(){
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
   if(!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
-  document.getElementById("title").textContent=tr(page);
+  document.getElementById("title").textContent=page==="Placement Roadmap"?"Roadmaps":tr(page);
 }
 const refreshKey="fde.refresh.student";
 function refreshDestination(){
@@ -2159,7 +2159,7 @@ function mount(){
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
   const ops=operations(options);
-  const loadPaths=async()=> (await import("./pathways.js?v=private1")).pathways({...options,state:admin?{}:state});
+  const loadPaths=async()=> (await import("./pathways.js?v=roadmap2")).pathways({...options,state:admin?{}:state});
   const pathsUI=deferred(paths,loadPaths);
   const adminPath=key=>async root=>{
     const id=account,mod=await loadPaths();
@@ -2186,7 +2186,7 @@ function mount(){
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
   const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:pathsUI.views[page]||extras.views[page]||study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
-  root.append(node("h2",admin?"Placement analytics":tr(page)));
+  root.append(node("h2",admin?"Placement analytics":page==="Placement Roadmap"?"Roadmaps":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
   }
