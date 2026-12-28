@@ -6,7 +6,7 @@
   ["Roadmap",["Placement Roadmap","Company Roadmap","Career Roadmap","Learning Roadmap","22-week roadmap","Daily planner"]],
   ["Courses",["Courses","Study Materials","Certificates"]],
   ["Attendance",["Attendance","Attendance Calendar"]],
-  ["Placement",["Placement Readiness","AI Analyzer","Placement Coach","Mock Placement Drive","Company Prep","Resume Builder","My Resumes","Placement Drives","Placement Calendar","Campus Registration","Campus Exams","Drive Rooms","Internships","Opportunity Finder","Application Tracker","Offer Tracker"]],
+  ["Placement",["Placement Readiness","AI Analyzer","Placement Coach","Mock Placement Drive","Company Prep","Placement Drives","Placement Calendar","Campus Registration","Campus Exams","Drive Rooms","Internships","Opportunity Finder","Application Tracker","Offer Tracker"]],
   ["Practice",["DSA tracker","Daily Practice","LeetCode","GeeksforGeeks","Coding Profiles","Code Lab","Timed Coding Mock"]],
   ["Account",["Student Profile","Account Security","Account and Alerts","AI Settings","Settings"]]
  ];
