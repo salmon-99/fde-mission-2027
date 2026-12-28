@@ -71,3 +71,56 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
  .admin-ui .au-sidebar{display:none!important}
  .admin-ui .admin-shell{margin:0;padding:0}
 }
+
+/* Admin header and management forms */
+.admin-ui #admin-overview{
+ background:#fff;color:#142b3b;border:1px solid #d7e3e9;border-top:4px solid #168479;
+ border-radius:16px;padding:20px 24px;margin-bottom:20px;
+ box-shadow:0 4px 14px #183a4d0b;
+ grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;
+}
+.admin-ui #admin-overview .admin-heading h1{color:#142b3b;font-size:clamp(28px,3vw,40px);margin:4px 0;line-height:1.15}
+.admin-ui #admin-overview .admin-heading p{color:#526b7a;margin:0}
+.admin-ui #admin-overview .admin-heading .eyebrow{color:#116e69}
+.admin-ui #admin-overview .back-link{color:#116e69;background:#eaf6f3;border-radius:8px;padding:6px 12px;text-decoration:none}
+.admin-ui #admin-overview .admin-actions{color:#385365;gap:12px}
+.admin-ui #admin-overview #admin-identity{color:#385365;font-size:13px}
+.admin-ui #admin-overview #admin-signout{color:#16483f;background:#edf7f4;border:1px solid #bedbd3;border-radius:9px;padding:9px 15px}
+.admin-ui #drive-admin > h2,.admin-ui #mock-booking-admin > h2{
+ font-size:22px;letter-spacing:-.035em;line-height:1.25;color:#142b3b;margin:0 0 16px;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;
+ gap:14px 16px;margin:0 0 18px;padding:18px;background:#f5f8fa;
+ border:1px solid #dbe5eb;border-radius:12px;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form label{
+ display:grid;gap:6px;min-width:0;font-size:13px;font-weight:650;color:#344e5d;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form :is(input,select,textarea){
+ display:block;width:100%;min-width:0;min-height:42px;padding:9px 11px;
+ border:1px solid #b9cbd5;border-radius:8px;background:#fff;color:#142b3b;
+ font:inherit;font-weight:400;box-sizing:border-box;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form textarea{min-height:90px;resize:vertical}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form label:has(textarea){grid-column:1/-1}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form :is(input,select,textarea):focus-visible{
+ outline:3px solid #4ab6a6;outline-offset:2px;border-color:#168479;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form button:not([type=button]){
+ justify-self:start;background:#116e69;color:#fff;border:0;border-radius:9px;
+ padding:11px 17px;font:inherit;font-weight:700;cursor:pointer;min-height:42px;
+}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form button:disabled{opacity:.6;cursor:wait}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form [role=status]{grid-column:1/-1;margin:0;color:#385365;font-size:13px}
+.admin-ui :is(#drive-admin,#mock-booking-admin) form [role=status]:empty{display:none}
+.admin-ui #mock-booking-admin > article{margin-top:14px}
+@media(max-width:1050px){
+ .admin-ui :is(#drive-admin,#mock-booking-admin) form{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .admin-ui #admin-overview{grid-template-columns:1fr;padding:16px}
+ .admin-ui #admin-overview .back-link{grid-column:auto}
+ .admin-ui :is(#drive-admin,#mock-booking-admin) form{grid-template-columns:1fr;padding:12px;gap:12px}
+ .admin-ui :is(#drive-admin,#mock-booking-admin) form button:not([type=button]){width:100%;justify-self:stretch}
+}
