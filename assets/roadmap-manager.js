@@ -29,6 +29,14 @@ function sectionTitle(label,kind){
  const h=el("h3"),mark=el("span",null,"pr-heading-icon");mark.append(icon(kind));h.append(mark,document.createTextNode(label));return h
 }
 function btn(text,fn){const b=el("button",text);b.type="button";b.onclick=fn;return b}
+// Stable colors keep a roadmap recognizable as the list changes order.
+function roadmapColor(key){
+ let hash=0;for(const ch of key)hash=(hash*31+ch.charCodeAt(0))>>>0;
+ if(key==="java-fullstack-core")return "teal";
+ if(key==="default")return "blue";
+ if(key==="java-fullstack-12w")return "violet";
+ return ["teal","blue","violet","amber","rose","indigo"][hash%6];
+}
 const columns="id,client_key,title,description,stages,checks";
 export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
  if(!host.isConnected||!account)return;
@@ -174,6 +182,7 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
     const active=t.client_key===selected,checks=t.stages.map((_,i)=>!!t.checks?.[i]);
     const done=checks.filter(Boolean).length,pct=t.stages.length?Math.round(done/t.stages.length*100):0;
     const card=el("article",null,"pr-road-card"+(active?" is-selected":""));
+    card.dataset.color=roadmapColor(t.client_key);
     const toggle=btn("",()=>{if(busy)return;if(editingKey&&!confirm("Discard your unsaved roadmap edits?"))return;editingKey=null;selected=active?"":t.client_key;remember();drawList()});
     toggle.className="pr-card-toggle";toggle.setAttribute("aria-expanded",String(active));
     const titleWrap=el("span",null,"pr-card-title");titleWrap.append(el("strong",t.title),el("small",t.description||"Personal roadmap"));

@@ -2159,7 +2159,7 @@ function mount(){
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
   const ops=operations(options);
-  const loadPaths=async()=> (await import("./pathways.js?v=edit6")).pathways({...options,state:admin?{}:state});
+  const loadPaths=async()=> (await import("./pathways.js?v=color7")).pathways({...options,state:admin?{}:state});
   const pathsUI=deferred(paths,loadPaths);
   const adminPath=key=>async root=>{
     const id=account,mod=await loadPaths();

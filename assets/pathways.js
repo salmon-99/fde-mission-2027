@@ -71,7 +71,7 @@ export function pathways({node,field,action,db,account,state,checked,navigate,pe
  }
  function roadmap(root){
   const host=node("div",null,"private-roadmap-host");root.append(host);
-  import("./roadmap-manager.js?v=edit6").then(mod=>{
+  import("./roadmap-manager.js?v=color7").then(mod=>{
    if(host.isConnected)return mod.mountRoadmaps(host,{db,account,state,navigate});
   }).catch(()=>{if(host.isConnected)host.replaceChildren(node("p","Could not load roadmaps."))});
   const links=box(root,"Practice and records");

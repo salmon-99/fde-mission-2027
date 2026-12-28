@@ -146,3 +146,85 @@ html[data-theme=dark] .private-roadmap-host .pr-form>button[type=submit] {color:
 .private-roadmap-host .pr-edit-actions {display:flex;gap:8px;flex-wrap:wrap}
 .private-roadmap-host .pr-edit-actions button[type=submit] {background:var(--pr-accent);color:#fff;border-color:transparent}
 .private-roadmap-host .pr-inline-edit button:disabled {opacity:.45;cursor:default}
+
+/* Coordinated roadmap colors */
+.private-roadmap-host .pr-road-card {
+  --card-color:#087f76;--card-tint:#e1f5ef;--card-line:#9bd9ca;--card-end:#27ad91;
+  border-left:4px solid var(--card-color);
+  transition:box-shadow .18s ease,border-color .18s ease;
+}
+.private-roadmap-host .pr-road-card[data-color=blue] {
+  --card-color:#2563b6;--card-tint:#e7f0ff;--card-line:#a9c8f3;--card-end:#4a96e5;
+}
+.private-roadmap-host .pr-road-card[data-color=violet] {
+  --card-color:#7040b6;--card-tint:#f1e9ff;--card-line:#cfb8f1;--card-end:#a26be0;
+}
+.private-roadmap-host .pr-road-card[data-color=amber] {
+  --card-color:#94530b;--card-tint:#fff2d9;--card-line:#edcc8f;--card-end:#d99624;
+}
+.private-roadmap-host .pr-road-card[data-color=rose] {
+  --card-color:#b23464;--card-tint:#ffe8f1;--card-line:#efb3c9;--card-end:#e66b93;
+}
+.private-roadmap-host .pr-road-card[data-color=indigo] {
+  --card-color:#4a51b5;--card-tint:#ebedff;--card-line:#bec3f3;--card-end:#787fe2;
+}
+.private-roadmap-host .pr-road-card.is-selected {
+  border:1px solid var(--card-line);border-left:4px solid var(--card-color);
+  background:linear-gradient(135deg,var(--card-tint),var(--pr-paper) 55%);
+  box-shadow:0 5px 18px #203a5212;
+}
+.private-roadmap-host .pr-road-card .pr-card-icon {
+  background:var(--card-tint);color:var(--card-color);
+}
+.private-roadmap-host .pr-road-card .pr-badge {
+  background:var(--card-tint);color:var(--card-color);
+}
+.private-roadmap-host .pr-road-card progress {accent-color:var(--card-color)}
+.private-roadmap-host .pr-road-card progress::-webkit-progress-value {
+  background:linear-gradient(90deg,var(--card-color),var(--card-end));
+}
+.private-roadmap-host .pr-road-card progress::-moz-progress-bar {background:var(--card-color)}
+.private-roadmap-host .pr-road-card .pr-meter-line b {color:var(--card-color)}
+.private-roadmap-host .pr-road-card .pr-stage {
+  background:var(--pr-paper);border:1px solid var(--pr-line);
+}
+.private-roadmap-host .pr-road-card .pr-stage:has(input:checked) {
+  background:var(--card-tint);border-color:var(--card-line);
+}
+.private-roadmap-host .pr-road-card .pr-stage input {accent-color:var(--card-color)}
+.private-roadmap-host .pr-road-card .pr-edit-button {
+  color:var(--card-color);background:var(--card-tint);border-color:var(--card-line);
+}
+.private-roadmap-host .pr-road-card .pr-card-toggle:hover .pr-card-title strong {
+  color:var(--card-color);
+}
+.private-roadmap-host .pr-add .pr-heading-icon {
+  color:#2563b6;background:#e7f0ff;border-radius:9px;padding:5px;
+}
+.private-roadmap-host .pr-library .pr-heading-icon {
+  color:#087f76;background:#e1f5ef;border-radius:9px;padding:5px;
+}
+.private-roadmap-host .pr-add .pr-form>button[type=submit] {
+  background:linear-gradient(105deg,#086d66,#138e80);color:#fff;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card {
+  --card-tint:#253949;--card-line:#496475;--card-color:#8edbcb;--card-end:#47bba5;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=blue] {
+  --card-tint:#223b5c;--card-line:#42658e;--card-color:#9cc9ff;--card-end:#579ce6;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=violet] {
+  --card-tint:#382c53;--card-line:#695389;--card-color:#d2afff;--card-end:#a675e4;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=amber] {
+  --card-tint:#443724;--card-line:#79603c;--card-color:#ffd08a;--card-end:#d99624;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=rose] {
+  --card-tint:#482a3d;--card-line:#82516a;--card-color:#ffa9cc;--card-end:#e66b93;
+}
+html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=indigo] {
+  --card-tint:#2b3155;--card-line:#535e91;--card-color:#b7bfff;--card-end:#787fe2;
+}
+@media(prefers-reduced-motion:reduce) {
+  .private-roadmap-host .pr-road-card {transition:none}
+}
