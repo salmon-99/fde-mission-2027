@@ -9,7 +9,7 @@
 .cw-section .fr-library{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .cw-section .fr-card{box-shadow:none;padding:15px}
 .cw-section .fr-status{grid-column:1/-1}
-#cw-builder>summary{font-size:22px;color:inherit;cursor:pointer}
+#cw-builder>h2{font-size:23px;color:inherit;margin:0}
 #cw-builder-root>.fde-career-hero{display:none}
 #cw-builder-root .fde-resume-grid{margin-top:12px}
 #cw-analyzer,#cw-resumes,#cw-builder{scroll-margin-top:16px}
