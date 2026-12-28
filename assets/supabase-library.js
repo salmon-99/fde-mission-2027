@@ -170,7 +170,7 @@ function bind(){if(!root)return;
  });
  root.querySelector("#sb-switch")?.addEventListener("click",()=>{mode=mode==="signin"?"signup":"signin";notice="";draw()});
  root.querySelector("#sb-reset")?.addEventListener("click",()=>{mode="reset";notice="";draw()});
- root.querySelector("#sb-signout")?.addEventListener("click",async()=>{await sb.auth.signOut();user=null;isAdmin=false;rows=[];draw()});
+ root.querySelector("#sb-signout")?.addEventListener("click",async()=>{try{await sb.rpc("log_my_auth_activity",{p_event_type:"logout"})}catch{}const {error}=await sb.auth.signOut();if(error)return msg(errText(error),true);user=null;isAdmin=false;rows=[];draw()});
  root.querySelector("#sb-search")?.addEventListener("input",e=>{search=e.target.value;refreshFiles()});
  root.querySelector("#sb-filter")?.addEventListener("change",e=>{filter=e.target.value;refreshFiles()});
  root.querySelector("#sb-upload-form")?.addEventListener("submit",uploadFile);

@@ -1576,7 +1576,10 @@ async function securityCenter(root){
     action("Sign out other sessions",async()=>{
       checked(await api.signOut({scope:"others"}));toast("Other sessions signed out");
     }),action("Sign out everywhere",async()=>{
-      if(confirm("Sign out on all devices, including this browser?"))checked(await api.signOut({scope:"global"}));
+      if(confirm("Sign out on all devices, including this browser?")){
+        try{await db.rpc("log_my_auth_activity",{p_event_type:"logout"})}catch{}
+        checked(await api.signOut({scope:"global"}));
+      }
     }));
 }
 function aiTool(root,codeMode){
@@ -1637,7 +1640,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  await (await import("./attendance.js?v=student1")).calendar(root,db,account);
+  await (await import("./attendance.js?v=remarks1")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();

@@ -83,6 +83,75 @@ export async function register(root,db,owner=null){
   finally{student.disabled=date.disabled=false;for(const f of form.elements)f.disabled=false}
  }
 }
+function visitHistory(right,db){
+ const box=el("section",null,"at-visits");right.append(box);
+ const drafts=new Map(),saving=new Set();
+ let version=0;
+ const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true});
+ function stamp(value,date){
+  const t=new Date(value);
+  return (india(t)===date?"":format(india(t))+" · ")+time.format(t)
+ }
+ async function display(date){
+  const token=++version;
+  box.hidden=!date;
+  if(!date)return;
+  const heading=el("h3","My sessions · "+format(date)),status=el("p","Loading sessions…");
+  status.setAttribute("role","status");box.replaceChildren(heading,status);
+  try{
+   const rows=await read(db.rpc("my_attendance_visits",{p_day:date}));
+   if(token!==version)return;
+   status.textContent=rows.length?rows.length+" login"+(rows.length===1?"":"s")+" · India time · Private remarks":"No login sessions recorded for this date.";
+   for(const visit of rows){
+    const card=el("div",null,"at-visit"),list=el("div"),editor=el("div");
+    const times=el("div",null,"at-times");
+    for(const [key,value] of [["Login",stamp(visit.login_at,date)],["Logout",visit.is_current?"Current session":visit.logout_at?stamp(visit.logout_at,date):"Not recorded"]]){
+     const pair=el("div");pair.append(el("small",key),el("strong",value));times.append(pair)
+    }
+    card.append(times,list,editor);box.append(card);
+    function edit(parent,item){
+     const id=item?.id||visit.sid;
+     const area=input(parent,item?"Edit remark":"Add remark","textarea");
+     area.rows=2;area.maxLength=1000;area.placeholder="What did you work on?";
+     area.value=drafts.get(id)??item?.remark??"";
+     area.oninput=()=>drafts.set(id,area.value);
+     const msg=el("span");msg.setAttribute("role","status");
+     const save=button(item?"Save changes":"Save remark",async()=>{
+      if(saving.has(id))return;
+      const remark=area.value.trim();
+      if(!remark){msg.textContent="Enter a remark first.";area.focus();return}
+      saving.add(id);save.disabled=area.disabled=true;msg.textContent="Saving…";
+      try{
+       const q=db.from("attendance_remarks");
+       const saved=await read((item?q.update({remark}).eq("id",item.id).eq("sid",visit.sid):q.insert({sid:visit.sid,remark})).select("id,remark,created_at").single());
+       drafts.delete(id);
+       if(token!==version){if(box.isConnected&&!box.hidden&&box.dataset.date===date)display(date);return}
+       if(item){Object.assign(item,saved);renderItem(parent,item)}
+       else{append(saved);area.value="";msg.textContent="Saved"}
+      }catch(e){msg.textContent=e.message||"Could not save. Please retry."}
+      finally{saving.delete(id);save.disabled=area.disabled=false}
+     });
+     parent.append(save,msg);
+     if(item)parent.append(button("Cancel",()=>{if(!saving.has(id)){drafts.delete(id);renderItem(parent,item)}}))
+    }
+    function renderItem(row,item){
+     row.replaceChildren(el("small",stamp(item.created_at,date)),el("p",item.remark),button("Edit",()=>{
+      row.replaceChildren();edit(row,item);row.querySelector("textarea").focus()
+     }))
+    }
+    function append(item){
+     const row=el("div",null,"at-remark");list.append(row);renderItem(row,item)
+    }
+    for(const item of visit.remarks||[])append(item);
+    edit(editor);
+   }
+  }catch(e){
+   if(token!==version)return;
+   status.textContent="Could not load sessions. ";status.append(button("Retry",()=>display(date)))
+  }
+ }
+ return date=>{box.dataset.date=date||"";display(date)}
+}
 export async function calendar(root,db,account){
  const user=(await read(db.auth.getUser())).user;
  const today=india(new Date()),registered=user.created_at?india(new Date(user.created_at)):today;
@@ -102,7 +171,7 @@ export async function calendar(root,db,account){
  prev.setAttribute("aria-label","Previous month");next.setAttribute("aria-label","Next month");
  nav.append(prev,picker,next);
  left.append(nav,grid,el("small","Green · Present   /   Red · Absent   /   Amber · Mixed or excused"),summary);
- right.append(tabs,title,note);const search=input(right,"Search","search");right.append(detail);
+ right.append(tabs);const visits=visitHistory(right,db);right.append(title,note);const search=input(right,"Search","search");right.append(detail);
  layout.append(left,right);root.append(message,layout);
  let selected=today,mode="Month View",records=[],dates=[],version=0,failed=false;
  function shift(n){
@@ -110,7 +179,7 @@ export async function calendar(root,db,account){
   picker.value=d.toISOString().slice(0,7);load()
  }
  function show(name){
-  mode=name;search.value="";
+  mode=name;search.value="";visits(mode==="Month View"?selected:null);
   for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.textContent===name));
   for(const b of grid.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.day===selected&&name==="Month View"));
   draw()
@@ -155,7 +224,7 @@ export async function calendar(root,db,account){
   next.disabled=m>=picker.max;
   selected=m===picker.max?today:m+"-01";
   dates=Array.from({length:last},(_,i)=>m+"-"+String(i+1).padStart(2,"0"));
-  grid.replaceChildren();detail.replaceChildren();title.textContent="Loading…";summary.textContent=note.textContent=message.textContent="";records=[];failed=false;
+  visits(null);grid.replaceChildren();detail.replaceChildren();title.textContent="Loading…";summary.textContent=note.textContent=message.textContent="";records=[];failed=false;
   try{
    const rows=await read(db.from("class_attendance").select("*").eq("student",account).gte("class_day",dates[0]).lte("class_day",dates.at(-1)).order("class_day").order("starts"));
    if(token!==version)return;
