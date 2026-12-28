@@ -33,7 +33,7 @@ const columns="id,client_key,title,description,stages,checks";
 export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
  if(!host.isConnected||!account)return;
  host.replaceChildren(el("p","Loading private roadmaps…"));
- let rows=[],selected="java-fullstack-core",busy=false;
+ let rows=[],selected="java-fullstack-core",busy=false,editingKey=null;
  const selectionKey="fde.roadmap.selected."+account;
  try{selected=localStorage.getItem(selectionKey)||"java-fullstack-core"}catch{}
  function remember(){try{localStorage.setItem(selectionKey,selected)}catch{}}
@@ -110,6 +110,62 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
   form.append(add,submit,note);
   const list=el("div",null,"pr-cards");
   library.append(sectionTitle("My Roadmaps","layers"),el("p","Your personal learning roadmaps and progress.","pr-muted"),list);
+  function editForm(t){
+   const form=el("form",null,"pr-inline-edit"),name=el("input"),description=el("textarea");
+   form.append(el("h4","Edit roadmap"));
+   name.value=t.title;name.required=true;name.maxLength=90;
+   description.value=t.description||"";description.maxLength=400;description.rows=3;
+   for(const [text,control] of [["Roadmap name",name],["Short description",description]]){
+    const label=el("label",text);label.append(control);form.append(label);
+   }
+   form.append(el("h4","Milestones"));
+   const container=el("div",null,"pr-inputs");
+   const drafts=t.stages.map((stage,i)=>({stage:{...stage},checked:!!t.checks?.[i]}));
+   const add=btn("＋ Add milestone",()=>{
+    if(drafts.length>=20)return;
+    drafts.push({stage:{label:""},checked:false});renderDrafts();
+    container.lastElementChild?.querySelector("input")?.focus();
+   });
+   function renderDrafts(){
+    container.replaceChildren();add.disabled=drafts.length>=20;
+    drafts.forEach((draft,i)=>{
+     const row=el("div",null,"pr-input-row"),input=el("input");
+     input.value=draft.stage.label;input.maxLength=160;input.setAttribute("aria-label","Milestone "+(i+1));
+     input.oninput=()=>draft.stage.label=input.value;
+     const up=btn("↑",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts()});
+     const down=btn("↓",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts()});
+     const remove=btn("×",()=>{drafts.splice(i,1);renderDrafts()});
+     up.disabled=i===0;down.disabled=i===drafts.length-1;
+     up.setAttribute("aria-label","Move milestone up");down.setAttribute("aria-label","Move milestone down");
+     remove.setAttribute("aria-label","Remove milestone");
+     row.append(el("span",String(i+1),"pr-number"),input,up,down,remove);container.append(row);
+    });
+   }
+   renderDrafts();
+   const actions=el("div",null,"pr-edit-actions"),save=el("button","Save changes"),cancel=btn("Cancel",()=>{
+    if(busy)return;editingKey=null;drawList();
+   });
+   save.type="submit";actions.append(save,cancel);
+   const status=el("p",null,"pr-feedback");status.setAttribute("role","status");
+   form.append(container,add,actions,status);
+   form.onsubmit=async event=>{
+    event.preventDefault();if(busy)return;
+    const labels=drafts.map(d=>d.stage.label.trim());
+    if(!name.value.trim()||!labels.length||labels.some(x=>!x)||new Set(labels.map(x=>x.toLowerCase())).size!==labels.length){
+     status.textContent="Enter a name and 1–20 unique, non-empty milestones.";return;
+    }
+    busy=true;save.disabled=true;cancel.disabled=true;status.textContent="Saving changes…";
+    try{
+     const stages=drafts.map((d,i)=>({...d.stage,label:labels[i]}));
+     await saveRow({...t,title:name.value.trim(),description:description.value.trim(),stages},drafts.map(d=>d.checked));
+     editingKey=null;drawList();
+     const feedback=list.querySelector(".is-selected .pr-feedback");
+     if(feedback)feedback.textContent="Roadmap updated.";
+    }catch(error){status.textContent=error.message||"Could not update roadmap."}
+    finally{busy=false;save.disabled=false;cancel.disabled=false}
+   };
+   return form;
+  }
   function drawList(){
    const items=all();
    if(selected && !items.some(t=>t.client_key===selected))selected="default";
@@ -118,7 +174,7 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
     const active=t.client_key===selected,checks=t.stages.map((_,i)=>!!t.checks?.[i]);
     const done=checks.filter(Boolean).length,pct=t.stages.length?Math.round(done/t.stages.length*100):0;
     const card=el("article",null,"pr-road-card"+(active?" is-selected":""));
-    const toggle=btn("",()=>{if(busy)return;selected=active?"":t.client_key;remember();drawList()});
+    const toggle=btn("",()=>{if(busy)return;if(editingKey&&!confirm("Discard your unsaved roadmap edits?"))return;editingKey=null;selected=active?"":t.client_key;remember();drawList()});
     toggle.className="pr-card-toggle";toggle.setAttribute("aria-expanded",String(active));
     const titleWrap=el("span",null,"pr-card-title");titleWrap.append(el("strong",t.title),el("small",t.description||"Personal roadmap"));
     const glyph=el("span",null,"pr-card-icon");glyph.append(icon("code"));
@@ -129,6 +185,16 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
     if(active)card.append(meter,el("p",done+" of "+t.stages.length+" milestones complete","pr-count"));
     else meter.classList.add("pr-compact-meter");
     if(!active)toggle.append(meter);
+    const edit=btn("✎ Edit",()=>{
+     if(busy)return;
+     if(editingKey && editingKey!==t.client_key && !confirm("Discard your unsaved roadmap edits?"))return;
+     selected=t.client_key;editingKey=t.client_key;remember();drawList();
+     list.querySelector(".pr-inline-edit input")?.focus();
+    });
+    edit.className="pr-edit-button";edit.setAttribute("aria-label","Edit "+t.title);
+    card.append(edit);
+    if(editingKey===t.client_key){card.append(editForm(t));list.append(card);continue}
+
     if(active){
      card.append(el("h4","Milestones ("+t.stages.length+")"));
      const stages=el("div",null,"pr-stages"),feedback=el("p",null,"pr-feedback");feedback.setAttribute("role","status");

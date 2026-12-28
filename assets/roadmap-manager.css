@@ -124,3 +124,25 @@ html[data-theme=dark] .private-roadmap-host .pr-form>button[type=submit] {color:
   .private-roadmap-host .pr-card-toggle {flex-wrap:wrap}
   .private-roadmap-host .pr-compact-meter {width:100%}
 }
+.private-roadmap-host .pr-edit-button {
+  display:inline-flex;align-items:center;margin:10px 0 0;padding:7px 12px;
+  border:1px solid var(--pr-line);border-radius:8px;background:var(--pr-wash);
+  color:var(--pr-accent);font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+}
+.private-roadmap-host .pr-inline-edit {
+  display:grid;gap:12px;margin-top:12px;padding:14px;
+  border:1px solid var(--pr-line);border-radius:12px;background:var(--pr-paper);
+}
+.private-roadmap-host .pr-inline-edit label {display:grid;gap:6px;color:var(--pr-ink);font-weight:650}
+.private-roadmap-host .pr-inline-edit :is(input,textarea) {
+  min-width:0;width:100%;font:inherit;color:var(--pr-ink);background:var(--pr-paper);
+  border:1px solid var(--pr-line);border-radius:8px;padding:9px;box-sizing:border-box;
+}
+.private-roadmap-host .pr-inline-edit button {
+  border:1px solid var(--pr-line);border-radius:8px;background:var(--pr-wash);
+  color:var(--pr-ink);padding:8px 12px;cursor:pointer;
+}
+.private-roadmap-host .pr-inline-edit > button {justify-self:start}
+.private-roadmap-host .pr-edit-actions {display:flex;gap:8px;flex-wrap:wrap}
+.private-roadmap-host .pr-edit-actions button[type=submit] {background:var(--pr-accent);color:#fff;border-color:transparent}
+.private-roadmap-host .pr-inline-edit button:disabled {opacity:.45;cursor:default}
