@@ -755,6 +755,7 @@
   }
 
   window.FDECareer = {
+    mountResume(root) { root.replaceChildren(); resume(root); },
     mount(page) {
       clearInterval(mockClock);
       if (stopInterviewRecording) stopInterviewRecording();
