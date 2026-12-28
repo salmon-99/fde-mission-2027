@@ -1,5 +1,12 @@
 // Owner-only placement roadmaps shared by student and admin interfaces.
 const templates=[
+ {client_key:"java-fullstack-core",title:"Java Full Stack Roadmap",description:"Learn Java, Spring Boot and React, integrate the stack, and prepare for placement.",stages:[
+  ["Java Fundamentals","Core Java, OOP, collections, exception handling and JDBC basics."],
+  ["Backend Development with Spring Boot","Build REST APIs with Spring Boot and Spring Data JPA, and connect a database."],
+  ["Frontend Development with React","Learn components, routing and state management, then build the application UI."],
+  ["Full Stack Integration & Project","Connect React to Spring Boot APIs and build a portfolio project."],
+  ["Practice, Testing & Placement Preparation","Practice SQL and DSA, write JUnit tests and review interview questions."]
+ ]},
  {client_key:"default",title:"General placement preparation",description:"Your original placement checklist.",stages:[
   ["Assess your baseline","Placement Readiness"],["Build daily consistency","Daily Planner"],["Solve coding problems","Daily Practice"],["Prepare your résumé","AI Resume Studio"],["Practice HR answers","Voice Interview"],["Review company questions","Interview Questions"],["Apply to open roles","Opportunity Finder"],["Review progress","Performance Comparison"]
  ]},
@@ -9,16 +16,26 @@ const templates=[
   ["Weeks 9–10 · React and full-stack project integration","Courses"],["Week 11 · Mock interviews and résumé review","Voice Interview"],
   ["Week 12 · Company preparation and applications","Opportunity Finder"]
  ]}
-].map(t=>({...t,stages:t.stages.map(([label,page])=>({label,page}))}));
+].map(t=>({...t,stages:t.stages.map(([label,page])=>t.client_key==="java-fullstack-core"?({label,description:page,page:"Courses"}):({label,page}))}));
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;return n}
+function icon(kind){
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+ svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");
+ const path=document.createElementNS(ns,"path");
+ path.setAttribute("d",kind==="add"?"M12 5v14M5 12h14":kind==="layers"?"M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5":"m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16");
+ svg.append(path);return svg
+}
+function sectionTitle(label,kind){
+ const h=el("h3"),mark=el("span",null,"pr-heading-icon");mark.append(icon(kind));h.append(mark,document.createTextNode(label));return h
+}
 function btn(text,fn){const b=el("button",text);b.type="button";b.onclick=fn;return b}
 const columns="id,client_key,title,description,stages,checks";
 export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
  if(!host.isConnected||!account)return;
  host.replaceChildren(el("p","Loading private roadmaps…"));
- let rows=[],selected="default",busy=false;
+ let rows=[],selected="java-fullstack-core",busy=false;
  const selectionKey="fde.roadmap.selected."+account;
- try{selected=localStorage.getItem(selectionKey)||"default"}catch{}
+ try{selected=localStorage.getItem(selectionKey)||"java-fullstack-core"}catch{}
  function remember(){try{localStorage.setItem(selectionKey,selected)}catch{}}
  function legacyChecks(t){
   if(t.client_key==="default")return t.stages.map(s=>!!state.pathSteps?.[s.page]);
@@ -51,11 +68,11 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
   const crumb=el("p","Roadmap / Roadmaps","pr-crumb");
   const heading=el("h2","Placement Roadmaps");
   const intro=el("p","Create and track your personal placement plans.","pr-intro");
-  workspace.append(crumb,heading,intro);
+  workspace.append(heading,crumb);
   const grid=el("div",null,"pr-grid");workspace.append(grid);host.append(workspace);
   const editor=el("section",null,"pr-surface pr-add"),library=el("section",null,"pr-surface pr-library");
   grid.append(editor,library);
-  editor.append(el("h3","＋ Add Roadmap"),el("p","Create a learning roadmap with your goals and milestones.","pr-muted"));
+  editor.append(sectionTitle("Add Roadmap","add"),el("p","Create a learning roadmap with your goals and milestones.","pr-muted"));
   const form=el("form",null,"pr-form");editor.append(form);
   const title=el("input"),desc=el("textarea");
   title.required=true;title.maxLength=90;title.placeholder="e.g., Java Full Stack Roadmap";
@@ -89,25 +106,29 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
    up.setAttribute("aria-label","Move milestone up");down.setAttribute("aria-label","Move milestone down");remove.setAttribute("aria-label","Remove milestone");
    row.append(num,input,up,down,remove);inputs.append(row);renumber();
   }
-  addRow("");addRow("");addRow("");
+  addRow("");addRow("");addRow("");addRow("");addRow("");
   form.append(add,submit,note);
   const list=el("div",null,"pr-cards");
-  library.append(el("h3","My Roadmaps"),el("p","Your personal learning roadmaps and progress.","pr-muted"),list);
+  library.append(sectionTitle("My Roadmaps","layers"),el("p","Your personal learning roadmaps and progress.","pr-muted"),list);
   function drawList(){
    const items=all();
-   if(!items.some(t=>t.client_key===selected))selected="default";
+   if(selected && !items.some(t=>t.client_key===selected))selected="default";
    list.replaceChildren();
    for(const t of items){
     const active=t.client_key===selected,checks=t.stages.map((_,i)=>!!t.checks?.[i]);
     const done=checks.filter(Boolean).length,pct=t.stages.length?Math.round(done/t.stages.length*100):0;
     const card=el("article",null,"pr-road-card"+(active?" is-selected":""));
-    const toggle=btn("",()=>{if(busy)return;selected=t.client_key;remember();drawList()});
+    const toggle=btn("",()=>{if(busy)return;selected=active?"":t.client_key;remember();drawList()});
     toggle.className="pr-card-toggle";toggle.setAttribute("aria-expanded",String(active));
     const titleWrap=el("span",null,"pr-card-title");titleWrap.append(el("strong",t.title),el("small",t.description||"Personal roadmap"));
-    toggle.append(titleWrap,el("span",active?"Selected ▴":"▾","pr-badge"));card.append(toggle);
+    const glyph=el("span",null,"pr-card-icon");glyph.append(icon("code"));
+    toggle.append(glyph,titleWrap,el("span",active?"Selected ▴":"▾","pr-badge"));card.append(toggle);
     const meter=el("div",null,"pr-meter-line"),progress=el("progress"),percent=el("b",pct+"%");
     progress.max=100;progress.value=pct;progress.setAttribute("aria-label",t.title+" progress");
-    meter.append(progress,percent);card.append(meter,el("p",done+" of "+t.stages.length+" milestones complete","pr-count"));
+    meter.prepend(el("span","Progress","pr-meter-label"));meter.append(progress,percent);
+    if(active)card.append(meter,el("p",done+" of "+t.stages.length+" milestones complete","pr-count"));
+    else meter.classList.add("pr-compact-meter");
+    if(!active)toggle.append(meter);
     if(active){
      card.append(el("h4","Milestones ("+t.stages.length+")"));
      const stages=el("div",null,"pr-stages"),feedback=el("p",null,"pr-feedback");feedback.setAttribute("role","status");
@@ -115,7 +136,9 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
      t.stages.forEach((stage,i)=>{
       const row=el("div",null,"pr-stage"),l=el("label"),check=el("input");
       check.type="checkbox";check.checked=checks[i];
-      l.append(check,el("span",(i+1)+". "+stage.label));row.append(l);
+      const detail=el("span",null,"pr-stage-text");detail.append(el("strong",(i+1)+". "+stage.label));
+      if(stage.description)detail.append(el("small",stage.description));
+      l.append(check,detail);row.append(l);
       if(navigate&&stage.page){const link=btn("Practice",()=>navigate(stage.page));link.className="pr-practice";row.append(link)}
       check.onchange=async()=>{
        if(busy){check.checked=checks[i];return}
@@ -153,7 +176,7 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
    try{
     const key="custom-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36));
     await saveRow({client_key:key,title:title.value.trim(),description:desc.value.trim(),stages:labels.map(label=>({label}))},labels.map(()=>false));
-    selected=key;remember();title.value="";desc.value="";inputs.replaceChildren();addRow("");addRow("");addRow("");
+    selected=key;remember();title.value="";desc.value="";inputs.replaceChildren();addRow("");addRow("");addRow("");addRow("");addRow("");
     drawList();note.textContent="Roadmap saved.";
    }catch(e){note.textContent=e.message||"Could not save roadmap."}
    finally{busy=false;submit.disabled=false}

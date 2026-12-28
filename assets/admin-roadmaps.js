@@ -1,5 +1,5 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import {mountRoadmaps} from "./roadmap-manager.js?v=private1";
+import {mountRoadmaps} from "./roadmap-manager.js?v=design5";
 const cfg=window.FDE_SUPABASE||{};
 const db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 let pending=false,owner="",panel=null;
