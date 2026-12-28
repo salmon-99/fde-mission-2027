@@ -20,3 +20,5 @@ assert(pages.every(load().visible));
 load().toggle();
 assert(load().compact);
 console.log(pages.length,"routes preserved,",simple.names.length,"essential pages")
+assert.deepEqual(Array.from(simple.groups.find(([group])=>group==="Learn")[1]),["Courses","Study Materials"]);
+for(const key of ["Certificates","Daily planner","Placement Roadmap"])assert(simple.visible(key));

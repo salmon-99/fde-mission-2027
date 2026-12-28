@@ -809,7 +809,7 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./learning.js").then(async m=>{
+  import("./learning.js?v=learn2").then(async m=>{
     const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
@@ -1919,7 +1919,10 @@ for(const row of [
 labels.set("Pomodoro Timer",["Study Timer","अध्ययन टाइमर","చదువు టైమర్","અભ્યાસ ટાઇમર"]);
 labels.set("Weekly Goals",["Weekly Goals","साप्ताहिक लक्ष्य","వారపు లక్ష్యాలు","સાપ્તાહિક લક્ષ્યો"]);
 labels.set("Study Reports",["Study Reports","अध्ययन रिपोर्ट","చదువు నివేదికలు","અભ્યાસ અહેવાલ"]);
-const tr=key=>labels.get(key)?.[lang]||key;
+const tr=key=>{
+ const label=labels.get(key)?.[lang];
+ return typeof label==="string"&&label.trim()&&!/^(undefined|null)$/i.test(label.trim())?label:key
+};
 const focusPages=["Pomodoro Timer","Weekly Goals","Study Reports"];
 for(const line of `Career Studio|करियर स्टूडियो|కెరీర్ స్టూడియో|કારકિર્દી સ્ટુડિયો
 Practice Studio|अभ्यास कक्ष|అభ్యాస కేంద్రం|અભ્યાસ કેન્દ્ર
@@ -1981,7 +1984,7 @@ function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map();
   for(const name of (simple?window.fdeMenu.names:pages)){
-    if(!pages.includes(name)||!visiblePage(name))continue;
+    if(typeof name!=="string"||!name.trim()||/^(undefined|null)$/i.test(name.trim())||!pages.includes(name)||!visiblePage(name))continue;
     const category=categories.find(([,pattern])=>pattern.test(name))[0];
     if(!groups.has(category))groups.set(category,[]);
     groups.get(category).push(name);
@@ -2243,7 +2246,7 @@ function mount(){
     }
     };
     addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
-     const m=await import("./learning.js");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
+     const m=await import("./learning.js?v=learn2");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
     }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     const restoreOrder=()=>{
       for(const name of saved){

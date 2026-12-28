@@ -6,7 +6,8 @@ const key=(c,i)=>"learn-"+c.id+"-"+i;
 const done=(c,i)=>!!state.checks[key(c,i)];
 const count=c=>Array.from({length:7},(_,i)=>Number(done(c,i))).reduce((a,b)=>a+b,0);
 const percent=c=>Math.round(count(c)*100/7);
-const video=c=>"https://www.youtube.com/watch?v="+c.video;
+const subject=c=>tracks[c.track]||"General";
+const video=c=>c.video?"https://www.youtube.com/watch?v="+c.video:"https://www.youtube.com/results?search_query="+encodeURIComponent(c.title+" course");
 function el(tag,text,cls){
  const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n
 }
@@ -33,7 +34,7 @@ function set(c,i,value){
  }
  save()
 }
-import {catalogue,classroom,recommendations} from "./learning.js";
+import {catalogue,classroom,recommendations} from "./learning.js?v=learn2";
 export async function library(root,selected){
  const ctx=window.placementTools?.learning?.();
  let courses=original,offline=false;
@@ -58,23 +59,25 @@ export async function library(root,selected){
   tabs.append(btn(label,()=>{group=i-1;draw()}))
  });
  catalog.append(heading,search,tabs);
- if(ctx&&!offline)recommendations(catalog,courses,ctx);
+ if(ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing original guides only. Reopen Courses to retry."));
- catalog.append(grid);detail.hidden=true;root.replaceChildren(catalog,detail);
+ catalog.append(grid);
+ if(ctx&&!offline&&window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
+ detail.hidden=true;root.replaceChildren(catalog,detail);
  function draw(){
   [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i-1)));
   grid.replaceChildren();
   const term=search.value.trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
   const exact=term.length<=3&&courses.find(c=>c.id===term);
   const list=courses.filter(c=>{
-   const text=[c.title,c.id,tracks[c.track],...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
+   const text=[c.title,c.id,subject(c),...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
    return (exact?c===exact:text.includes(term))&&(group===-1||group===c.track||group===4&&count(c)>0&&count(c)<7||group===5&&count(c)===7||group===6&&state.checks[key(c,"star")])
   });
   summary.textContent=list.length+" of "+courses.length+" courses  ·  "+courses.filter(c=>count(c)===7).length+" completed  ·  Each course includes a project and a knowledge check.";
   for(const c of list){
    const row=el("article"),card=btn("",()=>open(c),"cl-card"),body=el("span",null,"cl-body");
    card.dataset.id=c.id;card.setAttribute("aria-label","Open "+c.title+" syllabus");
-   body.append(el("small",tracks[c.track]),el("strong",c.title),el("span",count(c)===7?"Self-study completed":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
+   body.append(el("small",subject(c)),el("strong",c.title),el("span",count(c)===7?"Self-study completed":count(c)+" / 7 steps  ·  "+percent(c)+"%"),meter(c));
    card.append(cover(c),body);
    const foot=el("div",null,"cl-foot");
    const star=btn(state.checks[key(c,"star")]?"★":"☆",()=>{
@@ -94,8 +97,8 @@ export async function library(root,selected){
   });
   const title=el("h2",c.title),info=el("section",null,"cl-info"),progress=meter(c),result=el("p");
   title.tabIndex=-1;result.setAttribute("role","status");
-  info.append(el("small",tracks[c.track]+" · "+c.level),title,el("p","Prerequisites · "+c.prereq),link("▶ Watch on YouTube · "+c.channel,video(c)),result,progress);
-  info.append(btn("Download syllabus PDF",()=>careerDoc("FDE-"+c.id+"-syllabus",c.title,"FDE Mission 2027 · "+tracks[c.track],[
+  info.append(el("small",subject(c)+" · "+c.level),title,el("p","Prerequisites · "+c.prereq),link(c.video?"▶ Watch on YouTube · "+c.channel:"Search YouTube lessons",video(c)),result,progress);
+  info.append(btn("Download syllabus PDF",()=>careerDoc("FDE-"+c.id+"-syllabus",c.title,"FDE Mission 2027 · "+subject(c),[
    "PREREQUISITES",c.prereq,"","LEARNING OBJECTIVES",...c.units.map((u,i)=>(i+1)+". "+u),"","YOUTUBE LESSON",c.channel,video(c),"","PRACTICE PROJECT",c.project,"","KNOWLEDGE CHECK",c.question,"","Complete the checklist and answer the question in Courses for a self-study certificate."
   ].join("\n"),"Coastal"))," ",btn("Copy video link",async button=>{
    const target=button.currentTarget;try{await navigator.clipboard.writeText(video(c));target.textContent="Link copied"}catch{window.prompt("Copy the YouTube link",video(c))}

@@ -19,3 +19,7 @@ const db={from(t){assert.equal(t,'lms_courses');return {select(){return this},eq
 const list=await catalogue({db});
 assert.deepEqual(list.map(c=>c.id),['html','my-course']);
 console.log('Chapter ordering, overrides and active course catalogue passed');
+assert.equal(list[1].level,"All levels");
+assert.equal(list[1].prereq,"None listed");
+assert.equal(list[1].channel,"YouTube");
+assert.equal(custom.info.level,undefined);

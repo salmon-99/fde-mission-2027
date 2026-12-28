@@ -146,6 +146,7 @@ export function studyHub(root,list,ctx){
  section(root,"Project labs · PostgreSQL, React & Spring Boot",async p=>{
  const lab=el("div");p.append(lab);challenges(p,book,persist);(await import("./playground.js")).mount(lab,ctx)
  });
+ if(window.fdeMenu?.compact)return;
  section(root,"Placement practice · shortlist, questions & AI reports",p=>placement(p,book,persist,ctx));
  section(root,"AI tutor & revision flashcards",p=>{
  p.append(el("p","Open AI Study Room to upload a text PDF, ask questions and generate flashcards. For coding help, use Explain error in a playground."));

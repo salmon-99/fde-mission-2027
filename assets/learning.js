@@ -1,4 +1,4 @@
-import {studyHub,adminHub,enrollBox,offline} from "./study-hub.js";
+import {studyHub,adminHub,enrollBox,offline} from "./study-hub.js?v=learn2";
 import {autoTranscript,exercise,leaderboard,timed,transcript,importCaptions,issue,downloadAward} from "./course-plus.js";
 import {chapters} from "./course-chapters.js";
 import {careerDoc} from "./career-doc.js";
@@ -38,10 +38,27 @@ const terms=c=>c.lessons.map(x=>x.term);
 export async function catalogue({db}){
  const rows=await read(db.from("lms_courses").select("*").eq("active",true));
  const position=id=>originals.findIndex(x=>x.id===id);
- return rows.map(merge).sort((a,b)=>(position(a.id)<0?100:position(a.id))-(position(b.id)<0?100:position(b.id)))
+ return rows.map(merge).map(c=>{
+  // Normalize display data only. Admin edits use the original records.
+  const base=originals.find(x=>x.id===c.id)||{};
+  const usable=v=>typeof v==="string"&&v.trim()&&!/^(undefined|null)$/i.test(v.trim());
+  for(const [field,fallback] of Object.entries({title:"Course "+c.id,level:"All levels",channel:"YouTube",prereq:"None listed",project:"Apply the topics in a small project.",video:""})){
+   if(!usable(c[field]))c[field]=base[field]||fallback
+  }
+  if(!Number.isInteger(c.track)||!tracks[c.track])c.track=base.track??-1;
+  if(!Array.isArray(c.units))c.units=base.units||[];
+  c.units=c.units.map((name,i)=>usable(name)?name:base.units?.[i]||"Chapter "+(i+1));
+  return c
+ }).sort((a,b)=>(position(a.id)<0?100:position(a.id))-(position(b.id)<0?100:position(b.id)))
 }
 export function recommendations(root,list,ctx){
- const {generate}=ctx;leaderboard(root,ctx);studyHub(root,list,ctx);
+ const {generate}=ctx;
+ if(window.fdeMenu?.compact){
+  const tools=panel(root,"Course tools");
+  studyHub(tools,list,ctx);
+  return
+ }
+ leaderboard(root,ctx);studyHub(root,list,ctx);
  const b=panel(root,"AI course recommendations"),goal=field(b,"Goal or target role"),status=node("p"),reply=node("p");
  b.append(button("Recommend my next courses",async()=>{
   if(!goal.value.trim())throw Error("Add a goal first.");

@@ -1,12 +1,12 @@
 // Presentation only. Page indices, access policies and stored student records stay unchanged.
 (()=>{
  const groups=[
-  ["Home",["Dashboard","Placement Readiness","My Performance","Attendance","Notification Center"]],
-  ["Learn",["Courses","Study Materials","Placement Roadmap","Daily planner","Certificates"]],
+  ["Home",["Dashboard","Placement Readiness","My Performance","Daily planner","Attendance","Notification Center"]],
+  ["Learn",["Courses","Study Materials"]],
   ["Practice",["DSA tracker","Daily Practice","LeetCode","GeeksforGeeks","Coding Profiles","Code Lab","Timed Coding Mock","Campus Exams"]],
   ["Interviews",["AI Interview Simulator","Company Prep","Mock Interview Booking","Interview Reports"]],
-  ["Careers",["Resume Builder","Placement Drives","Internships","Application Tracker"]],
-  ["Account",["Student Profile","Account Security","Account and Alerts","AI Settings","Settings"]]
+  ["Careers",["Placement Roadmap","Resume Builder","Placement Drives","Internships","Application Tracker"]],
+  ["Account",["Student Profile","Certificates","Account Security","Account and Alerts","AI Settings","Settings"]]
  ];
  const names=groups.flatMap(([,entries])=>entries);
  const panels=new Set(["Operations center","Course management and certificates","Suspicious activity alerts","Bulk student management","Admin audit history","Online users","Database export","Targeted announcements","Admin Report Center","Attendance records","Recruiter and faculty access","Live examination monitor","Drive rules and bulk interviews","Admin notification center"]);
