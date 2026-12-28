@@ -61,7 +61,7 @@ function fillPreview(root){
 function fillSaved(root){
  const list=root.querySelector(".rl-saved-list");list.replaceChildren();
  const shown=entries.filter(x=>filter==="All"||x.category===filter);
- if(!shown.length)list.append(el("p","No saved resources in this view yet.","rl-muted"));
+ if(!shown.length)list.append(el("p","No resources found for your account.","rl-muted"));
  for(const x of shown){
   const row=resourceRow(x);if(!row)continue;
   const item=el("div",undefined,"rl-saved-item"),line=el("div",undefined,"rl-saved-line"),menu=el("details",undefined,"rl-more");
@@ -87,7 +87,7 @@ async function load(root){
 }
 function createPanel(){
  const root=el("section",undefined,"resource-workspace");root.id="dashboard-video-links";
- const header=el("header",undefined,"rl-header");header.append(el("h2","Course resource links"),el("p","Add learning resources for students"));root.append(header);
+ const header=el("header",undefined,"rl-header");header.append(el("h2","Course resource links"),el("p","Private resources · Only your account can see saved links."));root.append(header);
  const layout=el("div",undefined,"rl-layout"),left=el("div",undefined,"rl-left"),formCard=el("section",undefined,"rl-card"),saved=el("section",undefined,"rl-card"),preview=el("section",undefined,"rl-card rl-preview");
  layout.append(left,preview);left.append(formCard,saved);root.append(layout);
  formCard.append(el("h3","Add resource"));
@@ -101,6 +101,13 @@ function createPanel(){
  for(const [label,control] of [["Course",subject],["Resource type",kind],["Person name",creator],["Resource title",title],["URL",url]]){
   const l=el("label",undefined,"rl-field");l.append(el("span",label),control);form.append(l)
  }
+ const sample=button("Fill Instagram example",()=>{
+  kind.value="Instagram";kind.dispatchEvent(new Event("change"));
+  title.value=subject.value+" tips";creator.value="Alex Developer";
+  url.value="https://www.instagram.com/example/";
+  status.textContent="Example filled. Replace the person name and Instagram URL before saving.";
+ });
+ sample.className="rl-sample";form.append(sample);
  const save=el("button","Save link","rl-save");save.type="submit";form.append(save);formCard.append(form);
  const status=el("p","","rl-status");status.setAttribute("role","status");formCard.append(status);
  const select=el("select",undefined,"rl-preview-course");select.setAttribute("aria-label","Preview course");
@@ -120,15 +127,16 @@ function createPanel(){
  saved.append(filters,el("div",undefined,"rl-saved-list"));
  form.onsubmit=async e=>{
   e.preventDefault();const href=kind.value==="Videos"?videoUrl(url.value):kind.value==="Instagram"?instagramUrl(url.value):safeUrl(url.value);
+  if(kind.value==="Instagram"&&href==="https://www.instagram.com/example/"){status.textContent="Replace the example URL with a real Instagram profile before saving.";return}
   if(!href||!title.value.trim()||!subject.value){status.textContent=kind.value==="Videos"?"Enter a valid YouTube video URL, course and title.":kind.value==="Instagram"?"Enter a valid Instagram profile URL, course and title.":"Enter a valid HTTPS URL, course and title.";return}
   if(!db){status.textContent="Supabase is unavailable.";return}
   save.disabled=true;status.textContent="Saving…";
   try{
    const {error:authError,data:auth}=await db.auth.getUser();if(authError||!auth.user)throw Error("Sign in again to save links.");
-   const {error}=await db.from("course_resource_links").insert({title:title.value.trim(),subject:subject.value,category:kind.value,url:href,creator_name:creator.value.trim()||null,owner_shared:true}).select("id").single();
+   const {error}=await db.from("course_resource_links").insert({title:title.value.trim(),subject:subject.value,category:kind.value,url:href,creator_name:creator.value.trim()||null,owner_shared:false}).select("id").single();
    if(error)throw error;
    select.value=subject.value;previewTab=kind.value;filter="All";
-   title.value="";creator.value="";url.value="";status.textContent="Link saved to course content.";await load(root);
+   title.value="";creator.value="";url.value="";status.textContent="Private link saved to your course content.";await load(root);
   }catch(err){status.textContent=err.message||"Could not save link."}finally{save.disabled=false}
  };
  fillPreview(root);
@@ -163,6 +171,7 @@ const style=el("style");style.textContent=`
 .resource-workspace .rl-save{width:100%;background:var(--rl-teal);color:#fff;border:0;border-radius:8px;padding:.85rem;font-weight:750;margin-top:.35rem}
 .resource-workspace button:disabled{opacity:.6;cursor:wait}
 .resource-workspace :is(a,button,input,select):focus-visible{outline:3px solid #2bb8ab;outline-offset:2px}
+.resource-workspace .rl-sample{justify-self:start;background:transparent;border:1px solid var(--rl-line);color:var(--rl-teal);border-radius:8px;padding:.45rem .7rem;font-size:.85rem}
 .rl-status,.rl-muted{font-size:.85rem;color:var(--rl-muted)}.rl-status:empty{display:none}
 .rl-filters,.rl-tabs{display:flex;gap:.3rem;flex-wrap:wrap}
 .resource-workspace .rl-filter{background:#fff;color:var(--rl-muted);border:1px solid var(--rl-line);border-radius:20px;padding:.3rem .7rem;font-size:.78rem}
