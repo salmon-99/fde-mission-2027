@@ -2,7 +2,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 import {courses} from "./course-catalog.js";
 const cfg=window.FDE_SUPABASE||{};
 const db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
-let filter="All",previewTab="Links",entries=[],request=0;
+let filter="All",previewTab="Instagram",entries=[],request=0;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function safeUrl(value){try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:""}catch{return ""}}
 function videoUrl(value){
@@ -94,9 +94,9 @@ function createPanel(){
  const form=el("form",undefined,"rl-form"),subject=el("select"),kind=el("select"),title=el("input"),creator=el("input"),url=el("input");
  subject.required=true;subject.add(new Option("Choose a course",""));courses.forEach(c=>subject.add(new Option(c.title,c.title)));
  subject.value="Spring Boot";
- kind.add(new Option("YouTube video","Videos"));kind.add(new Option("Website link","Links"));kind.add(new Option("Instagram channel","Instagram"));
+ kind.add(new Option("YouTube video","Videos"));kind.add(new Option("Website link","Links"));kind.add(new Option("Instagram channel","Instagram"));kind.value="Instagram";
  title.required=true;title.maxLength=120;title.placeholder="Resource title";creator.maxLength=100;creator.placeholder="Person or channel name (optional)";
- url.type="url";url.required=true;url.placeholder="https://www.youtube.com/watch?v=…";
+ url.type="url";url.required=true;url.placeholder="https://www.instagram.com/username/";
  kind.onchange=()=>{url.placeholder=kind.value==="Videos"?"https://www.youtube.com/watch?v=…":kind.value==="Instagram"?"https://www.instagram.com/username/":"https://example.com"};
  for(const [label,control] of [["Course",subject],["Resource type",kind],["Person name",creator],["Resource title",title],["URL",url]]){
   const l=el("label",undefined,"rl-field");l.append(el("span",label),control);form.append(l)
