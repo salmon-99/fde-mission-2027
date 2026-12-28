@@ -74,3 +74,95 @@ html[data-theme=dark] :is(.at-layout,.at-register),body.fde-dark :is(.at-layout,
 .at-visit button{margin-right:8px}
 .at-visit>div:last-child button{color:white;background:#087569;padding:8px 14px}
 .at-visit [role=status]{font-size:13px}
+
+/* Student attendance workspace */
+main:has(.at-layout)>header>div:first-child>.muted,
+main:has(.at-layout) #date,
+body:not(.fde-dark) main:has(.at-layout) #fde-theme,
+body.fde-dark main:has(.at-layout) #theme-toggle,
+#placement-tools:has(.at-layout)>div>:is(h2,button),
+#placement-tools .at-layout [hidden],.at-layout p:empty{display:none!important}
+main:has(.at-layout)>header{margin:12px 0;padding:8px 0;gap:8px}
+main:has(.at-layout) .fde-toolbar{margin:0 0 14px}
+#placement-tools:has(.at-layout){background:none!important;padding:0!important;box-shadow:none!important;border:0!important}
+.at-layout{--muted-at:#556b80;--at-line:#dce5ef;--at-soft:#f4f8fb;gap:18px;margin:0 0 16px}
+.at-layout .at-panel{padding:20px;border-radius:17px;box-shadow:0 3px 14px #183a5106}
+.at-layout .at-panel:first-child{flex:1 1 314px}
+.at-layout .at-panel:last-child{flex:2 1 440px}
+.at-layout .at-nav{gap:6px;margin-bottom:18px}
+.at-nav input[type=month]{font-size:16px;flex:1;width:0;padding:0}
+.at-nav button,.at-layout .at-times button{background:var(--at-bg);color:var(--at-teal);font-weight:650}
+.at-nav button:nth-child(3){font-size:13px;width:auto;padding:0 10px}
+.at-layout .at-grid{gap:5px}
+.at-grid>small{font-size:12px;font-weight:600;color:var(--muted-at)}
+.at-layout .at-grid button{position:relative;border:0;min-height:44px;font-size:14px;background:transparent;border-radius:10px}
+.at-layout .at-grid .Present{background:#d3f5e9;color:#07685a}
+.at-layout .at-grid .Absent{background:#ffe1e3;color:#a6243c}
+.at-layout .at-grid :is(.Mixed,.Excused){background:#fff0c7;color:#824700}
+.at-layout .at-grid button:hover{box-shadow:inset 0 0 0 1px var(--at-teal)}
+.at-layout .at-grid button[aria-current=date]{box-shadow:inset 0 0 0 1px var(--at-teal)}
+.at-layout .at-grid button[aria-pressed=true]{outline:none;background:#116d69;color:white;box-shadow:0 2px 7px #0c716629}
+.at-login:after,.at-portal:before,.at-legend span:before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:6px}
+.at-login:after{position:absolute;bottom:5px;left:calc(50% - 2px);width:4px;height:4px}
+.at-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 14px;padding:6px 0 16px}
+.at-legend span:is(.Present,.Absent,.Mixed){color:var(--muted-at);background:none;font-size:12px}
+.at-legend .Present:before{background:#13ac87}
+.at-legend .Absent:before{background:#ee5360}
+.at-legend .Mixed:before{background:#edaa30}
+.at-stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--at-line);padding-top:16px;text-align:center}
+.at-stats div+div{border-left:1px solid var(--at-line)}
+.at-stats strong{display:block;font-size:21px}
+.at-stats small,.at-panel .at-portal,.at-visit small,.at-visits>p,.at-heading p{font-size:12px;color:var(--muted-at)}
+.at-panel .at-portal{grid-column:1/-1;margin:16px 0 0;line-height:1.7}
+.at-panel .at-tabs{background:var(--at-soft);border-radius:11px;gap:4px;padding:4px;margin:0 0 20px}
+.at-tabs button{background:none;font-weight:600;border:0;color:var(--muted-at)}
+.at-tabs button[aria-pressed=true]{background:var(--at-bg);box-shadow:0 1px 5px #233c5926;color:var(--at-teal)}
+.at-panel .at-heading h3{margin:0;font-size:20px;color:var(--at-ink);line-height:1.35}
+.at-panel .at-heading p{margin:4px 0}
+.at-panel .at-search{font-size:0;gap:0;margin:12px 0}
+.at-search input{font-size:14px;width:100%;color:var(--at-ink);background:var(--at-bg);border:1px solid var(--at-line);padding:10px;border-radius:9px}
+.at-panel .at-results>p{margin:14px 0 0;padding:14px;border-radius:10px;background:var(--at-soft);color:var(--muted-at)}
+.at-panel .at-visits{border-top:1px solid var(--at-line);margin:18px 0 12px;padding:16px 0}
+.at-visits h3{margin:0;font-size:16px;color:var(--at-ink)}
+.at-visits>p{margin:2px 0 8px}
+.at-visits .at-visit{padding:12px 0 0;background:none;border:none;border-radius:0;margin:0}
+.at-visit+.at-visit{border-top:1px solid var(--at-line);margin-top:12px}
+.at-visit .at-times{grid-template-columns:1fr 1fr auto;align-items:center;gap:6px;margin:0}
+.at-times button{margin:0}
+.at-visit .at-current strong{color:var(--at-teal)}
+.at-visit label,.at-visit .at-remark{margin-top:12px}
+.at-panel details.at-personal,.at-history{padding:12px 14px;border-radius:10px;box-shadow:none;margin:0;font-size:14px}
+.at-panel details.at-personal{background:var(--at-soft);border:0;color:var(--at-teal)}
+.at-personal summary,.at-history summary{cursor:pointer;font-weight:650}
+.at-personal .at-register{color:var(--at-ink)}
+.at-layout button:focus-visible,.at-layout .at-grid button:focus-visible{outline:3px solid #3186ed;outline-offset:1px}
+html[data-theme=dark] main:has(.at-layout),html[data-theme=dark] body:has(.at-layout){background:#101c2d!important}
+html[data-theme=dark] main:has(.at-layout) :is(#theme-toggle,#fde-export,#fde-back,#fde-print,.mission-refresh,[aria-label*="menu"]){background:#22334a!important;color:#edf4ff!important}
+:is(html[data-theme=dark],body.fde-dark) .at-layout{--muted-at:#bbcadc}
+@container(max-width:855px){.at-layout .at-panel:first-child,.at-layout .at-panel:last-child{flex:1 1 100%}}
+@container(max-width:480px){
+ .at-layout .at-panel{padding:12px}
+ .at-layout .at-grid{gap:2px}
+ .at-layout .at-grid button{min-height:40px}
+ .at-layout .at-nav{gap:3px;margin-bottom:9px}
+ .at-nav input[type=month]{font-size:14px}
+ .at-tabs button,.at-layout .at-times button{font-size:12px}
+ .at-stats small,.at-legend span:is(.Present,.Absent,.Mixed){font-size:11px}
+ .at-times strong{font-size:12px}
+ .at-panel .at-heading h3{font-size:18px}
+}
+@media(max-width:650px){
+ main:has(.at-layout)>header{display:flex;flex-wrap:wrap;align-items:center}
+ main:has(.at-layout)>header .header-actions{width:auto}
+ main:has(.at-layout) #progress-sync-status{display:none}
+}
+@media(max-width:650px){
+ main:has(.at-layout)>header{display:grid;grid-template-columns:1fr auto auto;gap:5px}
+ main:has(.at-layout)>header :is(#fde-export,#theme-toggle,#fde-theme){padding:8px;font-size:12px;white-space:nowrap}
+ main:has(.at-layout)>header #title{font-size:20px}
+ main:has(.at-layout)>header .row{min-width:0}
+}
+@container(max-width:345px){
+ .at-layout .at-nav button:nth-child(3){padding:0 7px;font-size:12px}
+ .at-layout .at-nav input[type=month]{font-size:13px}
+}

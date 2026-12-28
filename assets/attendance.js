@@ -96,7 +96,7 @@ function visitHistory(right,db){
   const token=++version;
   box.hidden=!date;
   if(!date)return;
-  const heading=el("h3","My sessions · "+format(date)),status=el("p","Loading sessions…");
+  const heading=el("h3","Login sessions"),status=el("p","Loading sessions…");
   status.setAttribute("role","status");box.replaceChildren(heading,status);
   try{
    const rows=await read(db.rpc("my_attendance_visits",{p_day:date}));
@@ -108,6 +108,17 @@ function visitHistory(right,db){
     for(const [key,value] of [["Login",stamp(visit.login_at,date)],["Logout",visit.is_current?"Current session":visit.logout_at?stamp(visit.logout_at,date):"Not recorded"]]){
      const pair=el("div");pair.append(el("small",key),el("strong",value));times.append(pair)
     }
+    const toggle=button("+ Remark",()=>{
+     editor.hidden=!editor.hidden;
+     toggle.setAttribute("aria-expanded",String(!editor.hidden));
+     toggle.textContent=editor.hidden?"+ Remark":"Close";
+     if(!editor.hidden)editor.querySelector("textarea").focus()
+    });
+    editor.hidden=!drafts.has(visit.sid);
+    toggle.setAttribute("aria-expanded",String(!editor.hidden));
+    if(!editor.hidden)toggle.textContent="Close";
+    times.append(toggle);
+    if(visit.is_current)times.lastElementChild.previousElementSibling.className="at-current";
     card.append(times,list,editor);box.append(card);
     function edit(parent,item){
      const id=item?.id||visit.sid;
@@ -127,7 +138,7 @@ function visitHistory(right,db){
        drafts.delete(id);
        if(token!==version){if(box.isConnected&&!box.hidden&&box.dataset.date===date)display(date);return}
        if(item){Object.assign(item,saved);renderItem(parent,item)}
-       else{append(saved);area.value="";msg.textContent="Saved"}
+       else{append(saved);area.value="";msg.textContent="";if(!editor.hidden)toggle.click();toggle.focus()}
       }catch(e){msg.textContent=e.message||"Could not save. Please retry."}
       finally{saving.delete(id);save.disabled=area.disabled=false}
      });
@@ -155,23 +166,38 @@ function visitHistory(right,db){
 export async function calendar(root,db,account){
  const user=(await read(db.auth.getUser())).user;
  const today=india(new Date()),registered=user.created_at?india(new Date(user.created_at)):today;
- const active=new Set((await read(db.rpc("placement_attendance"))).filter(x=>x.student===user.email).map(x=>x.attendance_day));
+ const logins=(await read(db.rpc("placement_attendance"))).filter(x=>x.student===user.email);
+ const active=new Set(logins.map(x=>x.attendance_day));
  let local={};try{local=JSON.parse(localStorage.getItem("fde.focus."+account)||"{}")||{}}catch{}
  const sync=await db.from("study_focus_log").select("study_date,minutes,session_id,topic").eq("student",account).order("study_date",{ascending:false}).limit(1000);
  const sessions=[...new Map([...(sync.data||[]),...(local.pending||[])].map(x=>[x.session_id,x])).values()];
  const minutes={...(sync.error?local.days:local.legacy||local.days)};
  if(!sync.error)for(const r of sessions)minutes[r.study_date]=(minutes[r.study_date]||0)+r.minutes;
  const personal=el("details",null,"at-personal");
- personal.append(el("summary","Add or edit my attendance"));root.append(personal);
+ personal.append(el("summary","My attendance entries"));
  await register(personal,db,user.id);
- const layout=el("div",null,"at-layout"),left=el("div",null,"at-panel"),right=el("div",null,"at-panel"),nav=el("div",null,"at-nav"),grid=el("div",null,"at-grid"),summary=el("p"),tabs=el("div",null,"at-tabs"),title=el("h3"),detail=el("div",null,"at-results"),note=el("p"),message=el("p");
+ const layout=el("div",null,"at-layout"),left=el("div",null,"at-panel"),right=el("div",null,"at-panel"),nav=el("div",null,"at-nav"),grid=el("div",null,"at-grid"),summary=el("div",null,"at-stats"),tabs=el("div",null,"at-tabs"),title=el("h3"),detail=el("div",null,"at-results"),note=el("p"),message=el("p");
  title.setAttribute("aria-live","polite");message.setAttribute("role","status");
  const picker=el("input");picker.type="month";picker.setAttribute("aria-label","Month");picker.value=picker.max=today.slice(0,7);
  const prev=button("‹",()=>shift(-1)),next=button("›",()=>shift(1));
  prev.setAttribute("aria-label","Previous month");next.setAttribute("aria-label","Next month");
  nav.append(prev,picker,next);
- left.append(nav,grid,el("small","Green · Present   /   Red · Absent   /   Amber · Mixed or excused"),summary);
- right.append(tabs);const visits=visitHistory(right,db);right.append(title,note);const search=input(right,"Search","search");right.append(detail);
+ const legend=el("div",null,"at-legend");
+ for(const [style,label] of [["Present","Present"],["Absent","Absent"],["Mixed","Mixed / excused"]])legend.append(el("span",label,style));
+ const todayButton=button("Today",async()=>{
+  if(picker.value!==picker.max){picker.value=picker.max;await load()}
+  select(today)
+ });
+ nav.insertBefore(todayButton,next);
+ left.append(nav,grid,legend,summary);
+ const head=el("div",null,"at-heading");
+ head.append(title,note);right.append(tabs,head);
+ const search=input(right,"Search classes","search");
+ search.placeholder="Search subject, staff or lesson";
+ search.parentElement.className="at-search";
+ right.append(detail);
+ const visits=visitHistory(right,db);
+ right.append(personal);
  layout.append(left,right);root.append(message,layout);
  let selected=today,mode="Month View",records=[],dates=[],version=0,failed=false;
  function shift(n){
@@ -180,29 +206,33 @@ export async function calendar(root,db,account){
  }
  function show(name){
   mode=name;search.value="";visits(mode==="Month View"?selected:null);
-  for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.textContent===name));
+  for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.mode===name));
+  personal.hidden=mode!=="Month View";
   for(const b of grid.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.day===selected&&name==="Month View"));
   draw()
  }
- for(const name of ["Attendance Summary","Absent Days","Month View"])tabs.append(button(name,()=>show(name)));
+ for(const [name,label] of [["Month View","Day view"],["Attendance Summary","Summary"],["Absent Days","Absences"]]){
+  const tab=button(label,()=>show(name));tab.dataset.mode=name;tabs.append(tab)
+ }
  function syncPersonal(){
   if(selected<=today)personal.dispatchEvent(new CustomEvent("personal-date",{detail:selected}))
  }
  personal.ontoggle=()=>{if(personal.open)syncPersonal()};
  function select(date){
   selected=date;show("Month View");if(personal.open)syncPersonal();
-  if(right.getBoundingClientRect().top>window.innerHeight-340)right.scrollIntoView({block:"start"})
+  if(right.getBoundingClientRect().top>window.innerHeight-340||right.getBoundingClientRect().top<0)right.scrollIntoView({block:"start"})
  }
  function draw(){
   const term=search.value.toLowerCase().trim();
   const filter=rows=>rows.filter(r=>r.some(s=>String(s).toLowerCase().includes(term)));
   const empty=failed?"Class attendance unavailable.":term?"No matches.":"No class records for this month.";
   note.textContent="";title.textContent=mode;
+  search.parentElement.hidden=!records.some(r=>mode==="Month View"?r.class_day===selected:mode==="Absent Days"?r.status==="Absent":true);
   if(mode==="Month View"){
-   title.textContent="Official attendance · "+format(selected);
-   const sign=active.has(selected)?"Signed in":selected>today||selected<registered?"":"No sign-in recorded";
+   title.textContent=new Date(selected+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+   const sign=active.has(selected)?"Signed in":"";
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
-   note.textContent=[sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
+   note.textContent=[selected===today?"Today":"",sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
    const rows=filter(records.filter(r=>r.class_day===selected).map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status]));
    renderTable(detail,["Time","Subject","Staff","Lesson plan","Status"],rows.map(([time,subject,staff,lesson,status])=>[time,subject,staff,lesson,el("span",status,"at-status "+status)]),failed||term?empty:"No classes recorded for this date.")
   }else if(mode==="Absent Days"){
@@ -236,15 +266,24 @@ export async function calendar(root,db,account){
   for(const date of dates){
    const b=button(Number(date.slice(-2)),()=>select(date)),states=new Set(records.filter(r=>r.class_day===date).map(r=>r.status));
    b.dataset.day=date;
+   if(date===today)b.setAttribute("aria-current","date");
    const status=states.size>1?"Mixed":([...states][0]||"");
    if(status)b.className=status;
    if(date>=registered&&date<=today){eligible++;if(active.has(date)){present++;best=Math.max(best,++streak)}else streak=0}
    b.setAttribute("aria-label",[format(date),status,active.has(date)?"Signed in":"",minutes[date]?minutes[date]+" minutes":""].filter(Boolean).join(", "));
-   if(active.has(date)||minutes[date])b.append(el("small",[active.has(date)?"✓":"",minutes[date]?minutes[date]+"m":""].join(" ")));
+   if(active.has(date))b.classList.add("at-login");
    grid.append(b)
   }
-  summary.textContent="✓ Portal sign-ins · "+present+" / "+eligible+" days"+(eligible?" ("+Math.round(present*100/eligible)+"%)":"")+" · Best streak "+best+" days"+(sync.error?" · Local study minutes only":"");
+  const attended=records.filter(r=>r.status==="Present").length,missed=records.filter(r=>r.status==="Absent").length;
+  const rate=attended+missed?Math.round(100*attended/(attended+missed))+"%":"—";
+  summary.replaceChildren();
+  for(const [value,label] of [[rate,"Attendance"],[attended,"Present"],[missed,"Absent"]]){
+   const stat=el("div");stat.append(el("strong",failed?"—":value),el("small",label));summary.append(stat)
+  }
+  const stats=el("p",null,"at-portal");
+  stats.textContent="Sign-ins · "+present+" / "+eligible+" days"+(eligible?" ("+Math.round(present*100/eligible)+"%)":"")+" · Best streak "+best+(best===1?" day":" days")+(sync.error?" · Local study minutes only":"");
+  summary.append(stats);
   show(mode);if(personal.open)syncPersonal()
  }
- picker.onchange=load;search.oninput=draw;await load()
+ picker.onchange=load;search.oninput=draw;await load();return logins
 }

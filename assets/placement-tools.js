@@ -600,9 +600,14 @@ function install(root){
   }else offline.textContent="This browser does not support offline storage.";
 }
 async function attendance(root){
+  let records;
   if(admin)await (await import("./attendance.js?v=manage1")).register(root,db);
-  else await attendanceMonth(root);
-  const records=checked(await db.rpc("placement_attendance"));
+  else{
+    records=await attendanceMonth(root);
+    const history=node("details",null,"at-history");history.append(node("summary","Sign-in history"));root.append(history);
+    const body=node("div");history.append(body);root=body;
+  }
+  if(admin)records=checked(await db.rpc("placement_attendance"));
   const days=new Set(records.map(row=>row.attendance_day));
   root.append(node("h3","Sign-in attendance · "+days.size+" days"),node("p","One entry per student per day, based on site sign-ins in India time."));
   const search=field(root,"Filter by date or student","search");
@@ -1640,7 +1645,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  await (await import("./attendance.js?v=remarks1")).calendar(root,db,account);
+  return (await import("./attendance.js?v=clean2")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();
