@@ -26,13 +26,13 @@ function csv(name,data){
 }
 function reports(host,db,account,openDay,addAbsence){
  let generation=0;
- return async function report(absences,first,last){
+ return async function report(absences,first,last,self=false){
   const token=++generation;
   host.replaceChildren();
   if(!first)return;
   const top=el("div",null,"ar-top"),copy=el("div"),filters=el("form",null,"ar-filters"),stats=el("div",null,"ar-stats"),results=el("div",null,"at-results"),pager=el("div",null,"ar-pages"),heading=el("h3"),msg=el("p");
-  copy.append(el("h2",absences?"Absences":"Attendance summary"),el("p",absences?"Official and self-reported absences are labelled separately.":"Official class records by subject. Excused classes are excluded from percentages."));
-  const download=button("Export",()=>csv(absences?"absences":"attendance",output));download.prepend(icon("save"));download.disabled=true;
+  copy.append(el("h2",absences?"Absences":"Attendance summary"),el("p",absences?"Official and self-reported absences are labelled separately.":(self?"Self-reported":"Official")+" records by subject. Excused classes are excluded from percentages."));
+  const download=button("Export",()=>csv(absences?"absences":self?"personal-attendance":"official-attendance",output));download.prepend(icon("save"));download.disabled=true;
   top.append(copy,download);
   if(absences)top.append(button("+ Add absence",addAbsence));
   const from=input(filters,"From","date"),to=input(filters,"Through","date"),subject=input(filters,"Subject","select"),status=input(filters,"Status","select");
@@ -89,9 +89,9 @@ function reports(host,db,account,openDay,addAbsence){
     }
    }
    try{
-    const [official,mine]=await Promise.all([get("class_attendance",false),absences?get("personal_attendance",true):[]]);
+    const [official,mine]=await Promise.all([self&&!absences?[]:get("class_attendance",false),absences||self?get("personal_attendance",true):[]]);
     if(token!==generation||id!==request)return;
-    all=absences?[...official,...mine].filter(x=>x.status!=="Present").sort((a,b)=>b.class_day.localeCompare(a.class_day)||a.starts.localeCompare(b.starts)):official;
+    all=absences?[...official,...mine].filter(x=>x.status!=="Present").sort((a,b)=>b.class_day.localeCompare(a.class_day)||a.starts.localeCompare(b.starts)):self?mine:official;
     const prior=subject.value;subject.replaceChildren(new Option("All subjects",""));
     for(const name of [...new Set(all.map(x=>x.subject))].sort())subject.add(new Option(name,name));
     if(all.some(x=>x.subject===prior))subject.value=prior;
@@ -188,7 +188,8 @@ export async function register(root,db,owner=null){
   student.disabled=date.disabled=true;for(const f of form.elements)f.disabled=true;
   try{
    await read((original?q.update(row).eq("student",row.student).eq("class_day",row.class_day).eq("starts",original):q.insert(row)).select("starts").single());
-   await load();if(!notice.textContent)notice.textContent="Attendance saved."
+   await load();if(!notice.textContent)notice.textContent="Attendance saved.";
+   if(personal)root.dispatchEvent(new CustomEvent("personal-saved",{detail:row.class_day}))
   }catch(err){notice.textContent=err.code==="23505"?"A class already starts at this time. Edit the existing row.":err.message}
   finally{student.disabled=date.disabled=false;for(const f of form.elements)f.disabled=false}
  }
@@ -316,9 +317,23 @@ export async function calendar(root,db,account){
  right.append(detail);
  const visits=visitHistory(right,db);
  right.append(personal);
- right.append(dashboard);layout.append(column,right);root.append(message,layout);
+ const source=el("div",null,"at-source"),sourceNote=el("small");
+ const mine=button("My entries",()=>changeSource(true)),official=button("Official",()=>changeSource(false));
+ source.append(mine,official,sourceNote);
+ right.append(dashboard);layout.append(column,right);root.append(source,message,layout);
  let selected=today,mode="Month View",records=[],dates=[],version=0,failed=false;
+ let selfView=null,personalRows=[],officialRows=[];
+ function changeSource(value){
+  selfView=value;updateCalendar()
+ }
+ personal.addEventListener("personal-saved",event=>{
+  selfView=true;mode="Month View";picker.value=event.detail.slice(0,7);load(event.detail)
+ });
  async function openDay(date,self=false,adding=false){
+  selfView=self;
+  if(picker.value===date.slice(0,7)){
+   selected=date;mode="Month View";updateCalendar()
+  }
   if(picker.value!==date.slice(0,7)){
    picker.value=date.slice(0,7);mode="Month View";await load()
   }
@@ -341,7 +356,8 @@ export async function calendar(root,db,account){
   layout.classList.toggle("at-reporting",!daily);
   personal.hidden=column.hidden=head.hidden=detail.hidden=!daily;
   dashboard.hidden=daily;
-  report(name==="Absent Days",daily?null:dates[0],dates.at(-1));
+  source.hidden=name==="Absent Days";
+  report(name==="Absent Days",daily?null:dates[0],dates.at(-1),selfView);
   if(!daily){search.parentElement.hidden=true;return}
   for(const b of grid.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.day===selected&&name==="Month View"));
   draw()
@@ -375,21 +391,36 @@ export async function calendar(root,db,account){
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
    note.textContent=[selected===today?"Today":"",sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
    const rows=filter(records.filter(r=>r.class_day===selected).map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status]));
-   renderTable(detail,["Time","Subject","Staff","Lesson plan","Status"],rows.map(([time,subject,staff,lesson,status])=>[time,subject,staff,lesson,el("span",status,"at-status "+status)]),failed||term?empty:"No classes recorded for this date.")
+   renderTable(detail,["Time","Subject","Staff",selfView?"Lesson / reason":"Lesson plan","Status"],rows.map(([time,subject,staff,lesson,status])=>[time,subject,staff,lesson,el("span",status,"at-status "+status)]),failed||term?empty:"No classes recorded for this date.")
   }
  }
- async function load(){
+ async function load(savedDay){
   if(!picker.value||!picker.checkValidity()){picker.value=today.slice(0,7)}
   const token=++version,m=picker.value,first=new Date(m+"-01T00:00:00Z"),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   next.disabled=m>=picker.max;
-  selected=m===picker.max?today:m+"-01";
+  selected=typeof savedDay==="string"?savedDay:m===picker.max?today:m+"-01";
   dates=Array.from({length:last},(_,i)=>m+"-"+String(i+1).padStart(2,"0"));
   visits(null);grid.replaceChildren();detail.replaceChildren();title.textContent="Loading…";summary.textContent=note.textContent=message.textContent="";records=[];failed=false;
   try{
-   const rows=await read(db.from("class_attendance").select("*").eq("student",account).gte("class_day",dates[0]).lte("class_day",dates.at(-1)).order("class_day").order("starts"));
+   const monthRows=table=>read(db.from(table).select("*").eq("student",account).gte("class_day",dates[0]).lte("class_day",dates.at(-1)).order("class_day").order("starts"));
+   const [officialData,mineData]=await Promise.all([monthRows("class_attendance"),monthRows("personal_attendance")]);
    if(token!==version)return;
-   records=rows;
-  }catch(e){if(token!==version)return;failed=true;message.textContent="Could not load class records. ";message.append(button("Retry",load))}
+   officialRows=officialData;personalRows=mineData;
+   if(selfView===null)selfView=mineData.length>0&&!officialData.length;
+  }catch(e){
+   if(token!==version)return;
+   failed=true;personalRows=[];officialRows=[];message.textContent="Could not load attendance. ";message.append(button("Retry",()=>load(selected)))
+  }
+  updateCalendar(typeof savedDay==="string")
+ }
+ function updateCalendar(afterSave=false){
+  const first=new Date(dates[0]+"T00:00:00Z");
+  grid.replaceChildren();
+  records=selfView?personalRows:officialRows;
+  mine.textContent="My entries ("+personalRows.length+")";
+  official.textContent="Official ("+officialRows.length+")";
+  mine.setAttribute("aria-pressed",String(!!selfView));official.setAttribute("aria-pressed",String(!selfView));
+  sourceNote.textContent=selfView?"Self-reported · Private":"Staff-recorded classes";
   for(const name of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(el("small",name));
   for(let i=0;i<first.getUTCDay();i++)grid.append(el("span"));
   let eligible=0,present=0,best=0,streak=0;
@@ -408,7 +439,7 @@ export async function calendar(root,db,account){
   const stats=el("p",null,"at-portal");
   stats.textContent="Sign-ins · "+present+" / "+eligible+" days"+(eligible?" ("+Math.round(present*100/eligible)+"%)":"")+" · Best streak "+best+(best===1?" day":" days")+(sync.error?" · Local study minutes only":"");
   totals.append(stats);
-  show(mode);if(personal.open)syncPersonal()
+  show(mode);if(personal.open&&!afterSave)syncPersonal()
  }
  picker.onchange=load;search.oninput=draw;await load();return logins
 }
