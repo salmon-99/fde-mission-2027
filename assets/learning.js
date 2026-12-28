@@ -308,7 +308,7 @@ export async function courseAdmin(root,{db,table}){
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
  const content=panel(root,"Edit course content",true);
  const picker=select(content,"Select a course"),body=node("div");
- content.append(body);
+ content.dataset.manage="content";content.append(body);
  picker.onchange=()=>{
   body.replaceChildren();
   const row=catalogRows[picker.selectedIndex-1];
@@ -361,7 +361,7 @@ export async function courseAdmin(root,{db,table}){
   inputs.forEach(f=>f.oninput=()=>status.textContent="Unsaved changes");
  };
  const syllabus=panel(root,"Course syllabus",true),choose=select(syllabus,"Select a course"),units=node("div");
- syllabus.append(units);
+ syllabus.dataset.manage="syllabus";syllabus.append(units);
  choose.onchange=()=>{
   units.replaceChildren();
   const row=catalogRows[choose.selectedIndex-1];
@@ -425,6 +425,7 @@ export async function courseAdmin(root,{db,table}){
   }
  }
  const editor=panel(root,"Create, edit or delete a course"),pick=select(editor,"New course"),form=node("div");
+ editor.dataset.manage="full";
  editor.append(node("p","Deleting removes a course from the catalogue and preserves records for existing certificates. Archived courses can be restored. Each course has five chapters."),form);
  async function reload(message){root.replaceChildren();await courseAdmin(root,{db,table});root.prepend(node("p",message))}
  let rev=0;
@@ -484,5 +485,10 @@ export async function courseAdmin(root,{db,table}){
    await reload(c.active?"Course archived":"Course restored")
   }))
  }
+ pick.addEventListener("new-course",()=>{
+  if(pick.selectedIndex>0&&confirm("Switch to a new course? Unsaved changes in the full editor will be lost.")){
+   pick.selectedIndex=0;pick.onchange()
+  }
+ });
  pick.onchange=()=>edit().catch(e=>form.textContent=e.message);await edit()
 }

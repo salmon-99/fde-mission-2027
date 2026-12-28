@@ -47,7 +47,10 @@ export async function register(root,db){
   original=null;save.textContent="Add class";start.value=end.value=subject.value=staff.value=lesson.value="";status.selectedIndex=0
  }
  form.append(save,button("Clear",reset));
- box.append(el("h3","Class register"),form,notice,result);root.append(box);
+ box.dataset.manage="register";
+ const filter=el("div",null,"tool-row");
+ filter.append(student.parentElement,date.parentElement);
+ box.append(el("h3","Class register"),el("p","Choose a student and date. Select Edit on an existing class or enter a new class below."),filter,notice,result,form);root.append(box);
  async function load(){
   const token=++version;reset();result.replaceChildren();notice.textContent="";
   if(!student.value||!date.value)return;
@@ -62,16 +65,16 @@ export async function register(root,db){
  student.onchange=date.onchange=load;
  form.onsubmit=async e=>{
   e.preventDefault();
-  if(save.disabled)return;
+  if(save.disabled||!student.reportValidity()||!date.reportValidity())return;
   if(start.valueAsNumber>=end.valueAsNumber||!subject.value.trim()||!staff.value.trim()){notice.textContent="Enter a subject, staff name and an end time after the start.";return}
   const row={student:student.value,class_day:date.value,starts:start.value,ends:end.value,subject:subject.value.trim(),staff:staff.value.trim(),lesson:lesson.value.trim(),status:status.value};
   const q=db.from("class_attendance");version++;
-  for(const f of form.elements)f.disabled=true;
+  student.disabled=date.disabled=true;for(const f of form.elements)f.disabled=true;
   try{
    await read((original?q.update(row).eq("student",row.student).eq("class_day",row.class_day).eq("starts",original):q.insert(row)).select("starts").single());
    await load();if(!notice.textContent)notice.textContent="Attendance saved."
   }catch(err){notice.textContent=err.code==="23505"?"A class already starts at this time. Edit the existing row.":err.message}
-  finally{for(const f of form.elements)f.disabled=false}
+  finally{student.disabled=date.disabled=false;for(const f of form.elements)f.disabled=false}
  }
 }
 export async function calendar(root,db,account){

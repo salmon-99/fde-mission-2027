@@ -600,7 +600,7 @@ function install(root){
   }else offline.textContent="This browser does not support offline storage.";
 }
 async function attendance(root){
-  if(admin)await (await import("./attendance.js?v=1")).register(root,db);
+  if(admin)await (await import("./attendance.js?v=manage1")).register(root,db);
   else await attendanceMonth(root);
   const records=checked(await db.rpc("placement_attendance"));
   const days=new Set(records.map(row=>row.attendance_day));
@@ -810,7 +810,7 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./learning.js?v=content1").then(async m=>{
+  import("./learning.js?v=manage1").then(async m=>{
     const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
@@ -2174,6 +2174,8 @@ function mount(){
   if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
+    const shortcuts=node("div",null,"manage-shortcuts"),destinations=new Map();
+    root.append(shortcuts);
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
     root.append(node("p","Drag a heading or focus it and press Alt + Up or Down to reorder."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
     const addPanels=entries=>{
@@ -2202,17 +2204,40 @@ function mount(){
        heading.focus();localStorage.setItem(storageKey,JSON.stringify([...panels.children].map(p=>p.dataset.title)))
       };
       panel.append(heading);panels.append(panel);
-      panel.ontoggle=()=>{
-        if(!panel.open||panel.dataset.loaded)return;
-        panel.dataset.loaded="true";
-        const content=node("div");panel.append(content);
-        showLoading(content,renderPanel).catch(error=>failedView(content,error,renderPanel));
-      };
+      let loading;
+      function ensureLoaded(){
+        if(!loading){
+          panel.dataset.loaded="true";
+          const content=node("div");panel.append(content);
+          loading=showLoading(content,renderPanel).catch(error=>failedView(content,error,renderPanel));
+        }
+        return loading
+      }
+      panel.ontoggle=()=>{if(panel.open)ensureLoaded()};
+      destinations.set(title,async target=>{
+        panel.open=true;await ensureLoaded();
+        if(!panel.isConnected)return;
+        const key=target==="create"?"full":target;
+        const box=panel.querySelector('[data-manage="'+key+'"]')||panel;
+        if(box.tagName==="DETAILS")box.open=true;
+        if(target==="create")box.querySelector("select")?.dispatchEvent(new Event("new-course"));
+        box.scrollIntoView({block:"start"});
+        (box.querySelector("select")||heading).focus({preventScroll:true})
+      });
     }
     };
     addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
-     const m=await import("./learning.js?v=content1");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
+     const m=await import("./learning.js?v=manage1");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
     }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
+    for(const [title,section,items] of [
+      ["Attendance","Attendance records",[["Add or edit attendance","register"]]],
+      ["Courses","Course management and certificates",[["Add course","create"],["Edit content","content"],["Edit syllabus","syllabus"],["Edit course & files","full"]]]
+    ]){
+      const open=destinations.get(section);if(!open)continue;
+      const group=node("div");group.append(node("h3",title));
+      for(const [label,target] of items)group.append(action(label,()=>open(target)));
+      shortcuts.append(group)
+    }
     const restoreOrder=()=>{
       for(const name of saved){
         const panel=[...panels.children].find(n=>n.dataset.title===name);
