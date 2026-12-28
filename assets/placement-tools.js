@@ -1956,16 +1956,24 @@ function studentNav(){
       if(!section.open)return;
       for(const other of nav.querySelectorAll(".fde-section[open]"))if(other!==section)other.open=false;
     };
-    const dividers=name==="Interview"?{"Interview prep":"Preparation","Mock Interview Booking":"Mock interviews","Interview Recorder":"Review"}:
-     name==="Placement"?{"Placement Readiness":"Preparation","Placement Drives":"Drives and exams","Internships":"Jobs and offers"}:{};
-    for(const title of members){
+    const dividers=name==="Interview"?{"Interview prep":"Preparation","Mock Interview Booking":"Mock interviews","Interview Recorder":"Review"}:{};
+    const primary=name==="Placement"?["Placement Readiness","AI Analyzer","Placement Drives","Application Tracker","Offer Tracker"]:[];
+    const ordered=name==="Placement"?[...primary.filter(x=>members.includes(x)),...members.filter(x=>!primary.includes(x))]:members;
+    let more=null;
+    if(name==="Placement"&&members.some(x=>!primary.includes(x))){
+      more=node("details",null,"fde-more-placement");
+      more.open=members.includes(page)&&!primary.includes(page);
+      more.append(node("summary","More placement"));
+    }
+    for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
       const button=node("button",tr(title),page===title?"active":"");
       button.dataset.route=title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
       if(title===page)button.setAttribute("aria-current","page");
-      section.append(button);
+      if(more&&!primary.includes(title))more.append(button);else section.append(button);
     }
+    if(more)section.append(more);
     nav.append(section);
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
