@@ -134,6 +134,23 @@ function renderTable(root,heads,rows,empty){
  }
  root.append(grid)
 }
+function daySyllabus(rows,personal){
+ return rows.map(r=>({
+  subject:r.subject,
+  topic:personal&&r.status!=="Present"?"":(r.lesson||"").trim(),
+  time:range(r)
+ }))
+}
+function showSyllabus(box,items){
+ box.replaceChildren();box.hidden=!items.length;
+ if(!items.length)return;
+ box.append(el("h4","Syllabus for this day"));
+ for(const item of items){
+  const entry=el("div");
+  entry.append(el("strong",item.subject),el("small",item.time),el("p",item.topic||"No syllabus topic recorded."));
+  box.append(entry)
+ }
+}
 export async function register(root,db,owner=null){
  const personal=!!owner,table=personal?"personal_attendance":"class_attendance";
  const users=personal?[]:await read(db.rpc("admin_list_users"));
@@ -151,7 +168,9 @@ export async function register(root,db,owner=null){
  for(const s of ["Present","Absent","Excused"])status.add(new Option(s));
  for(const f of [student,date,start,end,subject,staff,status])f.required=true;
  subject.maxLength=160;staff.maxLength=120;lesson.maxLength=2000;
- if(personal)lesson.parentElement.firstChild.textContent="Lesson plan or absence reason (private)";
+ lesson.parentElement.firstChild.textContent=personal?"Syllabus topic or private absence reason":"Syllabus topic / lesson plan";
+ lesson.placeholder="Enter the topic covered on this date";
+
  const save=el("button","Add class");save.type="submit";
  let original=null,version=0;
  function reset(){
@@ -310,7 +329,8 @@ export async function calendar(root,db,account){
  const column=el("div",null,"at-column"),totals=el("section",null,"at-panel at-daily"),caption=el("h3"),dashboard=el("div",null,"ar-report");
  left.append(nav,grid,legend);totals.append(caption,summary);column.append(left,totals);
  const head=el("div",null,"at-heading");
- head.append(title,note);right.append(tabs,head);
+ const syllabus=el("div",null,"at-syllabus");
+ head.append(title,note,syllabus);right.append(tabs,head);
  const search=input(right,"Search classes","search");
  search.placeholder="Search subject, staff or lesson";
  search.parentElement.className="at-search";
@@ -384,14 +404,18 @@ export async function calendar(root,db,account){
    title.prepend(icon("day"));
    caption.replaceChildren("Attendance summary ",el("span",new Date(selected+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})));
    const dayRows=records.filter(r=>r.class_day===selected);
+   showSyllabus(syllabus,daySyllabus(dayRows,selfView));
    const attended=dayRows.filter(r=>r.status==="Present").length,missed=dayRows.filter(r=>r.status==="Absent").length;
    const rate=attended+missed?Math.round(attended*100/(attended+missed))+"%":"—";
    metrics(summary,[["person",rate,"Attendance"],["check",failed?"—":attended,"Present"],["cross",failed?"—":missed,"Absent"]]);
    const sign=active.has(selected)?"Signed in":"";
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
    note.textContent=[selected===today?"Today":"",sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
-   const rows=filter(records.filter(r=>r.class_day===selected).map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status]));
-   renderTable(detail,["Time","Subject","Staff",selfView?"Lesson / reason":"Lesson plan","Status"],rows.map(([time,subject,staff,lesson,status])=>[time,subject,staff,lesson,el("span",status,"at-status "+status)]),failed||term?empty:"No classes recorded for this date.")
+   const rows=filter(dayRows.map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status]));
+   const showReason=selfView&&dayRows.some(r=>r.status!=="Present"&&r.lesson);
+   renderTable(detail,["Time","Subject","Staff",...(showReason?["Private note"]:[]),"Status"],
+    rows.map(([time,subject,staff,lesson,status])=>[time,subject,staff,...(showReason?[status==="Present"?"—":lesson]:[]),el("span",status,"at-status "+status)]),
+    failed||term?empty:"No classes recorded for this date.");
   }
  }
  async function load(savedDay){
@@ -425,13 +449,23 @@ export async function calendar(root,db,account){
   for(let i=0;i<first.getUTCDay();i++)grid.append(el("span"));
   let eligible=0,present=0,best=0,streak=0;
   for(const date of dates){
-   const b=button(Number(date.slice(-2)),()=>select(date)),states=new Set(records.filter(r=>r.class_day===date).map(r=>r.status));
+   const dayRows=records.filter(r=>r.class_day===date);
+   const b=button(Number(date.slice(-2)),()=>select(date)),states=new Set(dayRows.map(r=>r.status));
    b.dataset.day=date;
    if(date===today)b.setAttribute("aria-current","date");
    const status=states.size>1?"Mixed":([...states][0]||"");
    if(status)b.className=status;
    if(date>=registered&&date<=today){eligible++;if(active.has(date)){present++;best=Math.max(best,++streak)}else streak=0}
    b.setAttribute("aria-label",[format(date),status,active.has(date)?"Signed in":"",minutes[date]?minutes[date]+" minutes":""].filter(Boolean).join(", "));
+   const items=daySyllabus(dayRows,selfView);
+   if(items.length){
+    const first=items.find(x=>x.topic)||items[0];
+    const preview=el("span",first.topic||first.subject,"at-preview");
+    b.append(preview);
+    if(items.length>1)b.append(el("span","+"+(items.length-1),"at-more"));
+    const text=items.map(x=>[x.subject,x.topic].filter(Boolean).join(" · ")).join("\n");
+    b.title=text;b.setAttribute("aria-label",b.getAttribute("aria-label")+", "+text)
+   }
    if(active.has(date))b.classList.add("at-login");
    grid.append(b)
   }
