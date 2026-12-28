@@ -600,7 +600,8 @@ function install(root){
   }else offline.textContent="This browser does not support offline storage.";
 }
 async function attendance(root){
-  if(!admin)root.append(action("Monthly calendar",()=>navigate("Attendance Calendar")));
+  if(admin)await (await import("./attendance.js?v=1")).register(root,db);
+  else await attendanceMonth(root);
   const records=checked(await db.rpc("placement_attendance"));
   const days=new Set(records.map(row=>row.attendance_day));
   root.append(node("h3","Sign-in attendance · "+days.size+" days"),node("p","One entry per student per day, based on site sign-ins in India time."));
@@ -1636,40 +1637,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  const data=checked(await db.rpc("placement_attendance"));
-  const user=checked(await db.auth.getUser()).user;
-  const active=new Set(data.filter(row=>row.student===user.email).map(row=>row.attendance_day));
-  const india=date=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kolkata"}).format(date);
-  const today=india(new Date()),registered=india(new Date(user.created_at));
-  const picker=field(root,"Month","month");picker.value=picker.max=today.slice(0,7);
-  const display=node("section");root.append(display);
-  const local=JSON.parse(localStorage.getItem("fde.focus."+account)||"{}");
-  const sync=await db.from("study_focus_log").select("study_date,minutes,session_id").eq("student",account).order("study_date",{ascending:false}).limit(1000);
-  const minutes={...(sync.error?local.days:local.legacy||local.days)};
-  if(!sync.error)for(const r of new Map([...(sync.data||[]),...(local.pending||[])].map(x=>[x.session_id,x])).values())minutes[r.study_date]=(minutes[r.study_date]||0)+r.minutes;
-  root.append(node("p",sync.error?"Study minutes from this browser only.":"Study minutes use the latest 1,000 sessions and earlier local Pomodoro history, by device date."));
-  function draw(){
-    display.replaceChildren();if(!picker.value)return;
-    const [year,month]=picker.value.split("-").map(Number);
-    const first=new Date(year,month-1,1);
-    const grid=node("div",null,"mission-month");
-    for(const weekday of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(node("strong",weekday));
-    for(let i=0;i<first.getDay();i++)grid.append(node("span"));
-    let eligible=0,present=0,streak=0,best=0;
-    for(let n=1;n<=new Date(year,month,0).getDate();n++){
-      const date=day(new Date(year,month-1,n));
-      const cell=node("span",n);
-      if(date>=registered&&date<=today){
-        eligible++;
-        if(active.has(date)){present++;streak++;best=Math.max(best,streak);cell.className="attended";cell.textContent+=" ✓";}
-        else{streak=0;cell.className="absent";}
-      }
-      if(minutes[date]){const studied=node("small",minutes[date]+"m");studied.style.display="block";cell.append(studied)}
-      grid.append(cell);
-    }
-    display.append(node("h3",eligible?present+" / "+eligible+" days · "+Math.round(present*100/eligible)+"% · Best streak "+best+" days":"No eligible days"),grid,node("p","Based on recorded sign-ins in India time, including weekends since registration. A check marks a recorded day."));
-  }
-  picker.onchange=draw;draw();
+  await (await import("./attendance.js?v=1")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();
