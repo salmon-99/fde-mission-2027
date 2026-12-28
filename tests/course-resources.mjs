@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {matches,safeUrl} from "../assets/course-resources.js";
+import {courses} from "../assets/course-catalog.js";
+const find=(title,subject="Other")=>courses.filter(c=>matches(c,{title,subject})).map(c=>c.id);
+for(const c of courses)assert.deepEqual(find("Reference",c.title),[c.id]);
+assert.deepEqual(find("HTML notebook"),["html"]);
+assert.deepEqual(find("PostgreSQL video"),["postgres"]);
+assert.deepEqual(find("Spring Boot guide"),["boot"]);
+assert.deepEqual(find("React.js lessons"),["react"]);
+assert.deepEqual(find("CSS guide","HTML"),["html"]);
+assert.deepEqual(find("ML basics"),["ml"]);
+assert.equal(safeUrl("javascript:alert(1)"),"");
+assert.equal(safeUrl("https://user:pass@example.org"),"");
+assert.equal(safeUrl("https://example.org"),"https://example.org/");

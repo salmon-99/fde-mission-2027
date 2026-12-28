@@ -1,3 +1,4 @@
+import {courseTabs} from "./course-resources.js?v=1";
 import {courses as original,tracks} from "./course-catalog.js";
 import {careerDoc} from "./career-doc.js";
 
@@ -164,8 +165,9 @@ export async function library(root,selected){
    name.hidden=exportBtn.hidden=!completed
   }
   const room=el("div");
-  detail.append(back,info,room,lessons,project,quiz,finish);
+  const overview=el("div");detail.append(back,info);overview.append(lessons,room,project,quiz,finish);
   if(ctx&&c.lessons)classroom(room,c,ctx);
+  courseTabs(detail,c,ctx,overview,room,info);
   update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
  }
  search.oninput=draw;draw();

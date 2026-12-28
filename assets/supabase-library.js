@@ -1,3 +1,4 @@
+import {materialForm} from "./course-resources.js?v=1";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const conf=window.FDE_SUPABASE||{};
 const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(conf.url||"")&&!!conf.publishableKey&&!String(conf.publishableKey).includes("REPLACE_WITH");
@@ -33,19 +34,22 @@ ${mode==="signin"?'<button class="sb-btn alt" type="button" id="sb-reset">Forgot
 <p class="sb-note">For a single-user site, after your account is created, disable new signups in Supabase Authentication settings. Private storage access is enforced by database and Storage policies, not by this page.</p></div>`}
 function dashboard(){
  const counts={PDF:rows.filter(x=>x.category==="PDF").length,Image:rows.filter(x=>x.category==="Image").length,Video:rows.filter(x=>x.category==="Video").length};
- return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">${isAdmin?"ADMIN MATERIALS":"AUTHENTICATED CLOUD STORAGE"}</div><h2>Study Materials</h2><p>Upload study notes, project diagrams and short tutorial videos directly from your device.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
+ return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">${isAdmin?"ADMIN MATERIALS":"AUTHENTICATED CLOUD STORAGE"}</div><h2>Study Materials</h2><p>Select a course by name to share files and links inside it.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
 <div class="sb-row" style="margin-bottom:14px"><span class="sb-note">🔒 Signed in: <b>${esc(user.email)}</b></span><span class="sb-note">Private storage · 50 MB maximum per file</span></div>
 ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)}</div>`:""}
-<div class="sb-grid"><div><section class="sb-panel"><h3>☁ Upload material</h3>
+<div class="sb-grid"><div><section class="sb-panel"><h3>Add material</h3>
 <form id="sb-upload-form" class="sb-form">
 <label>Title<input type="text" maxlength="140" required name="title" placeholder="e.g. Java Streams Notes"></label>
-<label>Subject<select name="subject">${["Java","DSA","Spring Boot","Python","AI / ML","NLP","LLMs","RAG","Agentic AI","MCP","System Design","Cloud / DevOps","Projects","Other"].map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
+<label>Course or subject<select name="subject">${["Java","DSA","Spring Boot","Python","AI / ML","NLP","LLMs","RAG","Agentic AI","MCP","System Design","Cloud / DevOps","Projects","Other"].map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
+<label>Resource type<select name="kind"><option value="File">Upload file</option></select></label>
+<label hidden>HTTPS address<input type="url" name="url" maxlength="2048" placeholder="https://…"></label>
+<div class="cr-status" role="status"></div>
 <label class="sb-upload">Select PDF, image or video<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm" name="file" required></label>
 <button type="submit" class="sb-btn" id="sb-upload-button" ${busy?"disabled":""}>${busy?"Uploading…":"Upload to Supabase"}</button>
 <div id="sb-progress" ${busy?"":"hidden"}><div class="sb-row"><small>Uploading file</small><b id="sb-progress-value">${percent}%</b></div><div class="sb-meter"><span id="sb-progress-bar" style="width:${percent}%"></span></div></div>
 </form><p class="sb-note">File extensions and MIME types must match the allowed formats. Large videos may exceed the Supabase Free allowance.</p>
 </section><section class="sb-panel"><h3>Who can see uploads?</h3><p class="sb-note">Your uploads stay visible to you and admins until approved. Signed-in students can view and download approved resources.</p></section></div>
-<div><div class="sb-stats"><div class="sb-stat"><b>${rows.length}</b><small>Total files</small></div><div class="sb-stat"><b>${counts.PDF}</b><small>PDFs</small></div><div class="sb-stat"><b>${counts.Image+counts.Video}</b><small>Images + videos</small></div></div>
+<div><section class="sb-panel" id="cr-links"></section><div class="sb-stats"><div class="sb-stat"><b>${rows.length}</b><small>Total files</small></div><div class="sb-stat"><b>${counts.PDF}</b><small>PDFs</small></div><div class="sb-stat"><b>${counts.Image+counts.Video}</b><small>Images + videos</small></div></div>
 <section class="sb-panel"><h3>${isAdmin?"Review study materials":"Approved resources and my submissions"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
 <select id="sb-filter" aria-label="File type">${["All","PDF","Image","Video"].map(x=>`<option ${x===filter?"selected":""}>${x}</option>`).join("")}</select></div>
@@ -157,6 +161,7 @@ async function begin(){if(!configured||started)return;started=true;
 }
 function draw(){const newRoot=currentRoot();if(!newRoot)return;root=newRoot;root.innerHTML=!configured?setupScreen():!user?authScreen():dashboard();bind();if(user)refreshFiles()}
 function bind(){if(!root)return;
+ if(user&&root.querySelector("#sb-upload-form"))materialForm(root,sb,isAdmin);
  root.querySelector("#sb-auth-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),password=form.elements.password?.value,button=form.querySelector("button");button.disabled=true;
  try{let res;if(mode==="signup")res=await sb.auth.signUp({email,password});else if(mode==="reset")res=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});else res=await sb.auth.signInWithPassword({email,password});
  if(res.error)throw res.error;if(mode==="signup"&&!res.data.session)msg("Check your email to confirm your account, then sign in.");else if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;isAdmin=isAdminUser(user);draw();await loadRows();}}

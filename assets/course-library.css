@@ -94,3 +94,33 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
  .course-library .cl-heading{display:grid;grid-template-columns:minmax(0,1fr) 40%}
  .course-library .cl-heading select{min-width:0;padding-inline:5px}
 }
+
+/* Inside a course */
+.course-library[data-course] .cl-info{padding:20px 22px;border-left:4px solid #099487}
+.course-library .cl-info small,.course-library .cl-info p{color:var(--cl-muted)}
+.course-library .cl-info h2{font-size:clamp(22px,3vw,30px)}
+.course-library .cl-info p{font-size:14px;margin:6px 0}
+.course-library .cl-info progress{display:block;margin-top:10px}
+.course-library .cr-tabs{display:flex;flex-wrap:wrap;gap:7px}
+.course-library .cr-tabs button{flex:1;padding:10px 8px}
+.course-library .cr-pane{padding:20px}
+.course-library .cr-pane h3{margin:0 0 15px}
+.course-library .cr-pane>a{display:inline-block;margin:6px 14px 12px 0}
+.course-library .cr-pane details{margin:16px 0 0;max-width:100%}
+.course-library .cr-pane :is(canvas,select,video,iframe){max-width:100%}
+.course-library .cr-pane canvas{height:auto;touch-action:none}
+.cr-row,.cr-footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 0;border-bottom:1px solid var(--cl-line,#dbe4ee);overflow-wrap:anywhere}
+.cr-row>:first-child,.cr-footer span{flex:1 1 150px}
+.cr-row small,.cr-footer{font-size:13px;color:var(--cl-muted,#546880)}
+.cr-item{padding:10px 0;overflow-wrap:anywhere}
+.cr-item button{margin:4px 8px;padding:7px 12px}
+.cr-item .cr-row{padding:6px 0;border:0}
+.cr-message:empty,#sb-upload-form [hidden],.cr-status:empty{display:none!important}
+#sb-upload-form input[type=url]{width:100%;padding:12px;border:1px solid #abbacc;border-radius:9px}
+@container(max-width:640px){
+ .course-library .cr-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .course-library .cr-tabs button{font-size:13px;padding:11px 2px}
+ .course-library .cr-pane{padding:14px}
+ .cr-row>:first-child{flex-basis:100%}
+}
+@container(max-width:325px){.course-library .cr-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
