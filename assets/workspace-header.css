@@ -1,0 +1,96 @@
+@media screen {
+  main:has(> .mission-toolbar) {
+    --wh-line:#d5e0ec; --wh-surface:#fff; --wh-ink:#17324a;
+    --wh-muted:#52667b; --wh-accent:#08796d;
+  }
+  main:has(> .mission-toolbar) > .mission-toolbar {
+    display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
+    padding:12px 16px;margin:16px 0 18px;border:1px solid var(--wh-line);
+    border-radius:16px;background:var(--wh-surface);box-shadow:0 3px 12px #17324a0a;
+    color:var(--wh-ink);
+  }
+  main:has(> .mission-toolbar) .mission-toolbar > strong {
+    font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;
+  }
+  main:has(> .mission-toolbar) .mission-toolbar > input {
+    flex:1 1 180px;width:0;min-width:100px;height:42px;background:var(--wh-surface);
+  }
+  main:has(> .mission-toolbar) .mission-toolbar :is(button,select,summary) {
+    min-height:40px;border:1px solid var(--wh-line);border-radius:10px;
+    background:var(--wh-surface);color:var(--wh-ink);font-size:14px;
+  }
+  main:has(> .mission-toolbar) .mission-toolbar :is(button,summary):hover {
+    background:#e3f4ef;color:#075f55;border-color:#85c9bb;
+  }
+  main:has(> .mission-toolbar) .mission-profile {position:relative;flex:none}
+  main:has(> .mission-toolbar) .mission-profile[open] {
+    background:var(--wh-surface);padding:6px;position:relative;
+  }
+  main:has(> .mission-toolbar) .mission-profile[open] :is(button,a) {
+    display:block;width:100%;text-align:left;padding:9px 12px;white-space:nowrap;
+  }
+  main:has(> .mission-toolbar) .mission-profile .fde-auth-identity {
+    display:block;padding:8px 12px;color:var(--wh-muted);font-size:12px;overflow-wrap:anywhere;
+  }
+  main:has(> .mission-toolbar) .mission-profile .fde-admin-link {color:var(--wh-accent)}
+  main:has(> .mission-toolbar) > header {
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:18px 20px;margin:0 0 18px;border:1px solid var(--wh-line);
+    background:var(--wh-surface);border-radius:16px;flex-wrap:wrap;
+  }
+  main:has(> .mission-toolbar) > header .muted {
+    font-size:10px;font-weight:750;letter-spacing:.13em;color:var(--wh-accent);
+  }
+  main:has(> .mission-toolbar) > header h1 {margin:4px 0 0;color:var(--wh-ink);font-size:clamp(26px,3vw,36px)}
+  main:has(> .mission-toolbar) > header > .row {gap:10px}
+  main:has(> .mission-toolbar) #date {font-size:13px;color:var(--wh-muted)}
+  main:has(> .mission-toolbar) #progress-sync-status {
+    border-radius:20px;background:#e5f4ef;color:#126453;padding:5px 10px;font-size:12px;
+  }
+  main:has(> .mission-toolbar) #theme-toggle {
+    background:var(--wh-surface);color:var(--wh-ink);border:1px solid var(--wh-line);
+    min-height:40px;border-radius:10px;padding:8px 13px;
+  }
+  main:has(> .mission-toolbar) .header-actions {display:none!important}
+  main:has(> .mission-toolbar) .fde-toolbar {
+    gap:8px;margin:0 0 16px;align-items:center;
+  }
+  main:has(> .mission-toolbar) .fde-toolbar button {
+    border:1px solid var(--wh-line);background:var(--wh-surface);color:var(--wh-ink);
+    border-radius:10px;padding:9px 13px;min-height:38px;font-size:13px;
+  }
+  html[data-theme=dark] main:has(> .mission-toolbar) {
+    --wh-line:#344a61;--wh-surface:#19283b;--wh-ink:#e7effa;--wh-muted:#b5c5d8;--wh-accent:#66d4bd;
+  }
+  html[data-theme=dark] main:has(> .mission-toolbar) #progress-sync-status {background:#193c40;color:#9debd8}
+  main:has(> .mission-toolbar) :is(button,input,select,summary,a):focus-visible {
+    outline:3px solid #28a99b;outline-offset:2px;
+  }
+  @media(max-width:900px) {
+    main:has(> .mission-toolbar) > .mission-toolbar {flex-wrap:wrap;padding:10px;gap:8px}
+    main:has(> .mission-toolbar) .mission-toolbar > input {order:10;flex:1 1 100%;width:100%}
+    main:has(> .mission-toolbar) > header {padding:14px}
+    main:has(> .mission-toolbar) #progress-sync-status {display:inline-flex}
+  }
+  @media(max-width:480px) {
+    main:has(> .mission-toolbar) .mission-toolbar > strong {max-width:130px}
+    main:has(> .mission-toolbar) > .mission-toolbar {gap:6px}
+    main:has(> .mission-toolbar) .mission-toolbar :is(button,select,summary) {padding:8px;font-size:13px}
+    main:has(> .mission-toolbar) > header > .row {width:100%}
+  }
+}
+@media screen {
+  main:has(> .mission-toolbar) .mission-profile[open] {
+    padding:0;box-shadow:none;background:transparent;
+  }
+  main:has(> .mission-toolbar) .workspace-account-content {
+    position:absolute;right:0;top:calc(100% + 8px);z-index:100;
+    min-width:200px;max-width:min(300px,85vw);padding:8px;
+    border:1px solid var(--wh-line);border-radius:12px;
+    background:var(--wh-surface);box-shadow:0 10px 26px #17324a24;
+  }
+  main:has(> .mission-toolbar) .workspace-account-content :is(button,a) {
+    margin:0;white-space:normal;border:0;border-radius:8px;background:transparent;color:var(--wh-ink);
+  }
+  main:has(> .mission-toolbar) .workspace-account-content :is(button,a):hover {background:var(--wh-line)}
+}
