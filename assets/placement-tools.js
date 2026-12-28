@@ -1637,7 +1637,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  await (await import("./attendance.js?v=1")).calendar(root,db,account);
+  await (await import("./attendance.js?v=student1")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();

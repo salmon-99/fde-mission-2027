@@ -29,13 +29,18 @@ function renderTable(root,heads,rows,empty){
  }
  root.append(grid)
 }
-export async function register(root,db){
- const users=await read(db.rpc("admin_list_users"));
+export async function register(root,db,owner=null){
+ const personal=!!owner,table=personal?"personal_attendance":"class_attendance";
+ const users=personal?[]:await read(db.rpc("admin_list_users"));
  const box=el("section",null,"at-register"),form=el("form"),result=el("div",null,"at-results"),notice=el("p");
  notice.setAttribute("role","status");
  const student=input(form,"Student","select"),date=input(form,"Class date","date");
  student.add(new Option("Choose student",""));
  for(const user of users)student.add(new Option(user.user_email,user.user_id));
+ if(personal){
+  student.add(new Option("My attendance",owner));student.value=owner;
+  student.parentElement.remove()
+ }
  date.value=date.max=india(new Date());
  const start=input(form,"Start","time"),end=input(form,"End","time"),subject=input(form,"Subject","text"),staff=input(form,"Staff","text"),lesson=input(form,"Lesson plan","textarea"),status=input(form,"Status","select");
  for(const s of ["Present","Absent","Excused"])status.add(new Option(s));
@@ -49,26 +54,27 @@ export async function register(root,db){
  form.append(save,button("Clear",reset));
  box.dataset.manage="register";
  const filter=el("div",null,"tool-row");
- filter.append(student.parentElement,date.parentElement);
- box.append(el("h3","Class register"),el("p","Choose a student and date. Select Edit on an existing class or enter a new class below."),filter,notice,result,form);root.append(box);
+ if(!personal)filter.append(student.parentElement);filter.append(date.parentElement);
+ box.append(el("h3",personal?"My attendance":"Class register"),el("p",personal?"Self-reported entries are private and do not change official class attendance. Choose a date to add or edit a class.":"Choose a student and date. Select Edit on an existing class or enter a new class below."),filter,notice,result,form);root.append(box);
  async function load(){
   const token=++version;reset();result.replaceChildren();notice.textContent="";
   if(!student.value||!date.value)return;
   try{
-   const rows=await read(db.from("class_attendance").select("*").eq("student",student.value).eq("class_day",date.value).order("starts"));
+   const rows=await read(db.from(table).select("*").eq("student",student.value).eq("class_day",date.value).order("starts"));
    if(token!==version)return;
-   renderTable(result,["Time","Subject","Staff","Status","Edit"],rows.map(r=>[range(r),r.subject,r.staff,r.status,button("Edit",()=>{
+   renderTable(result,["Time","Subject","Staff","Lesson plan","Status","Edit"],rows.map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status,button("Edit",()=>{
     original=r.starts;start.value=r.starts;end.value=r.ends;subject.value=r.subject;staff.value=r.staff;lesson.value=r.lesson;status.value=r.status;save.textContent="Save changes";start.focus()
    })]),"No classes recorded for this date.")
   }catch(e){if(token===version)notice.textContent=e.message}
  }
  student.onchange=date.onchange=load;
+ if(personal){root.addEventListener("personal-date",e=>{if(!save.disabled){date.value=e.detail;load()}})}
  form.onsubmit=async e=>{
   e.preventDefault();
   if(save.disabled||!student.reportValidity()||!date.reportValidity())return;
   if(start.valueAsNumber>=end.valueAsNumber||!subject.value.trim()||!staff.value.trim()){notice.textContent="Enter a subject, staff name and an end time after the start.";return}
   const row={student:student.value,class_day:date.value,starts:start.value,ends:end.value,subject:subject.value.trim(),staff:staff.value.trim(),lesson:lesson.value.trim(),status:status.value};
-  const q=db.from("class_attendance");version++;
+  const q=db.from(table);version++;
   student.disabled=date.disabled=true;for(const f of form.elements)f.disabled=true;
   try{
    await read((original?q.update(row).eq("student",row.student).eq("class_day",row.class_day).eq("starts",original):q.insert(row)).select("starts").single());
@@ -86,6 +92,9 @@ export async function calendar(root,db,account){
  const sessions=[...new Map([...(sync.data||[]),...(local.pending||[])].map(x=>[x.session_id,x])).values()];
  const minutes={...(sync.error?local.days:local.legacy||local.days)};
  if(!sync.error)for(const r of sessions)minutes[r.study_date]=(minutes[r.study_date]||0)+r.minutes;
+ const personal=el("details",null,"at-personal");
+ personal.append(el("summary","Add or edit my attendance"));root.append(personal);
+ await register(personal,db,user.id);
  const layout=el("div",null,"at-layout"),left=el("div",null,"at-panel"),right=el("div",null,"at-panel"),nav=el("div",null,"at-nav"),grid=el("div",null,"at-grid"),summary=el("p"),tabs=el("div",null,"at-tabs"),title=el("h3"),detail=el("div",null,"at-results"),note=el("p"),message=el("p");
  title.setAttribute("aria-live","polite");message.setAttribute("role","status");
  const picker=el("input");picker.type="month";picker.setAttribute("aria-label","Month");picker.value=picker.max=today.slice(0,7);
@@ -107,8 +116,12 @@ export async function calendar(root,db,account){
   draw()
  }
  for(const name of ["Attendance Summary","Absent Days","Month View"])tabs.append(button(name,()=>show(name)));
+ function syncPersonal(){
+  if(selected<=today)personal.dispatchEvent(new CustomEvent("personal-date",{detail:selected}))
+ }
+ personal.ontoggle=()=>{if(personal.open)syncPersonal()};
  function select(date){
-  selected=date;show("Month View");
+  selected=date;show("Month View");if(personal.open)syncPersonal();
   if(right.getBoundingClientRect().top>window.innerHeight-340)right.scrollIntoView({block:"start"})
  }
  function draw(){
@@ -117,7 +130,7 @@ export async function calendar(root,db,account){
   const empty=failed?"Class attendance unavailable.":term?"No matches.":"No class records for this month.";
   note.textContent="";title.textContent=mode;
   if(mode==="Month View"){
-   title.textContent="Attendance detail · "+format(selected);
+   title.textContent="Official attendance · "+format(selected);
    const sign=active.has(selected)?"Signed in":selected>today||selected<registered?"":"No sign-in recorded";
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
    note.textContent=[sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
@@ -162,7 +175,7 @@ export async function calendar(root,db,account){
    grid.append(b)
   }
   summary.textContent="✓ Portal sign-ins · "+present+" / "+eligible+" days"+(eligible?" ("+Math.round(present*100/eligible)+"%)":"")+" · Best streak "+best+" days"+(sync.error?" · Local study minutes only":"");
-  show(mode)
+  show(mode);if(personal.open)syncPersonal()
  }
  picker.onchange=load;search.oninput=draw;await load()
 }

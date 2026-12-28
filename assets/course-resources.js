@@ -41,9 +41,9 @@ async function rows(db,name,fields){
 function external(item){
  const url=safeUrl(item.url);if(!url)return node("span","Invalid URL");
  const a=anchor(item.title+" ↗",url);a.title=url;
- const row=node("div",null,"cr-row");row.append(a,node("small",new URL(url).hostname+(item.approved?"":" · Pending review")));return row
+ const row=node("div",null,"cr-row");row.append(a,node("small",new URL(url).hostname+(item.approved?" · Approved":item.owner_shared?" · Shared":" · Pending review")));return row
 }
-export async function materialForm(root,db,admin){
+export async function materialForm(root,db,admin,owner){
  const select=root.querySelector('[name=subject]'),host=root.querySelector("#cr-links");
  if(!select||!host)return;
  const names=new Set([...select.options].map(o=>o.text));
@@ -54,14 +54,30 @@ export async function materialForm(root,db,admin){
  select.onchange=()=>{root.dataset.subject=select.value};
  read(db.from("lms_courses").select("title").eq("active",true)).then(add).catch(()=>{});
  const form=root.querySelector("#sb-upload-form"),kind=form.elements.kind,file=form.elements.file,url=form.elements.url;
+ const cancel=action("Cancel edit",()=>finish());
+ cancel.hidden=true;form.append(cancel);
+ function finish(){
+  delete form.dataset.editFile;delete form.dataset.editLink;
+  cancel.hidden=true;kind.disabled=false;form.elements.title.value=url.value=file.value="";
+  form.querySelector(".cr-status").textContent="";change()
+ }
+ function edit(x,isFile=false){
+  finish();add([{title:x.subject}]);select.value=x.subject;
+  form.elements.title.value=x.title;
+  if(isFile){form.dataset.editFile=x.id;kind.value="File";kind.disabled=true}
+  else{form.dataset.editLink=x.id;kind.value=x.category;url.value=x.url}
+  cancel.hidden=false;change();form.scrollIntoView({block:"center"});form.elements.title.focus()
+ }
+ form.addEventListener("edit-file",e=>edit(e.detail,true));
  function change(){
   const upload=kind.value==="File";
-  file.required=upload;url.required=!upload;
+  file.required=upload&&!form.dataset.editFile;url.required=!upload;
   file.parentElement.hidden=!upload;url.parentElement.hidden=upload;
-  form.querySelector("#sb-upload-button").textContent=upload?"Upload file":"Submit link"
+  form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Share link"):"Save and share changes";
+  form.querySelector(".cr-status").textContent=form.dataset.editFile?"Leave the file blank to keep the current upload.":""
  }
  for(const g of groups)kind.add(new Option(g,g));
- kind.onchange=change;change();
+ kind.onchange=()=>{if(form.dataset.editLink&&kind.value==="File")finish();else change()};change();
  const status=node("p"),list=node("div");
  host.append(node("h3","Course links"),status,list);
  let links=[];
@@ -70,15 +86,16 @@ export async function materialForm(root,db,admin){
   const term=root.querySelector("#sb-search").value.trim().toLowerCase();
   for(const x of links.filter(x=>[x.title,x.subject,x.category].join(" ").toLowerCase().includes(term))){
    const row=node("div",null,"cr-item");row.append(external(x),node("small",x.subject+" · "+x.category));
+   if(owner&&x.owner_id===owner)row.append(action("Edit link",()=>edit(x)));
    if(admin){
-    if(!x.approved)row.append(action("Approve",async()=>{await read(db.from(table).update({approved:true}).eq("id",x.id).select("id").single());await load()}));
+    if(!x.approved&&!x.owner_shared)row.append(action("Approve",async()=>{await read(db.from(table).update({approved:true}).eq("id",x.id).select("id").single());await load()}));
     row.append(action("Remove",async()=>{if(confirm("Remove this link?")){await read(db.from(table).delete().eq("id",x.id).select("id").single());await load()}}))
    }
    list.append(row)
   }
   status.textContent=list.childElementCount?"":"No links to show."
  }
- async function load(){try{links=await rows(db,table,"id,title,subject,category,url,approved");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
+ async function load(){try{links=await rows(db,table,"id,title,subject,category,url,approved,owner_shared,owner_id");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
  root.querySelector("#sb-search").addEventListener("input",show);
  form.addEventListener("submit",async e=>{
   if(kind.value==="File")return;
@@ -87,8 +104,11 @@ export async function materialForm(root,db,admin){
   if(!target||!title){msg.textContent="Enter a title and a valid HTTPS URL without credentials.";return}
   submit.disabled=true;
   try{
-   await read(db.from(table).insert({title,subject:select.value,category:kind.value,url:target}));
-   msg.textContent="Link submitted for review.";form.elements.title.value=url.value="";await load()
+   const values={title,subject:select.value,category:kind.value,url:target,owner_shared:true};
+   const q=db.from(table);
+   await read((form.dataset.editLink?q.update(values).eq("id",form.dataset.editLink).eq("owner_id",owner):q.insert(values)).select("id").single());
+   finish();
+   msg.textContent="Link shared with signed-in students.";form.elements.title.value=url.value="";await load()
   }catch(err){msg.textContent=err.message||"Unable to submit link."}finally{submit.disabled=false}
  },true);
  await load()
@@ -147,8 +167,8 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
   status.textContent="Loading study materials…";
   const {db}=ctx;
   const [files,links]=await Promise.allSettled([
-   rows(db,"study_materials","id,title,subject,category,storage_path,approved_at"),
-   rows(db,table,"id,title,subject,category,url,approved")
+   rows(db,"study_materials","id,title,subject,category,storage_path,approved_at,owner_shared"),
+   rows(db,table,"id,title,subject,category,url,approved,owner_shared,owner_id")
   ]);
   if(!detail.isConnected||!tabs.isConnected)return;
   for(const box of Object.values(shared))box.replaceChildren();
@@ -157,7 +177,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
    if(!matches(c,x))continue;
    const target=x.category==="Video"?"Videos":x.category==="PDF"?"PDFs":"Notebooks";
    const row=node("div",null,"cr-row");
-   row.append(node("span",x.title+(x.approved_at?"":" · Pending review")));
+   row.append(node("span",x.title+(x.approved_at||x.owner_shared?"":" · Pending review")));
    for(const download of [false,true])row.append(action(download?"Download":"View",async()=>{
     const data=await read(db.storage.from("fde-study-materials").createSignedUrl(x.storage_path,90,download?{download:x.title}:undefined));
     anchor("",data.signedUrl).click()

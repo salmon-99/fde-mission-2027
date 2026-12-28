@@ -1,4 +1,4 @@
-import {materialForm} from "./course-resources.js?v=1";
+import {materialForm} from "./course-resources.js?v=student1";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const conf=window.FDE_SUPABASE||{};
 const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(conf.url||"")&&!!conf.publishableKey&&!String(conf.publishableKey).includes("REPLACE_WITH");
@@ -35,10 +35,10 @@ ${mode==="signin"?'<button class="sb-btn alt" type="button" id="sb-reset">Forgot
 function dashboard(){
  const counts={PDF:rows.filter(x=>x.category==="PDF").length,Image:rows.filter(x=>x.category==="Image").length,Video:rows.filter(x=>x.category==="Video").length};
  return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">${isAdmin?"ADMIN MATERIALS":"AUTHENTICATED CLOUD STORAGE"}</div><h2>Study Materials</h2><p>Select a course by name to share files and links inside it.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
-<div class="sb-row" style="margin-bottom:14px"><span class="sb-note">🔒 Signed in: <b>${esc(user.email)}</b></span><span class="sb-note">Private storage · 50 MB maximum per file</span></div>
+<div class="sb-row" style="margin-bottom:14px"><span class="sb-note">🔒 Signed in: <b>${esc(user.email)}</b></span><span class="sb-note">Signed-in students · 50 MB maximum per file</span></div>
 ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)}</div>`:""}
 <div class="sb-grid"><div><section class="sb-panel"><h3>Add material</h3>
-<form id="sb-upload-form" class="sb-form">
+<form id="sb-upload-form" class="sb-form"><p class="sb-note">Visible to signed-in students immediately after saving.</p>
 <label>Title<input type="text" maxlength="140" required name="title" placeholder="e.g. Java Streams Notes"></label>
 <label>Course or subject<select name="subject">${["Java","DSA","Spring Boot","Python","AI / ML","NLP","LLMs","RAG","Agentic AI","MCP","System Design","Cloud / DevOps","Projects","Other"].map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
 <label>Resource type<select name="kind"><option value="File">Upload file</option></select></label>
@@ -48,9 +48,9 @@ ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)
 <button type="submit" class="sb-btn" id="sb-upload-button" ${busy?"disabled":""}>${busy?"Uploading…":"Upload to Supabase"}</button>
 <div id="sb-progress" ${busy?"":"hidden"}><div class="sb-row"><small>Uploading file</small><b id="sb-progress-value">${percent}%</b></div><div class="sb-meter"><span id="sb-progress-bar" style="width:${percent}%"></span></div></div>
 </form><p class="sb-note">File extensions and MIME types must match the allowed formats. Large videos may exceed the Supabase Free allowance.</p>
-</section><section class="sb-panel"><h3>Who can see uploads?</h3><p class="sb-note">Your uploads stay visible to you and admins until approved. Signed-in students can view and download approved resources.</p></section></div>
+</section><section class="sb-panel"><h3>Who can see uploads?</h3><p class="sb-note">Files and links you share are immediately available to signed-in students. Only share materials you have permission to distribute.</p></section></div>
 <div><section class="sb-panel" id="cr-links"></section><div class="sb-stats"><div class="sb-stat"><b>${rows.length}</b><small>Total files</small></div><div class="sb-stat"><b>${counts.PDF}</b><small>PDFs</small></div><div class="sb-stat"><b>${counts.Image+counts.Video}</b><small>Images + videos</small></div></div>
-<section class="sb-panel"><h3>${isAdmin?"Review study materials":"Approved resources and my submissions"}</h3><div class="sb-toolbar">
+<section class="sb-panel"><h3>${isAdmin?"Review study materials":"Shared resources and my submissions"}</h3><div class="sb-toolbar">
 <input id="sb-search" type="search" value="${esc(search)}" placeholder="Search title or subject" aria-label="Search materials">
 <select id="sb-filter" aria-label="File type">${["All","PDF","Image","Video"].map(x=>`<option ${x===filter?"selected":""}>${x}</option>`).join("")}</select></div>
 <div id="sb-collections"></div><div id="sb-file-list"></div></section>${isAdmin ? reportPanel() : ""}</div></div>`;
@@ -65,8 +65,8 @@ function reportPanel(){
    (reportError ? '<p role="status">'+esc(reportError)+'</p>' : panel || '<p>No open reports.</p>')+'</section>';
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
-<div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)} · ${x.approved_at ? "Approved" : "Pending review"}</small></div></div>
-<div class="sb-actions">${x.approved_at?'<button class="sb-btn alt" data-collect="'+esc(x.id)+'">Collections</button>':""}<button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && x.approved_at ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
+<div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)} · ${x.approved_at ? "Approved" : x.owner_shared ? "Shared" : "Pending review"}</small></div></div>
+<div class="sb-actions">${x.owner_id===user.id?`<button class="sb-btn alt" data-edit-file="${esc(x.id)}">Edit file</button>`:""}${(x.approved_at||x.owner_shared)?'<button class="sb-btn alt" data-collect="'+esc(x.id)+'">Collections</button>':""}<button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && (x.approved_at||x.owner_shared) ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at && !x.owner_shared ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
 let activeCollection="";
 function collections(){
  return state.materialCollections ||= [];
@@ -125,8 +125,9 @@ function editCollections(button){
 function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list)return;
  collectionFilter();
  const selected=collections().find(group=>group.id===activeCollection);
- const subset=rows.filter(x=>(!selected||(x.approved_at&&selected.files.includes(x.id)))&&(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
+ const subset=rows.filter(x=>(!selected||((x.approved_at||x.owner_shared)&&selected.files.includes(x.id)))&&(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
+ list.querySelectorAll("[data-edit-file]").forEach(b=>b.onclick=()=>root.querySelector("#sb-upload-form").dispatchEvent(new CustomEvent("edit-file",{detail:byId(b.dataset.editFile)})));
  list.querySelectorAll("[data-collect]").forEach(button=>button.onclick=()=>editCollections(button));
  list.querySelectorAll("[data-report-material]").forEach(button=>button.onclick=()=>reportMaterial(button));
  list.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>viewFile(b.dataset.view));
@@ -139,7 +140,7 @@ async function loadRows(){if(!sb||!user)return;
  const access=await sb.rpc("get_my_account_access");
  if(user?.id!==uid)return;
  if(!access.error)isAdmin=Boolean(access.data?.[0]?.is_admin);
- const {data,error:e}=await sb.from(TABLE).select("id,title,subject,category,file_size,storage_path,created_at,approved_at").order("created_at",{ascending:false}).limit(500);
+ const {data,error:e}=await sb.from(TABLE).select("id,title,subject,category,file_size,storage_path,created_at,approved_at,owner_id,owner_shared").order("created_at",{ascending:false}).limit(500);
  if(user?.id!==uid)return;
  if(e){msg(errText(e),true);return}
  rows=data||[];
@@ -161,7 +162,7 @@ async function begin(){if(!configured||started)return;started=true;
 }
 function draw(){const newRoot=currentRoot();if(!newRoot)return;root=newRoot;root.innerHTML=!configured?setupScreen():!user?authScreen():dashboard();bind();if(user)refreshFiles()}
 function bind(){if(!root)return;
- if(user&&root.querySelector("#sb-upload-form"))materialForm(root,sb,isAdmin);
+ if(user&&root.querySelector("#sb-upload-form"))materialForm(root,sb,isAdmin,user.id);
  root.querySelector("#sb-auth-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),password=form.elements.password?.value,button=form.querySelector("button");button.disabled=true;
  try{let res;if(mode==="signup")res=await sb.auth.signUp({email,password});else if(mode==="reset")res=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});else res=await sb.auth.signInWithPassword({email,password});
  if(res.error)throw res.error;if(mode==="signup"&&!res.data.session)msg("Check your email to confirm your account, then sign in.");else if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;isAdmin=isAdminUser(user);draw();await loadRows();}}
@@ -203,6 +204,16 @@ function reportMaterial(button){
 async function uploadFile(e){e.preventDefault();if(busy||!user)return;
  const ownerId=user.id;
  const form=e.currentTarget,src=form.elements.file.files[0],title=form.elements.title.value.trim(),subject=form.elements.subject.value;
+ const editing=byId(form.dataset.editFile);
+ if(editing&&editing.owner_id===ownerId&&title&&!src){
+  busy=true;
+  try{
+   const {error}=await sb.from(TABLE).update({title,subject,owner_shared:true}).eq("owner_id",ownerId).eq("id",editing.id).select("id").single();
+   if(error)throw error;
+   busy=false;msg("Changes shared.");await loadRows()
+  }catch(err){busy=false;msg(errText(err),true)}
+  return
+ }
  if(!src||!title)return msg("Choose a file and enter its title.",true);
  const category=accepted[src.type];
  if(!category)return msg("Unsupported file type. Use PDF, JPG, PNG, WEBP, MP4 or WEBM.",true);
@@ -217,9 +228,13 @@ async function uploadFile(e){e.preventDefault();if(busy||!user)return;
    // Standard Supabase JS Storage upload does not expose progress callbacks.
    const {error:uploadError}=await sb.storage.from(BUCKET).upload(path,src,{contentType:src.type,upsert:false,cacheControl:"3600"});
    if(uploadError)throw uploadError;completed=true;
-   const {error:dbError}=await sb.from(TABLE).insert({owner_id:ownerId,title,subject,category,file_size:src.size,content_type:src.type,storage_path:path});
+   const values={title,subject,category,file_size:src.size,content_type:src.type,storage_path:path,owner_shared:true};
+   const q=sb.from(TABLE);
+   const {error:dbError}=await (editing?q.update(values).eq("owner_id",ownerId).eq("id",editing.id):q.insert({...values,owner_id:ownerId})).select("id").single();
    if(dbError)throw dbError;
-   busy=false;msg("Material submitted for admin review.");await loadRows();
+   completed=false;
+   if(editing)await sb.storage.from(BUCKET).remove([editing.storage_path]).catch(()=>{});
+   busy=false;msg("File shared with signed-in students.");await loadRows();
  }catch(ex){if(completed&&path)await sb.storage.from(BUCKET).remove([path]);busy=false;msg(errText(ex),true)}
  finally{button.disabled=false;button.textContent="Upload to Supabase";p.hidden=true}
 }
