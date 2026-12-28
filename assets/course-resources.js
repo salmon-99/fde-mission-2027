@@ -76,7 +76,7 @@ export async function materialForm(root,db,admin,owner){
   const upload=kind.value==="File";creatorLabel.hidden=upload;
   file.required=upload&&!form.dataset.editFile;url.required=!upload;
   file.parentElement.hidden=!upload;url.parentElement.hidden=upload;
-  form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Share link"):"Save and share changes";
+  form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Save private link"):"Save changes";
   form.querySelector(".cr-status").textContent=form.dataset.editFile?"Leave the file blank to keep the current upload.":""
  }
  for(const g of groups)kind.add(new Option(g,g));
@@ -96,7 +96,7 @@ export async function materialForm(root,db,admin,owner){
    }
    list.append(row)
   }
-  status.textContent=list.childElementCount?"":"No links to show."
+  status.textContent=list.childElementCount?"":"No private links found for your account."
  }
  async function load(){try{links=await rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
  root.querySelector("#sb-search").addEventListener("input",show);
@@ -107,11 +107,11 @@ export async function materialForm(root,db,admin,owner){
   if(!target||!title){msg.textContent="Enter a title and a valid HTTPS URL without credentials.";return}
   submit.disabled=true;
   try{
-   const values={title,subject:select.value,category:kind.value,url:target,creator_name:creator.value.trim()||null,owner_shared:true};
+   const values={title,subject:select.value,category:kind.value,url:target,creator_name:creator.value.trim()||null,owner_shared:false};
    const q=db.from(table);
    await read((form.dataset.editLink?q.update(values).eq("id",form.dataset.editLink).eq("owner_id",owner):q.insert(values)).select("id").single());
    finish();
-   msg.textContent="Link shared with signed-in students.";form.elements.title.value=url.value="";await load()
+   msg.textContent="Private link saved to your account.";form.elements.title.value=url.value="";await load()
   }catch(err){msg.textContent=err.message||"Unable to submit link."}finally{submit.disabled=false}
  },true);
  await load()
