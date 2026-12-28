@@ -20,19 +20,13 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
  const selectionKey="fde.roadmap.selected."+account;
  try{selected=localStorage.getItem(selectionKey)||"default"}catch{}
  function remember(){try{localStorage.setItem(selectionKey,selected)}catch{}}
- async function reload(){
-  const {data,error}=await db.from("placement_roadmaps").select(columns).eq("owner_id",account).order("updated_at",{ascending:false});
-  if(error)throw error;
-  if(!host.isConnected)return;
-  rows=data||[];draw();
- }
  function legacyChecks(t){
   if(t.client_key==="default")return t.stages.map(s=>!!state.pathSteps?.[s.page]);
   return t.stages.map(s=>!!state.pathRoadmapChecks?.[t.client_key]?.[s.label]);
  }
  function all(){
   return [...templates.map(t=>rows.find(r=>r.client_key===t.client_key)||{...t,checks:legacyChecks(t)}),
-    ...rows.filter(r=>!templates.some(t=>t.client_key===r.client_key))];
+   ...rows.filter(r=>!templates.some(t=>t.client_key===r.client_key))];
  }
  async function saveRow(t,checks){
   const {data,error}=await db.from("placement_roadmaps").upsert({
@@ -40,84 +34,134 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
    stages:t.stages,checks,updated_at:new Date().toISOString()
   },{onConflict:"owner_id,client_key"}).select(columns).single();
   if(error)throw error;
-  const index=rows.findIndex(r=>r.client_key===data.client_key);
-  if(index<0)rows.push(data);else rows[index]=data;
+  const i=rows.findIndex(r=>r.client_key===data.client_key);
+  if(i<0)rows.push(data);else rows[i]=data;
   return data;
  }
- function draw(message=""){
+ async function reload(){
+  const {data,error}=await db.from("placement_roadmaps").select(columns).eq("owner_id",account).order("updated_at",{ascending:false});
+  if(error)throw error;
   if(!host.isConnected)return;
-  const list=all();if(!list.some(t=>t.client_key===selected))selected="default";
-  const current=list.find(t=>t.client_key===selected);
+  rows=data||[];build();
+ }
+ function build(){
+  if(!host.isConnected)return;
   host.replaceChildren();
-  const panel=el("section",null,"pr-panel");host.append(panel);
-  panel.append(el("h3","Roadmaps"),el("p","Private roadmaps · Only your account can see the roadmaps you add.","pr-muted"));
-  const controls=el("div",null,"pr-controls"),label=el("label","My Roadmaps"),select=el("select");
-  for(const t of list)select.add(new Option(t.title,t.client_key));
-  select.value=selected;label.append(select);controls.append(label);
-  const editor=el("form",null,"pr-editor");editor.hidden=true;
-  const input=el("input"),desc=el("textarea"),steps=el("textarea");
-  input.required=true;input.maxLength=90;desc.maxLength=400;steps.required=true;steps.maxLength=3200;steps.rows=5;
-  for(const [name,control] of [["Roadmap name",input],["Description",desc],["Milestones (one per line)",steps]]){
-   const l=el("label",name);l.append(control);editor.append(l)
+  const workspace=el("div",null,"pr-workspace");
+  const crumb=el("p","Roadmap / Roadmaps","pr-crumb");
+  const heading=el("h2","Placement Roadmaps");
+  const intro=el("p","Create and track your personal placement plans.","pr-intro");
+  workspace.append(crumb,heading,intro);
+  const grid=el("div",null,"pr-grid");workspace.append(grid);host.append(workspace);
+  const editor=el("section",null,"pr-surface pr-add"),library=el("section",null,"pr-surface pr-library");
+  grid.append(editor,library);
+  editor.append(el("h3","＋ Add Roadmap"),el("p","Create a learning roadmap with your goals and milestones.","pr-muted"));
+  const form=el("form",null,"pr-form");editor.append(form);
+  const title=el("input"),desc=el("textarea");
+  title.required=true;title.maxLength=90;title.placeholder="e.g., Java Full Stack Roadmap";
+  desc.maxLength=400;desc.rows=4;desc.placeholder="Briefly describe your roadmap and goal";
+  for(const [label,control] of [["Roadmap name",title],["Short description",desc]]){
+   const l=el("label",label);l.append(control);form.append(l);
   }
-  const submit=el("button","Save roadmap");submit.type="submit";
-  const note=el("p",message);note.setAttribute("role","status");
-  const add=btn("Add roadmap",()=>{editor.hidden=!editor.hidden;if(!editor.hidden)input.focus()});
-  controls.append(add);panel.append(controls,editor);
-  editor.append(submit,btn("Cancel",()=>{editor.hidden=true}));panel.append(note);
-  const detail=el("div",null,"pr-detail");panel.append(detail);
-  function showCurrent(){
-   const t=all().find(x=>x.client_key===selected);if(!t)return;
-   detail.replaceChildren(el("h4",t.title),el("p",t.description||""));
-   const progress=el("progress"),count=el("p");progress.max=t.stages.length;progress.setAttribute("aria-label","Roadmap progress");
-   const checks=t.stages.map((_,i)=>!!t.checks?.[i]);
-   function countDone(){progress.value=checks.filter(Boolean).length;count.textContent=progress.value+" of "+progress.max+" milestones complete"}
-   detail.append(progress,count);
-   const feedback=el("p");feedback.setAttribute("role","status");
-   const stageBox=el("div",null,"pr-stages");detail.append(stageBox,feedback);
-   t.stages.forEach((stage,i)=>{
-    const row=el("div",null,"pr-stage"),l=el("label"),check=el("input");check.type="checkbox";check.checked=checks[i];
-    l.append(check,el("span",(i+1)+". "+stage.label));row.append(l);
-    if(navigate&&stage.page)row.append(btn("Open practice",()=>navigate(stage.page)));
-    check.onchange=async()=>{
-     if(busy){check.checked=checks[i];return}
-     const next=checks.slice();next[i]=check.checked;busy=true;
-     stageBox.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.textContent="Saving…";
-     try{await saveRow(t,next);checks[i]=next[i];countDone();feedback.textContent="Progress saved."}
-     catch(e){check.checked=checks[i];feedback.textContent=e.message||"Could not save progress."}
-     finally{busy=false;stageBox.querySelectorAll("input").forEach(x=>x.disabled=false)}
-    };
-    stageBox.append(row);
+  form.append(el("h4","Milestones"),el("p","Add key steps in the order you plan to complete them.","pr-muted"));
+  const inputs=el("div",null,"pr-inputs");form.append(inputs);
+  const add=btn("＋ Add milestone",()=>addRow(""));
+  const submit=el("button","Save Roadmap");submit.type="submit";
+  const note=el("p",null,"pr-feedback");note.setAttribute("role","status");
+  function renumber(){
+   [...inputs.children].forEach((row,i)=>{
+    row.querySelector("input").placeholder="Milestone "+(i+1);
+    row.querySelector("input").setAttribute("aria-label","Milestone "+(i+1));
+    row.querySelector(".pr-number").textContent=String(i+1);
+    row.querySelector(".pr-up").disabled=i===0;
+    row.querySelector(".pr-down").disabled=i===inputs.children.length-1;
    });
-   countDone();
-   if(!templates.some(x=>x.client_key===t.client_key)&&t.id){
-    detail.append(btn("Delete this roadmap",async()=>{
-     if(!confirm("Delete this private roadmap and its progress?"))return;
-     const {error}=await db.from("placement_roadmaps").delete().eq("id",t.id).eq("owner_id",account);
-     if(error){feedback.textContent=error.message;return}
-     selected="default";remember();try{await reload()}catch(e){feedback.textContent=e.message}
-    }))
+   add.disabled=inputs.children.length>=20;
+  }
+  function addRow(value){
+   if(inputs.children.length>=20)return;
+   const row=el("div",null,"pr-input-row"),num=el("span",null,"pr-number"),input=el("input");
+   input.value=value;input.maxLength=160;
+   const up=btn("↑",()=>{if(row.previousElementSibling)inputs.insertBefore(row,row.previousElementSibling);renumber()});
+   const down=btn("↓",()=>{if(row.nextElementSibling)inputs.insertBefore(row.nextElementSibling,row);renumber()});
+   const remove=btn("×",()=>{row.remove();if(!inputs.children.length)addRow("");renumber()});
+   up.className="pr-up";down.className="pr-down";remove.className="pr-remove";
+   up.setAttribute("aria-label","Move milestone up");down.setAttribute("aria-label","Move milestone down");remove.setAttribute("aria-label","Remove milestone");
+   row.append(num,input,up,down,remove);inputs.append(row);renumber();
+  }
+  addRow("");addRow("");addRow("");
+  form.append(add,submit,note);
+  const list=el("div",null,"pr-cards");
+  library.append(el("h3","My Roadmaps"),el("p","Your personal learning roadmaps and progress.","pr-muted"),list);
+  function drawList(){
+   const items=all();
+   if(!items.some(t=>t.client_key===selected))selected="default";
+   list.replaceChildren();
+   for(const t of items){
+    const active=t.client_key===selected,checks=t.stages.map((_,i)=>!!t.checks?.[i]);
+    const done=checks.filter(Boolean).length,pct=t.stages.length?Math.round(done/t.stages.length*100):0;
+    const card=el("article",null,"pr-road-card"+(active?" is-selected":""));
+    const toggle=btn("",()=>{if(busy)return;selected=t.client_key;remember();drawList()});
+    toggle.className="pr-card-toggle";toggle.setAttribute("aria-expanded",String(active));
+    const titleWrap=el("span",null,"pr-card-title");titleWrap.append(el("strong",t.title),el("small",t.description||"Personal roadmap"));
+    toggle.append(titleWrap,el("span",active?"Selected ▴":"▾","pr-badge"));card.append(toggle);
+    const meter=el("div",null,"pr-meter-line"),progress=el("progress"),percent=el("b",pct+"%");
+    progress.max=100;progress.value=pct;progress.setAttribute("aria-label",t.title+" progress");
+    meter.append(progress,percent);card.append(meter,el("p",done+" of "+t.stages.length+" milestones complete","pr-count"));
+    if(active){
+     card.append(el("h4","Milestones ("+t.stages.length+")"));
+     const stages=el("div",null,"pr-stages"),feedback=el("p",null,"pr-feedback");feedback.setAttribute("role","status");
+     card.append(stages,feedback);
+     t.stages.forEach((stage,i)=>{
+      const row=el("div",null,"pr-stage"),l=el("label"),check=el("input");
+      check.type="checkbox";check.checked=checks[i];
+      l.append(check,el("span",(i+1)+". "+stage.label));row.append(l);
+      if(navigate&&stage.page){const link=btn("Practice",()=>navigate(stage.page));link.className="pr-practice";row.append(link)}
+      check.onchange=async()=>{
+       if(busy){check.checked=checks[i];return}
+       const next=checks.slice();next[i]=check.checked;busy=true;
+       list.querySelectorAll("input,button").forEach(x=>x.disabled=true);feedback.textContent="Saving…";
+       try{await saveRow(t,next);drawList();const msg=list.querySelector(".is-selected .pr-feedback");if(msg)msg.textContent="Progress saved."}
+       catch(e){check.checked=checks[i];feedback.textContent=e.message||"Could not save progress."}
+       finally{busy=false;list.querySelectorAll("input,button").forEach(x=>x.disabled=false)}
+      };
+      stages.append(row)
+     });
+     if(t.id&&!templates.some(x=>x.client_key===t.client_key)){
+      const del=btn("Delete roadmap",async()=>{
+       if(busy||!confirm("Permanently delete this private roadmap and its progress?"))return;
+       busy=true;del.disabled=true;
+       try{
+        const {error}=await db.from("placement_roadmaps").delete().eq("id",t.id).eq("owner_id",account);
+        if(error)throw error;
+        rows=rows.filter(r=>r.id!==t.id);selected="default";remember();drawList();
+       }catch(e){feedback.textContent=e.message||"Could not delete roadmap.";del.disabled=false}
+       finally{busy=false}
+      });del.className="pr-delete";card.append(del);
+     }
+    }
+    list.append(card)
    }
   }
-  select.onchange=()=>{selected=select.value;remember();showCurrent()};
-  editor.onsubmit=async e=>{
-   e.preventDefault();
-   const labels=[...new Set(steps.value.split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean))];
-   if(!input.value.trim()||!labels.length||labels.length>20||labels.some(x=>x.length>160)){
-    note.textContent="Enter a name and 1–20 unique milestones, up to 160 characters each.";return
+  form.onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   const labels=[...inputs.querySelectorAll("input")].map(x=>x.value.trim()).filter(Boolean);
+   if(!title.value.trim()||!labels.length||labels.length>20||new Set(labels.map(x=>x.toLowerCase())).size!==labels.length){
+    note.textContent="Enter a name and 1–20 unique milestones.";return
    }
-   submit.disabled=true;note.textContent="Saving…";
+   busy=true;submit.disabled=true;note.textContent="Saving…";
    try{
     const key="custom-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36));
-    await saveRow({client_key:key,title:input.value.trim(),description:desc.value.trim(),stages:labels.map(label=>({label}))},labels.map(()=>false));
-    selected=key;remember();draw("Roadmap saved.");
-   }catch(err){note.textContent=err.message||"Could not save roadmap.";submit.disabled=false}
+    await saveRow({client_key:key,title:title.value.trim(),description:desc.value.trim(),stages:labels.map(label=>({label}))},labels.map(()=>false));
+    selected=key;remember();title.value="";desc.value="";inputs.replaceChildren();addRow("");addRow("");addRow("");
+    drawList();note.textContent="Roadmap saved.";
+   }catch(e){note.textContent=e.message||"Could not save roadmap."}
+   finally{busy=false;submit.disabled=false}
   };
-  // Earlier browser-only roadmaps are imported only after the user confirms ownership.
   if(Array.isArray(state.pathRoadmaps)&&state.pathRoadmaps.length){
-   panel.append(btn("Import earlier browser roadmaps",async()=>{
-    if(!confirm("Import only roadmaps you personally created on this browser into this account?"))return;
-    note.textContent="Importing…";
+   editor.append(btn("Import earlier browser roadmaps",async()=>{
+    if(busy||!confirm("Import only roadmaps you personally created on this browser into this account?"))return;
+    busy=true;note.textContent="Importing…";
     try{
      for(const old of state.pathRoadmaps){
       const key="legacy-"+String(old.id||"").slice(0,80);
@@ -127,11 +171,12 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
       await saveRow({client_key:key,title:String(old.title).slice(0,90),description:String(old.description||"").slice(0,400),stages},
        stages.map(s=>!!state.pathRoadmapChecks?.[old.id]?.[s.label]));
      }
-     draw("Earlier roadmaps imported.");
-    }catch(e){note.textContent=e.message||"Import failed.";editor.hidden=false}
+     drawList();note.textContent="Earlier roadmaps imported.";
+    }catch(e){note.textContent=e.message||"Import failed."}
+    finally{busy=false}
    }))
   }
-  showCurrent();
+  drawList()
  }
  try{await reload()}catch(e){
   if(host.isConnected)host.replaceChildren(el("p",e.message||"Could not load private roadmaps."),btn("Retry",()=>mountRoadmaps(host,{db,account,state,navigate})))
