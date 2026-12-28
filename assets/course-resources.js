@@ -1,6 +1,6 @@
 import {addLearningLinks} from "./course-learning-links.js";
 import {courses} from "./course-catalog.js";
-const groups=["Channels","Notebooks","PDFs","Videos","Links"];
+const groups=["Channels","Notebooks","PDFs","Videos","Links","Instagram"];
 const aliases={js:["js","java script"],ts:["ts","type script"],react:["react","reactjs"],next:["nextjs"],spring:["spring"],rest:["rest api","restful api"],jpa:["jpa"],postgres:["postgres"],ai:["ai"],ml:["ml"],dl:["dl"],nn:["neural network"],llm:["llm","llms","large language model"],cv:["cv"]};
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g," ").trim();
 export function matches(c,item){
@@ -42,7 +42,7 @@ async function rows(db,name,fields){
 function external(item){
  const url=safeUrl(item.url);if(!url)return node("span","Invalid URL");
  const a=anchor(item.title+" ↗",url);a.title=url;
- const row=node("div",null,"cr-row");row.append(a,node("small",new URL(url).hostname+(item.approved?" · Approved":item.owner_shared?" · Shared":" · Pending review")));return row
+ const row=node("div",null,"cr-row");row.append(a,node("small",(item.creator_name?item.creator_name+" · ":"")+new URL(url).hostname+(item.approved?" · Approved":item.owner_shared?" · Shared":" · Pending review")));return row
 }
 export async function materialForm(root,db,admin,owner){
  const select=root.querySelector('[name=subject]'),host=root.querySelector("#cr-links");
@@ -55,23 +55,25 @@ export async function materialForm(root,db,admin,owner){
  select.onchange=()=>{root.dataset.subject=select.value};
  read(db.from("lms_courses").select("title").eq("active",true)).then(add).catch(()=>{});
  const form=root.querySelector("#sb-upload-form"),kind=form.elements.kind,file=form.elements.file,url=form.elements.url;
+ const creatorLabel=node("label","Person name (optional)"),creator=node("input");
+ creator.type="text";creator.maxLength=100;creator.placeholder="Creator or channel owner";creatorLabel.append(creator);form.prepend(creatorLabel);
  const cancel=action("Cancel edit",()=>finish());
  cancel.hidden=true;form.append(cancel);
  function finish(){
   delete form.dataset.editFile;delete form.dataset.editLink;
-  cancel.hidden=true;kind.disabled=false;form.elements.title.value=url.value=file.value="";
+  cancel.hidden=true;kind.disabled=false;form.elements.title.value=url.value=file.value=creator.value="";
   form.querySelector(".cr-status").textContent="";change()
  }
  function edit(x,isFile=false){
   finish();add([{title:x.subject}]);select.value=x.subject;
   form.elements.title.value=x.title;
   if(isFile){form.dataset.editFile=x.id;kind.value="File";kind.disabled=true}
-  else{form.dataset.editLink=x.id;kind.value=x.category;url.value=x.url}
+  else{form.dataset.editLink=x.id;kind.value=x.category;url.value=x.url;creator.value=x.creator_name||""}
   cancel.hidden=false;change();form.scrollIntoView({block:"center"});form.elements.title.focus()
  }
  form.addEventListener("edit-file",e=>edit(e.detail,true));
  function change(){
-  const upload=kind.value==="File";
+  const upload=kind.value==="File";creatorLabel.hidden=upload;
   file.required=upload&&!form.dataset.editFile;url.required=!upload;
   file.parentElement.hidden=!upload;url.parentElement.hidden=upload;
   form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Share link"):"Save and share changes";
@@ -96,7 +98,7 @@ export async function materialForm(root,db,admin,owner){
   }
   status.textContent=list.childElementCount?"":"No links to show."
  }
- async function load(){try{links=await rows(db,table,"id,title,subject,category,url,approved,owner_shared,owner_id");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
+ async function load(){try{links=await rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
  root.querySelector("#sb-search").addEventListener("input",show);
  form.addEventListener("submit",async e=>{
   if(kind.value==="File")return;
@@ -105,7 +107,7 @@ export async function materialForm(root,db,admin,owner){
   if(!target||!title){msg.textContent="Enter a title and a valid HTTPS URL without credentials.";return}
   submit.disabled=true;
   try{
-   const values={title,subject:select.value,category:kind.value,url:target,owner_shared:true};
+   const values={title,subject:select.value,category:kind.value,url:target,creator_name:creator.value.trim()||null,owner_shared:true};
    const q=db.from(table);
    await read((form.dataset.editLink?q.update(values).eq("id",form.dataset.editLink).eq("owner_id",owner):q.insert(values)).select("id").single());
    finish();
@@ -170,7 +172,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
   const {db}=ctx;
   const [files,links]=await Promise.allSettled([
    rows(db,"study_materials","id,title,subject,category,storage_path,approved_at,owner_shared"),
-   rows(db,table,"id,title,subject,category,url,approved,owner_shared,owner_id")
+   rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id")
   ]);
   if(!detail.isConnected||!tabs.isConnected)return;
   for(const box of Object.values(shared))box.replaceChildren();
