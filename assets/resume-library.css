@@ -1,1 +1,18 @@
 .fr-library{display:grid;gap:16px;color:inherit}.fr-card{background:var(--mission-surface,#fff);border:1px solid var(--mission-rule,#dbe4ee);border-radius:16px;padding:22px;color:var(--mission-ink,#17243b)}.fr-card h2{margin:0 0 6px}.fr-card p{margin:5px 0 14px;color:inherit;opacity:.8}.fr-form{display:grid;gap:12px;max-width:550px}.fr-form label,.fr-search{display:grid;gap:6px;font-weight:650;border:0;padding:0}.fr-form input,.fr-search input{width:100%;padding:11px;border:1px solid #b9cadb;border-radius:9px;background:transparent;color:inherit}.fr-form button,.fr-actions button{background:#087f76;color:white;border:0;border-radius:9px;padding:10px 15px;cursor:pointer}.fr-form button:disabled{opacity:.6}.fr-item{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #aabac64d;padding:15px 0;overflow-wrap:anywhere}.fr-item p{margin:4px 0}.fr-actions{display:flex;gap:7px;flex-wrap:wrap}.fr-actions button{background:#e0f2ef;color:#075c55}.fr-status{margin:0;min-height:1em}.fr-search{margin:12px 0}.fr-library :is(input,button):focus-visible{outline:3px solid #20a897;outline-offset:2px}html[data-theme=dark] .fr-card{color:#e8f0fa;background:#19283b}@media(max-width:650px){.fr-item{align-items:flex-start;flex-direction:column}.fr-card{padding:15px}}
+.career-workspace{display:grid;gap:20px}
+.career-workspace .cw-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0;position:static}
+.cw-nav a{display:inline-flex;padding:9px 15px;border:1px solid #b6dcd5;border-radius:10px;background:#e2f4f1;color:#075c55;text-decoration:none;font-weight:700}
+.cw-nav a:hover,.cw-nav a:focus-visible{background:#087f76;color:white}
+.cw-section{background:var(--mission-surface,#fff);border:1px solid var(--mission-rule,#dbe4ee);border-radius:16px;padding:22px;margin:0;color:var(--mission-ink,#17243b);scroll-margin-top:14px}
+.cw-section>h2{margin:0;font-size:23px}
+.cw-section>p{margin:6px 0 16px;color:inherit;opacity:.8}
+.cw-section .fr-library{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cw-section .fr-card{box-shadow:none;padding:15px}
+.cw-section .fr-status{grid-column:1/-1}
+#cw-builder>summary{font-size:22px;color:inherit;cursor:pointer}
+#cw-builder-root>.fde-career-hero{display:none}
+#cw-builder-root .fde-resume-grid{margin-top:12px}
+#cw-analyzer,#cw-resumes,#cw-builder{scroll-margin-top:16px}
+html[data-theme=dark] .cw-section{background:#19283b;color:#e8f0fa}
+html[data-theme=dark] .cw-nav a{background:#203d43;color:#b7f4e8}
+@media(max-width:850px){.cw-section .fr-library{grid-template-columns:1fr}.cw-section{padding:15px}}
