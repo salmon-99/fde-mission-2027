@@ -18,19 +18,29 @@ function videoUrl(value){
   return /^[\w-]{11}$/.test(id)?"https://www.youtube.com/watch?v="+id:"";
  }catch{return ""}
 }
+function instagramUrl(value){
+ try{
+  const u=new URL(value),host=u.hostname.toLowerCase(),parts=u.pathname.split("/").filter(Boolean);
+  if(u.protocol!=="https:"||u.username||u.password||u.port||!["instagram.com","www.instagram.com"].includes(host)||parts.length!==1||!/^[a-zA-Z0-9._]{1,30}$/.test(parts[0])||["p","reel","reels","explore","accounts"].includes(parts[0].toLowerCase()))return "";
+  return "https://www.instagram.com/"+parts[0]+"/";
+ }catch{return ""}
+}
 function icon(kind){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","rl-icon rl-"+kind);
- const paths={video:"M3 7.5C3 5.6 4.6 4 6.5 4h11C19.4 4 21 5.6 21 7.5v9c0 1.9-1.6 3.5-3.5 3.5h-11C4.6 20 3 18.4 3 16.5z M10 8l6 4-6 4z",
+ const paths={instagram:"M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M18 6h.01",video:"M3 7.5C3 5.6 4.6 4 6.5 4h11C19.4 4 21 5.6 21 7.5v9c0 1.9-1.6 3.5-3.5 3.5h-11C4.6 20 3 18.4 3 16.5z M10 8l6 4-6 4z",
  globe:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2c-5 5-5 15 0 20 M12 2c5 5 5 15 0 20",
  external:"M14 4h6v6 M20 4l-9 9 M10 5H5v15h15v-6"};
  const p=document.createElementNS(ns,"path");p.setAttribute("d",paths[kind]);p.setAttribute("fill",kind==="video"?"currentColor":"none");p.setAttribute("fill-rule","evenodd");p.setAttribute("stroke",kind==="video"?"none":"currentColor");p.setAttribute("stroke-width","1.8");p.setAttribute("stroke-linecap","round");p.setAttribute("stroke-linejoin","round");svg.append(p);return svg;
 }
 function button(label,fn){const b=el("button",label);b.type="button";b.onclick=fn;return b}
 function resourceRow(x){
- const href=x.category==="Videos"?videoUrl(x.url):safeUrl(x.url);if(!href)return null;
+ const href=x.category==="Videos"?videoUrl(x.url):x.category==="Instagram"?instagramUrl(x.url):safeUrl(x.url);if(!href)return null;
  const a=el("a",undefined,"rl-resource");a.href=href;a.target="_blank";a.rel="noopener noreferrer";
- a.append(icon(x.category==="Videos"?"video":"globe"),el("span",x.title,"rl-resource-title"),el("span",x.category==="Videos"?"YouTube":"Website","rl-badge"),icon("external"));
+ const text=el("span",undefined,"rl-resource-title");text.append(el("span",x.title));
+ if(x.creator_name)text.append(el("small",x.creator_name,"rl-creator"));
+ const badge=x.category==="Videos"?"YouTube":x.category==="Instagram"?"Instagram":"Website";
+ a.append(icon(x.category==="Videos"?"video":x.category==="Instagram"?"instagram":"globe"),text,el("span",badge,"rl-badge rl-badge-"+badge.toLowerCase()),icon("external"));
  return a;
 }
 function fillPreview(root){
@@ -44,7 +54,7 @@ function fillPreview(root){
   else body.append(el("p","Open Courses for the full syllabus."));
   return;
  }
- const matched=entries.filter(x=>x.subject?.trim().toLowerCase()===name.trim().toLowerCase()&&(previewTab!=="Videos"||x.category==="Videos"));
+ const matched=entries.filter(x=>x.subject?.trim().toLowerCase()===name.trim().toLowerCase()&&(previewTab==="Links"||x.category===previewTab));
  for(const x of matched){const row=resourceRow(x);if(row)body.append(row)}
  if(!body.childElementCount)body.append(el("p","No saved "+(previewTab==="Videos"?"videos":"links")+" for this course yet.","rl-muted"));
 }
@@ -52,7 +62,13 @@ function fillSaved(root){
  const list=root.querySelector(".rl-saved-list");list.replaceChildren();
  const shown=entries.filter(x=>filter==="All"||x.category===filter);
  if(!shown.length)list.append(el("p","No saved resources in this view yet.","rl-muted"));
- for(const x of shown){const row=resourceRow(x);if(row){const item=el("div",undefined,"rl-saved-item");item.append(row,el("small",x.subject,"rl-muted"));list.append(item)}}
+ for(const x of shown){
+  const row=resourceRow(x);if(!row)continue;
+  const item=el("div",undefined,"rl-saved-item"),line=el("div",undefined,"rl-saved-line"),menu=el("details",undefined,"rl-more");
+  const summary=el("summary","⋮");summary.setAttribute("aria-label","Options for "+x.title);
+  const copy=button("Copy link",async()=>{try{await navigator.clipboard.writeText(row.href);copy.textContent="Copied";menu.open=false}catch{window.prompt("Copy resource link",row.href)}});
+  menu.append(summary,copy);line.append(row,menu);item.append(line,el("small",x.subject,"rl-muted"));list.append(item);
+ }
  root.querySelectorAll(".rl-filter").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
  fillPreview(root);
 }
@@ -61,7 +77,7 @@ async function load(root){
  if(!db){list.replaceChildren(el("p","Connect Supabase to save resources.","rl-muted"));return}
  list.replaceChildren(el("p","Loading saved resources…","rl-muted"));
  try{
-  const {data,error}=await db.from("course_resource_links").select("title,subject,url,category").in("category",["Videos","Links"]).order("created_at",{ascending:false}).limit(200);
+  const {data,error}=await db.from("course_resource_links").select("title,subject,url,category,creator_name").in("category",["Videos","Links","Instagram"]).order("created_at",{ascending:false}).limit(200);
   if(id!==request||!root.isConnected)return;
   if(error)throw error;entries=data||[];fillSaved(root);
  }catch{
@@ -75,14 +91,14 @@ function createPanel(){
  const layout=el("div",undefined,"rl-layout"),left=el("div",undefined,"rl-left"),formCard=el("section",undefined,"rl-card"),saved=el("section",undefined,"rl-card"),preview=el("section",undefined,"rl-card rl-preview");
  layout.append(left,preview);left.append(formCard,saved);root.append(layout);
  formCard.append(el("h3","Add resource"));
- const form=el("form",undefined,"rl-form"),subject=el("select"),kind=el("select"),title=el("input"),url=el("input");
+ const form=el("form",undefined,"rl-form"),subject=el("select"),kind=el("select"),title=el("input"),creator=el("input"),url=el("input");
  subject.required=true;subject.add(new Option("Choose a course",""));courses.forEach(c=>subject.add(new Option(c.title,c.title)));
  subject.value="Spring Boot";
- kind.add(new Option("YouTube video","Videos"));kind.add(new Option("Website link","Links"));
- title.required=true;title.maxLength=120;title.placeholder="Resource title";
+ kind.add(new Option("YouTube video","Videos"));kind.add(new Option("Website link","Links"));kind.add(new Option("Instagram channel","Instagram"));
+ title.required=true;title.maxLength=120;title.placeholder="Resource title";creator.maxLength=100;creator.placeholder="Person or channel name (optional)";
  url.type="url";url.required=true;url.placeholder="https://www.youtube.com/watch?v=…";
- kind.onchange=()=>{url.placeholder=kind.value==="Videos"?"https://www.youtube.com/watch?v=…":"https://example.com"};
- for(const [label,control] of [["Course",subject],["Resource type",kind],["Title",title],["URL",url]]){
+ kind.onchange=()=>{url.placeholder=kind.value==="Videos"?"https://www.youtube.com/watch?v=…":kind.value==="Instagram"?"https://www.instagram.com/username/":"https://example.com"};
+ for(const [label,control] of [["Course",subject],["Resource type",kind],["Person name",creator],["Resource title",title],["URL",url]]){
   const l=el("label",undefined,"rl-field");l.append(el("span",label),control);form.append(l)
  }
  const save=el("button","Save link","rl-save");save.type="submit";form.append(save);formCard.append(form);
@@ -90,7 +106,7 @@ function createPanel(){
  const select=el("select",undefined,"rl-preview-course");select.setAttribute("aria-label","Preview course");
  courses.forEach(c=>select.add(new Option(c.title,c.title)));select.value="Spring Boot";
  const tabs=el("div",undefined,"rl-tabs");tabs.setAttribute("aria-label","Course content");
- for(const name of ["Overview","Videos","Links"]){
+ for(const name of ["Overview","Videos","Links","Instagram"]){
   const b=button(name,()=>{previewTab=name;fillPreview(root)});b.className="rl-tab";b.dataset.tab=name;tabs.append(b)
  }
  const previewBody=el("div",undefined,"rl-preview-body");preview.append(el("h3","Course content"),select,tabs,previewBody);
@@ -98,21 +114,21 @@ function createPanel(){
  subject.onchange=()=>{if(subject.value){if(![...select.options].some(o=>o.value===subject.value))select.add(new Option(subject.value,subject.value));select.value=subject.value;fillPreview(root)}};
  saved.append(el("h3","Saved course links"));
  const filters=el("div",undefined,"rl-filters");
- for(const [name,value] of [["All","All"],["Videos","Videos"],["Websites","Links"]]){
+ for(const [name,value] of [["All","All"],["Videos","Videos"],["Websites","Links"],["Instagram","Instagram"]]){
   const b=button(name,()=>{filter=value;fillSaved(root)});b.className="rl-filter";b.dataset.filter=value;filters.append(b)
  }
  saved.append(filters,el("div",undefined,"rl-saved-list"));
  form.onsubmit=async e=>{
-  e.preventDefault();const href=kind.value==="Videos"?videoUrl(url.value):safeUrl(url.value);
-  if(!href||!title.value.trim()||!subject.value){status.textContent=kind.value==="Videos"?"Enter a valid YouTube video URL, course and title.":"Enter a valid HTTPS URL, course and title.";return}
+  e.preventDefault();const href=kind.value==="Videos"?videoUrl(url.value):kind.value==="Instagram"?instagramUrl(url.value):safeUrl(url.value);
+  if(!href||!title.value.trim()||!subject.value){status.textContent=kind.value==="Videos"?"Enter a valid YouTube video URL, course and title.":kind.value==="Instagram"?"Enter a valid Instagram profile URL, course and title.":"Enter a valid HTTPS URL, course and title.";return}
   if(!db){status.textContent="Supabase is unavailable.";return}
   save.disabled=true;status.textContent="Saving…";
   try{
    const {error:authError,data:auth}=await db.auth.getUser();if(authError||!auth.user)throw Error("Sign in again to save links.");
-   const {error}=await db.from("course_resource_links").insert({title:title.value.trim(),subject:subject.value,category:kind.value,url:href,owner_shared:true}).select("id").single();
+   const {error}=await db.from("course_resource_links").insert({title:title.value.trim(),subject:subject.value,category:kind.value,url:href,creator_name:creator.value.trim()||null,owner_shared:true}).select("id").single();
    if(error)throw error;
    select.value=subject.value;previewTab=kind.value;filter="All";
-   title.value="";url.value="";status.textContent="Link saved to course content.";await load(root);
+   title.value="";creator.value="";url.value="";status.textContent="Link saved to course content.";await load(root);
   }catch(err){status.textContent=err.message||"Could not save link."}finally{save.disabled=false}
  };
  fillPreview(root);
@@ -152,9 +168,20 @@ const style=el("style");style.textContent=`
 .resource-workspace .rl-filter{background:#fff;color:var(--rl-muted);border:1px solid var(--rl-line);border-radius:20px;padding:.3rem .7rem;font-size:.78rem}
 .resource-workspace .rl-filter[aria-pressed=true]{background:#d9f4ee;color:#075e55;border-color:#9bd9cf}
 .rl-saved-list,.rl-preview-body{display:grid;gap:.6rem;margin-top:.85rem}
-.rl-saved-item small{display:block;margin:.2rem .3rem}
+.rl-saved-item > small{display:block;margin:.2rem .3rem}
+.rl-saved-line{display:flex;align-items:center;gap:.3rem}
+.rl-saved-line > .rl-resource{flex:1}
+.rl-more{position:relative;flex:none}
+.rl-more summary{cursor:pointer;list-style:none;padding:.35rem .55rem;border-radius:6px;font-size:1.25rem}
+.rl-more summary::-webkit-details-marker{display:none}
+.rl-more button{position:absolute;right:0;z-index:3;white-space:nowrap;background:white;border:1px solid var(--rl-line);border-radius:6px;padding:.4rem .65rem;color:var(--rl-ink);box-shadow:0 3px 10px #17334d20}
 .resource-workspace .rl-resource{display:flex;align-items:center;gap:.65rem;border:1px solid var(--rl-line);border-radius:9px;padding:.7rem .75rem;background:#fff;text-decoration:none;color:var(--rl-ink);min-width:0}
 .resource-workspace .rl-resource:hover{border-color:var(--rl-teal);background:#f2fbf8}
+.rl-creator{display:block;font-size:.78rem;font-weight:400;color:var(--rl-muted)}
+.rl-icon.rl-instagram{color:#b52679}
+.rl-badge-instagram{background:#f9e1f1;color:#902366}
+.rl-badge-youtube{background:#ffe4e7;color:#a21b2b}
+.rl-badge-website{background:#e1eaff;color:#244e99}
 .rl-resource-title{flex:1;font-weight:650;overflow-wrap:anywhere;min-width:0}
 .rl-icon{width:21px;height:21px;flex:none;color:#234456}.rl-icon.rl-video{color:#d52732}.rl-icon.rl-external{width:17px;height:17px}
 .rl-badge{font-size:.7rem;font-weight:650;color:#075e55;background:#d9f4ee;border-radius:5px;padding:.2rem .4rem;white-space:nowrap}
