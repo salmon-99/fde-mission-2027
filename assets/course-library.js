@@ -90,8 +90,10 @@ export async function library(root,selected){
   if(!list.length)grid.append(el("p","No matching courses."),btn("Clear filters",()=>{group=-1;search.value="";draw()}))
  }
  function open(c){
+  root.dataset.course=c.id;
   catalog.hidden=true;detail.hidden=false;detail.replaceChildren();
   const back=btn("← All courses",()=>{
+   delete root.dataset.course;
    detail.hidden=true;detail.replaceChildren();catalog.hidden=false;draw();
    (grid.querySelector('[data-id="'+c.id+'"]')||search).focus()
   });

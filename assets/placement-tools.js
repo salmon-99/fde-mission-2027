@@ -2016,6 +2016,17 @@ function studentNav(){
   switcher.onclick=window.fdeMenu.toggle;nav.append(switcher);
   document.getElementById("title").textContent=tr(page);
 }
+const refreshKey="fde.refresh.student";
+function refreshDestination(){
+ try{
+  const raw=sessionStorage.getItem(refreshKey);
+  sessionStorage.removeItem(refreshKey);
+  if(!raw||performance.getEntriesByType("navigation")[0]?.type!=="reload")return null;
+  const target=JSON.parse(raw);
+  return pages.includes(target.page)&&Date.now()-target.time<120000?target:null
+ }catch{return null}
+}
+let returnTo=admin?null:refreshDestination();
 function setupShell(){
   const header=document.querySelector(admin?".admin-header":"main header");
   const toolbar=node("div",null,"mission-toolbar");
@@ -2089,7 +2100,25 @@ function setupShell(){
   const signOut=node("button",tr("Sign out"));
   signOut.onclick=()=>document.getElementById(admin?"admin-signout":"fde-global-signout")?.click();
   menu.append(signOut);
-  toolbar.append(welcome,search,choices,language,bell,menu);header.before(toolbar);
+  const refresh=node("button","↻ "+tr("Refresh"),"mission-refresh");
+  refresh.type="button";refresh.title="Reload this page";refresh.setAttribute("aria-label",tr("Refresh"));
+  const edits=new WeakSet();
+  document.addEventListener("input",event=>{
+    if(event.target.matches("textarea, input:not([type=search]):not([type=checkbox]):not([type=radio]), [contenteditable=true]"))edits.add(event.target)
+  });
+  refresh.onclick=()=>{
+    const fields=document.querySelectorAll("main textarea,main input,main [contenteditable=true]");
+    const timer=document.querySelector('main [role="timer"]');
+    if((timer||Array.from(fields).some(f=>edits.has(f)))&&!confirm("Refresh this page? Unsaved edits may be lost and timed activities may continue."))return;
+    if(!admin&&account){
+      const course=document.getElementById("learning-library")?.dataset.course;
+      try{sessionStorage.setItem(refreshKey,JSON.stringify({account,page,course,time:Date.now()}))}catch{}
+    }
+    refresh.disabled=true;
+    location.reload();
+  };
+  window.addEventListener("pageshow",()=>{refresh.disabled=false});
+  toolbar.append(welcome,search,choices,language,refresh,bell,menu);header.before(toolbar);
   document.addEventListener("click",event=>{if(!menu.contains(event.target))menu.open=false;});
   async function update(){
     const uid=account;
@@ -2269,7 +2298,11 @@ if(db)db.auth.onAuthStateChange((_event,session)=>{
     stopWatch?.();stopMaintenance?.();stopGuard?.();stopFocus?.();hiddenModules=[];account=id;window.fdeAI?.setUser(id);setTimeout(()=>{
      if(account!==id)return;
      window.dispatchEvent(new Event("fde-learning-session"));
-     if(id&&!admin&&location.hash==="#notifications"&&pages.includes("Notification Center")){
+     const destination=returnTo;returnTo=null;
+     if(id&&!admin&&destination?.account===id){
+       if(destination.page==="Courses"&&typeof destination.course==="string")window.fdeOpenCourse=destination.course;
+       navigate(destination.page)
+     }else if(id&&!admin&&location.hash==="#notifications"&&pages.includes("Notification Center")){
        history.replaceState(null,"",location.pathname+location.search);
        navigate("Notification Center")
      }else mount();
