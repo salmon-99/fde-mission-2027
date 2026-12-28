@@ -1978,7 +1978,7 @@ function studentNav(){
       for(const other of nav.querySelectorAll(".fde-section[open]"))if(other!==section)other.open=false;
     };
     const dividers=name==="Interview"?{"Interview prep":"Preparation","Mock Interview Booking":"Mock interviews","Interview Recorder":"Review"}:
-     name==="Placement"?{"Placement Readiness":"Preparation","Placement Drives":"Drives and exams","Internships":"Jobs and offers","Placement Trends":"Reports","Job applications":"More placement tools"}:{};
+     name==="Placement"?{"Placement Readiness":"Preparation","Placement Drives":"Drives and exams","Internships":"Jobs and offers"}:{};
     for(const title of members){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
       const button=node("button",tr(title),page===title?"active":"");

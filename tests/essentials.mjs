@@ -29,3 +29,4 @@ for(const route of pages.filter(x=>x.includes("Interview")))assert(groups.get("I
 for(const route of ["Placement Drives","Placement Calendar","Placement Readiness","Placement Coach","Internships","Offer Tracker"])assert(groups.get("Placement").includes(route),route);
 for(const [,route] of simple.shortcuts)assert(simple.visible(route));
 assert.deepEqual(Array.from(groups.get("Attendance")),["Attendance","Attendance Calendar"]);
+for(const route of ["Placement Readiness Estimate", "AI Placement Prediction", "Placement Trends", "Placement Insights", "Placement Journey"])assert(!simple.visible(route),route);
