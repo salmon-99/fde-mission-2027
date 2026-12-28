@@ -1,4 +1,4 @@
-import {materialForm} from "./course-resources.js?v=student1";
+import {materialForm} from "./course-resources.js?v=instagram3";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const conf=window.FDE_SUPABASE||{};
 const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(conf.url||"")&&!!conf.publishableKey&&!String(conf.publishableKey).includes("REPLACE_WITH");
