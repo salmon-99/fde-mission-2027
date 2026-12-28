@@ -1,3 +1,4 @@
+import {addLearningLinks} from "./course-learning-links.js";
 import {courses} from "./course-catalog.js";
 const groups=["Channels","Notebooks","PDFs","Videos","Links"];
 const aliases={js:["js","java script"],ts:["ts","type script"],react:["react","reactjs"],next:["nextjs"],spring:["spring"],rest:["rest api","restful api"],jpa:["jpa"],postgres:["postgres"],ai:["ai"],ml:["ml"],dl:["dl"],nn:["neural network"],llm:["llm","llms","large language model"],cv:["cv"]};
@@ -156,6 +157,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
   if(writing)panes.Notebooks.append(writing);
   if(reference)panes.PDFs.append(reference)
  }
+ addLearningLinks(panes,c,anchor);
  const shared={};
  for(const name of groups){
   shared[name]=node("div");panes[name].append(shared[name]);
