@@ -398,8 +398,8 @@ export async function launchShell(db,uid,admin,tr,navigate){
  if(!admin&&navigate){
   document.getElementById("launch-mobile")?.remove();
   const nav=document.createElement("nav");nav.id="launch-mobile";
-  const links=JSON.parse(localStorage.getItem("fde.pulse."+uid+".mobile")||"null")||Object.keys(mobile).slice(0,4);
-  for(const [dest,title] of [["Dashboard","Home"],...links.filter(n=>Object.hasOwn(mobile,n)).map(n=>[n,mobile[n]])]){
+  const links=window.fdeMenu.compact?["Courses","Daily Practice","Placement Drives","Notification Center"]:JSON.parse(localStorage.getItem("fde.pulse."+uid+".mobile")||"null")||Object.keys(mobile).slice(0,4);
+  for(const [dest,title] of [["Dashboard","Home"],...links.map(n=>[n,({"Courses":"Courses","Daily Practice":"Practice","Placement Drives":"Jobs"})[n]||mobile[n]]).filter(([,label])=>label)]){
    const b=document.createElement("button");b.textContent=tr(title);b.onclick=()=>navigate(dest);nav.append(b);
   }
   document.body.append(nav);

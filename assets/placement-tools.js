@@ -1289,17 +1289,17 @@ function dashboardLayout(){
   const view=document.getElementById("view");
   if(!view||page!=="Dashboard"||view.querySelector("#quick-access"))return;
   const widgets=Array.from(view.children).slice(0,widgetNames.length);
-  const config=state.dashboardLayout||{};
+  const config=simple?(state.simpleDashboardLayout||{}):(state.dashboardLayout||{});
   const order=[...new Set([...(config.order||[]),...widgetNames])].filter(name=>widgetNames.includes(name));
   const hidden=new Set(config.hidden||[]);
-  const links=new Set((config.links||["Learning Hub","Daily Practice","Placement Calendar","Notification Center"]).filter(name=>pages.includes(name)));
+  const links=new Set((config.links||(simple?["Courses","DSA tracker","Resume Builder","Placement Drives"]:["Learning Hub","Daily Practice","Placement Calendar","Notification Center"])).filter(name=>pages.includes(name)&&visiblePage(name)));
   const bar=node("section",null,"card placement-tools");bar.id="quick-access";
   const buttons=node("div",null,"tool-row");
   const edit=node("details");edit.append(node("summary",tr("Customize dashboard")));
   const controls=node("div");
-  const shortcut=field(edit,"Add quick link","select",pages.filter(name=>name!=="Dashboard"));
+  const shortcut=field(edit,"Add quick link","select",pages.filter(name=>name!=="Dashboard"&&visiblePage(name)));
   function persist(){
-    state.dashboardLayout={order,hidden:[...hidden],links:[...links]};save();
+    state[simple?"simpleDashboardLayout":"dashboardLayout"]={order,hidden:[...hidden],links:[...links]};save();
   }
   function draw(){
     controls.replaceChildren();buttons.replaceChildren();
@@ -1330,7 +1330,7 @@ function dashboardLayout(){
     }
     for(const name of links)controls.append(action("Remove "+name,()=>{links.delete(name);persist();draw();}));
   }
-  edit.append(action("Add shortcut",()=>{links.add(shortcut.value);persist();draw();}),controls,action("Restore defaults",()=>{state.dashboardLayout={};save();render();}));
+  edit.append(action("Add shortcut",()=>{links.add(shortcut.value);persist();draw();}),controls,action("Restore defaults",()=>{state[simple?"simpleDashboardLayout":"dashboardLayout"]={};save();render();}));
   bar.append(buttons,edit);view.prepend(bar);draw();
   dashboardExtras(view);
 }
@@ -1753,6 +1753,7 @@ function backupPanel(root){
   }));
 }
 async function dashboardExtras(root){
+  if(simple)return;
   const owner=account;
   if(owner){
     const overview=node("section",null,"card production-home");
@@ -1951,7 +1952,9 @@ const studioPages=["Practice Studio","Coding Studio","Growth Plan"];
 const pulsePages=["Interview Panel", "Tournament Arena", "Learning Network", "Drive Rooms", "My Workspace"];
 const paths=['Placement Roadmap', 'AI Resume Studio', 'Opportunity Finder', 'Study Challenges'];
 const studentExtras=["AI Placement Prediction","Daily Planner","Performance Comparison"];
-const categories=[
+const simple=window.fdeMenu.compact;
+const visiblePage=name=>window.fdeMenu.visible(name)&&!hiddenModules.includes(name);
+const categories=simple?window.fdeMenu.groups.map(([name,items])=>[name,{test:key=>items.includes(key)}]):[
  ["Placement tools",new RegExp("^("+paths.join("|")+")$")],
  ["My progress",new RegExp("^("+studentExtras.join("|")+")$")],
  ["Study time",new RegExp("^("+focusPages.join("|")+")$")],
@@ -1977,17 +1980,17 @@ const categories=[
 function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map();
-  for(const name of pages){
-    if(hiddenModules.includes(name))continue;
+  for(const name of (simple?window.fdeMenu.names:pages)){
+    if(!pages.includes(name)||!visiblePage(name))continue;
     const category=categories.find(([,pattern])=>pattern.test(name))[0];
     if(!groups.has(category))groups.set(category,[]);
     groups.get(category).push(name);
   }
   nav.replaceChildren();
   const favorites=state.favouritePages||=[];
-  const saved=node("details");saved.open=true;
+  const saved=node("details");saved.open=!simple||favorites.some(visiblePage);
   saved.append(node("summary","★ Favourites"));
-  for(const name of favorites.filter(name=>pages.includes(name)&&!hiddenModules.includes(name))){
+  for(const name of favorites.filter(name=>pages.includes(name)&&visiblePage(name))){
     const link=node("button",tr(name));link.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name);};
     saved.append(link);
   }
@@ -1996,8 +1999,8 @@ function studentNav(){
     state.favouritePages=favorites.includes(page)?favorites.filter(name=>name!==page):[...favorites,page];
     save();studentNav();toast("Favourites updated");
   };
-  saved.append(pin);nav.append(saved);
-  const first=localStorage.getItem("fde.pulse."+account+".first");
+  if(visiblePage(page))saved.append(pin);if(!simple||favorites.some(visiblePage))nav.append(saved);
+  const first=simple?null:localStorage.getItem("fde.pulse."+account+".first");
   for(const [name] of [...categories].sort(([a],[b])=>Number(b===first)-Number(a===first))){
     const section=node("details");
     const members=groups.get(name)||[];
@@ -2007,10 +2010,14 @@ function studentNav(){
     for(const title of members){
       const button=node("button",tr(title),page===title?"active":"");
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
+      if(title===page)button.setAttribute("aria-current","page");
       section.append(button);
     }
     nav.append(section);
   }
+  if(simple&&!favorites.some(visiblePage)&&visiblePage(page))nav.append(pin);
+  const switcher=node("button",simple?"Show all tools":"Use simple menu","fde-mode");
+  switcher.onclick=window.fdeMenu.toggle;nav.append(switcher);
   document.getElementById("title").textContent=tr(page);
 }
 function setupShell(){
@@ -2047,11 +2054,11 @@ function setupShell(){
     const close=node("button","×","mission-close");close.setAttribute("aria-label","Close navigation");close.onclick=()=>document.body.classList.remove("drawer-visible");
     document.querySelector("aside").prepend(close);
     toolbar.append(toggle);
-    for(const name of pages)choices.append(new Option(name,tr(name)));
+    for(const name of pages.filter(visiblePage))choices.append(new Option(name,tr(name)));
     function findPage(){
       const value=search.value.trim().toLowerCase();
       if(!value)return;
-      const match=pages.find(p=>[p,tr(p)].some(n=>n.toLowerCase()===value));
+      const match=pages.filter(visiblePage).find(p=>[p,tr(p)].some(n=>n.toLowerCase()===value));
       navigate(match||"Advanced Search");
       if(!match){
         const field=document.querySelector("#placement-tools input[type=search]");
@@ -2060,9 +2067,9 @@ function setupShell(){
       search.value="";
     }
     search.onkeydown=e=>{if(e.key==="Enter")findPage();};
-    search.onchange=()=>{if(pages.some(p=>tr(p)===search.value))findPage();};
+    search.onchange=()=>{if(pages.some(p=>visiblePage(p)&&tr(p)===search.value))findPage();};
     bell.onclick=()=>navigate("Notification Center");
-    for(const name of ["Student Profile","Student ID Card","Account Security","Appearance","Settings"]){
+    for(const name of ["Student Profile","Student ID Card","Account Security","Appearance","Settings"].filter(visiblePage)){
       const button=node("button",tr(name));button.onclick=()=>{menu.open=false;navigate(name);};menu.append(button);
     }
     studentNav();
@@ -2199,8 +2206,11 @@ function mount(){
   if(admin){
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
     root.append(node("p","Drag a heading or focus it and press Alt + Up or Down to reorder."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
+    const switcher=node("button",simple?"Show all admin tools":"Use simple admin menu","fde-mode");
+    switcher.onclick=window.fdeMenu.toggle;root.prepend(switcher);
     const addPanels=entries=>{
     for(const [title,renderPanel] of entries){
+      if(simple&&renderPanel!==systemHealth&&!window.fdeMenu.panels.has(title))continue;
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
@@ -2242,7 +2252,7 @@ function mount(){
       }
     };
     restoreOrder();
-    if(account)Promise.allSettled([loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio(),loadBoost()]).then(results=>{
+    if(account)Promise.allSettled(simple?[loadCenter(),loadStudio()]:[loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio(),loadBoost()]).then(results=>{
       if(!panels.isConnected||options.account!==account)return;
       for(const result of results){
        if(result.status==="fulfilled")addPanels(result.value.panels);

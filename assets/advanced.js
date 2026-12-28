@@ -44,10 +44,10 @@
     document.body.appendChild(dialog);
     const input=dialog.querySelector('#fde-query'),results=dialog.querySelector('#fde-results');
     const catalog=[
-      ...pages.map((p,i)=>({label:p,detail:'Page',index:i})),
-      ...Object.keys(data.groups).map(group=>({label:group,detail:'Syllabus subject',index:pages.indexOf('Complete syllabus')})),
+      ...pages.map((p,i)=>({label:p,detail:'Page',index:i})).filter(item=>window.fdeMenu.visible(item.label)),
+      ...Object.keys(data.groups).map(group=>({label:group,detail:'Syllabus subject',index:pages.indexOf(window.fdeMenu.compact?'Courses':'Complete syllabus')})),
       ...((typeof courseData!=='undefined')?courseData.map(c=>({label:c.name,detail:'Course',index:pages.indexOf('Courses')})):[]),
-      ...((typeof resumeProjects!=='undefined')?resumeProjects.map(p=>({label:p.name,detail:'Resume project',index:pages.indexOf('Doing Projects')})):[])
+      ...((!window.fdeMenu.compact&&typeof resumeProjects!=='undefined')?resumeProjects.map(p=>({label:p.name,detail:'Resume project',index:pages.indexOf('Doing Projects')})):[])
     ];
     let matches=[],selected=0;
     function choose(i){const item=matches[i];if(item){closePalette();goTo(item.index);if(item.detail==='Syllabus subject'){setTimeout(()=>{const ds=[...document.querySelectorAll('summary')];const found=ds.find(x=>x.textContent.toLowerCase().includes(item.label.toLowerCase()));if(found){found.parentElement.open=true;found.scrollIntoView({behavior:'smooth',block:'center'})}},50)}}}
@@ -73,11 +73,12 @@
   function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   document.getElementById('fde-find')?.addEventListener('click',openPalette);
   document.addEventListener('keydown',e=>{
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}
+    if(!document.querySelector('.mission-toolbar')&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}
     if(e.key==='Escape'){closePalette();closeMenu()}
   });
   function enhanceNav(){
-    nav?.querySelectorAll('button').forEach((btn,i)=>{
+    nav?.querySelectorAll('button[data-page-index]').forEach(btn=>{
+      const i=Number(btn.dataset.pageIndex);
       if(!btn.querySelector('.nav-glyph'))btn.innerHTML='<span class="nav-glyph" aria-hidden="true">'+(icons[pages[i]]||'•')+'</span><span>'+escapeHTML(pages[i])+'</span>';
       btn.setAttribute('aria-current',pages[i]===page?'page':'false');
       btn.onclick=()=>goTo(i);
@@ -132,7 +133,7 @@
   }
   function enhance(){
     enhanceNav();
-    if(page==='Dashboard')summaryBar();
+    if(page==='Dashboard'){if(!window.fdeMenu.compact)summaryBar();}
     else pageToolbar();
     repairCoursePdfLinks();
     document.title=page+' | FDE Mission 2027';

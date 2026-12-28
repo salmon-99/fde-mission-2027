@@ -183,3 +183,27 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .fde-compiler-links a:last-child,.study-module .fde-compiler-links a:last-child{color:#114e8a;background:#e0eefa}
 .fde-compiler-links a:hover{text-decoration:underline}
 @media print{.fde-compiler-links{display:none}}
+
+/* Keep the essential menu readable on narrow screens and in both themes. */
+@media screen{
+ .fde-simple #nav details{border-bottom:1px solid #ffffff1c!important}
+ .fde-simple #nav details summary{letter-spacing:.02em;padding:11px 10px;color:#f3f8ff}
+ .fde-simple #nav details button{border-radius:8px;margin:2px 0;min-height:40px}
+ .fde-simple #nav details button:hover{background:#ffffff17}
+ .fde-simple #nav details button.active{background:#126957}
+ #nav .fde-mode{margin:16px 0 8px;border:1px solid #78aca9;color:#b3f5e7;border-radius:10px;padding:11px;text-align:center}
+ .fde-mode:focus-visible,#nav summary:focus-visible,#nav button:focus-visible{outline:2px solid #64e4cc;outline-offset:2px}
+ .fde-simple body:has(.mission-toolbar) :is(#fde-menu,#fde-find,#fde-find-page,.aside-footer){display:none!important}
+ .fde-simple .mission-toolbar input[type=search]{max-width:100%}
+ .fde-simple .mission-toolbar>strong{overflow-wrap:anywhere}
+ @media(max-width:900px){
+  .fde-simple #nav details button{min-height:44px}
+  .fde-simple body>aside{overflow-y:auto;max-height:100dvh;padding-bottom:84px}
+  .fde-simple #launch-mobile button{font-size:12px;min-width:0;white-space:normal}
+ }
+}
+/* The shell controls visibility instead of the legacy slide-out menu. */
+@media screen{
+ body:has(.mission-toolbar)>aside{transform:none}
+ body.drawer-visible>aside{transform:translateX(0)}
+}
