@@ -1,9 +1,9 @@
 // Presentation only. Page indices, access policies and stored student records stay unchanged.
 (()=>{
  const groups=[
-  ["Home",["Dashboard","My Performance","Notification Center"]],
+  ["Home",["Dashboard","My Performance","Notification Center","Daily planner"]],
   ["Interview",["Interview prep","Interview Questions","Company Questions","Interview Experiences","Mock Interview Booking","AI Interview Simulator","Voice Interview","Interview Panel","AI Interview Room","Advanced Interview Practice","Interview Recorder","AI Interview Coach","Interview Reports"]],
-  ["Roadmap",["Placement Roadmap","Company Roadmap","Career Roadmap","Learning Roadmap","22-week roadmap","Daily planner"]],
+  ["Roadmap",["Placement Roadmap"]],
   ["Courses",["Courses","Study Materials","Certificates"]],
   ["Attendance",["Attendance","Attendance Calendar"]],
   ["Placement",["Placement Readiness","AI Analyzer","Placement Coach","Mock Placement Drive","Company Prep","Placement Drives","Placement Calendar","Campus Registration","Campus Exams","Drive Rooms","Internships","Opportunity Finder","Application Tracker","Offer Tracker"]],
