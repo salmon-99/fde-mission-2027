@@ -1,96 +1,142 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const cfg=window.FDE_SUPABASE||{};
-const api=cfg.url && cfg.publishableKey ? createClient(cfg.url,cfg.publishableKey) : null;
-let month="", selected="", users=[], request=0, activeRoot=null;
-const istDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const currentMonth=()=>{const parts=new Intl.DateTimeFormat("en",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).formatToParts(new Date());return parts.find(p=>p.type==="year").value+"-"+parts.find(p=>p.type==="month").value};
-const time=s=>s?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(s)):"—";
-function element(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+const api=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
+const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"});
+function today(){const p=parts.formatToParts(new Date());const get=t=>p.find(x=>x.type===t).value;return get("year")+"-"+get("month")+"-"+get("day")}
+const utc=s=>new Date(s+"T12:00:00Z");
+const iso=d=>d.toISOString().slice(0,10);
+const dateLabel=s=>new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(utc(s));
+const clock=s=>s?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}).format(new Date(s)):"Not recorded";
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function button(text,fn,cls){const n=el("button",text,cls);n.type="button";n.onclick=fn;return n}
+let root=null,month=today().slice(0,7),day=today(),tab="Day view",account="",me="",records=[],sessions=[],users=[],admin=false,seq=0,error="",busy=false;
 function mount(){
- const title=document.getElementById("title")?.textContent;
- const view=document.getElementById("view");
- if(!view||!document.documentElement.classList.contains("fde-authenticated")||!["Attendance","Attendance Calendar"].includes(title)){activeRoot=null;request++;return}
+ const title=document.getElementById("title")?.textContent,view=document.getElementById("view");
+ if(!view||!document.documentElement.classList.contains("fde-authenticated")||!["Attendance","Attendance Calendar"].includes(title)){root=null;seq++;return}
  if(view.querySelector("#fde-attendance-panel"))return;
- activeRoot=element("section",undefined,"card fde-attendance-panel");activeRoot.id="fde-attendance-panel";
- view.replaceChildren(activeRoot);month=month||currentMonth();selected="";users=[];load(activeRoot);
+ root=el("section",undefined,"fde-attendance-panel");root.id="fde-attendance-panel";
+ view.replaceChildren(root);month=today().slice(0,7);day=today();tab="Day view";account="";records=[];sessions=[];users=[];admin=false;
+ fetchMonth();
 }
-async function load(root){
- const id=++request;
- root.replaceChildren(element("h2","Daily attendance"));
- const controls=element("div",undefined,"fde-attendance-controls");
- const label=element("label","Month ");const input=element("input");input.type="month";input.value=month;input.max=currentMonth();label.append(input);controls.append(label);
- input.onchange=()=>{if(input.value&&input.value<=currentMonth()){month=input.value;load(root)}};
- const result=element("div");result.setAttribute("aria-live","polite");
- root.append(controls,result);result.textContent="Loading attendance…";
- if(!api){result.textContent="Configure Supabase to view attendance.";return}
+async function fetchMonth(){
+ const target=root,id=++seq;busy=true;error="";records=[];sessions=[];paint();
+ if(!api){error="Supabase is not configured.";busy=false;paint();return}
  try{
   const access=await api.rpc("get_my_account_access");if(access.error)throw access.error;
-  const admin=(Array.isArray(access.data)?access.data[0]:access.data)?.is_admin===true;
-  if(id!==request||!root.isConnected)return;
-  if(admin){
-   const list=await api.rpc("admin_list_users");if(list.error)throw list.error;
-   if(id!==request||!root.isConnected)return;
-   users=list.data||[];
-   const who=element("label","Account ");const select=element("select");
-   select.append(new Option("My attendance",""));
-   users.forEach(u=>select.append(new Option(u.user_email,u.user_id)));
-   select.value=selected;who.append(select);controls.append(who);
-   select.onchange=()=>{selected=select.value;load(root)};
-  }
-  const {data,error}=await api.rpc("fde_attendance_month",{p_month:month+"-01",p_user_id:selected||null});
-  if(error)throw error;
-  if(id!==request||!root.isConnected)return;
-  const rows=data||[];result.replaceChildren();
-  const summary=element("section",undefined,"fde-attendance-summary");
-  summary.setAttribute("aria-label","Monthly attendance summary");
-  const counts={};
-  ["Present","Absent","Pending"].forEach(status=>{
-   counts[status]=rows.filter(r=>String(r.status).trim().toLowerCase()===status.toLowerCase());
-   const card=element("div",undefined,"fde-attendance-stat fde-stat-"+status.toLowerCase());
-   card.append(element("span",status),element("strong",String(counts[status].length)));
-   summary.append(card);
-  });
-  result.append(summary);
-  if(counts.Absent.length){
-   const absent=element("div",undefined,"fde-absent-dates");
-   absent.append(element("strong","Absent dates"));
-   const dates=element("p",counts.Absent.map(r=>r.attendance_date).join(", "));
-   absent.append(dates);result.append(absent);
-  }else{
-   result.append(element("p","Absent dates: None","fde-absent-dates"));
-  }
-  const note=element("p","A day is present after a sign-in. Past days without a recorded sign-in are absent. Today remains pending until sign-in or midnight (IST). Earlier records may be incomplete.","muted");result.append(note);
-  if(!rows.length){result.append(element("p","No attendance dates for this month."));return}
-  const wrap=element("div",undefined,"fde-attendance-table");const table=element("table");const head=element("thead");const tr=element("tr");
-  ["Date","Status","First sign-in","Last sign-in"].forEach(t=>tr.append(element("th",t)));head.append(tr);table.append(head);
-  const body=element("tbody");
-  rows.forEach(r=>{const row=element("tr");row.append(element("td",r.attendance_date));const cell=element("td");cell.append(element("span",r.status,"fde-attendance-"+r.status.toLowerCase()));row.append(cell,element("td",time(r.first_sign_in)),element("td",time(r.last_sign_in)));body.append(row)});
-  table.append(body);wrap.append(table);result.append(wrap);
- }catch(e){if(id===request&&root.isConnected){result.replaceChildren(element("p","Unable to load attendance. Check that supabase/attendance.sql has been run."));const retry=element("button","Retry");retry.onclick=()=>load(root);result.append(retry)}}
+  if(id!==seq||target!==root||!target?.isConnected)return;
+  admin=(Array.isArray(access.data)?access.data[0]:access.data)?.is_admin===true;
+  if(admin){const list=await api.rpc("admin_list_users");if(list.error)throw list.error;users=list.data||[]}
+  const result=await api.rpc("fde_attendance_month",{p_month:month+"-01",p_user_id:account||null});if(result.error)throw result.error;
+  if(id!==seq||target!==root||!target?.isConnected)return;
+  records=result.data||[];busy=false;paint();
+  if(tab==="Day view")await fetchDay();
+ }catch(e){if(id===seq&&target===root){busy=false;error="Unable to load attendance. Check the attendance database setup and sign-in.";paint()}}
 }
-const observer=new MutationObserver(()=>mount());
-observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
-mount();
-
-const style=document.createElement("style");
-style.textContent=`
-.fde-attendance-controls{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}
-.fde-attendance-controls label{display:grid;gap:.35rem}
-.fde-attendance-table{overflow-x:auto}
-.fde-attendance-table table{width:100%;border-collapse:collapse}
-.fde-attendance-table th,.fde-attendance-table td{text-align:left;padding:.7rem;border-bottom:1px solid #94a3b855;white-space:nowrap}
-.fde-attendance-present,.fde-attendance-absent,.fde-attendance-pending{display:inline-block;padding:.22rem .65rem;border-radius:1rem;font-weight:600}
-.fde-attendance-present{background:#dcfce7;color:#166534}
-.fde-attendance-absent{background:#fee2e2;color:#991b1b}
-.fde-attendance-pending{background:#fef3c7;color:#92400e}
-.fde-attendance-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.75rem;margin:1rem 0}
-.fde-attendance-stat{display:grid;gap:.25rem;padding:1rem;border:1px solid;border-radius:12px}
-.fde-attendance-stat strong{font-size:1.8rem;line-height:1.2}
-.fde-stat-present{background:#dcfce7;color:#166534}
-.fde-stat-absent,.fde-absent-dates{background:#fee2e2;color:#991b1b}
-.fde-stat-pending{background:#fef3c7;color:#92400e}
-.fde-absent-dates{padding:.75rem 1rem;border-radius:10px;margin:.75rem 0}
-.fde-absent-dates p{margin:.35rem 0 0}
+async function fetchDay(){
+ const target=root,id=++seq;busy=true;error="";sessions=[];paint();
+ const result=await api.rpc("fde_attendance_sessions",{p_date:day,p_user_id:account||null});
+ if(id!==seq||target!==root||!target?.isConnected)return;
+ busy=false;if(result.error)error="Unable to load login sessions. Check the attendance sessions migration.";else sessions=result.data||[];paint();
+}
+function changeMonth(delta){
+ const d=utc(month+"-01");d.setUTCMonth(d.getUTCMonth()+delta);
+ const next=iso(d).slice(0,7);if(next>today().slice(0,7))return;
+ month=next;day=next===today().slice(0,7)?today():next+"-01";fetchMonth();
+}
+function pickDay(s){if(s>today())return;day=s;tab="Day view";fetchDay()}
+function paint(){
+ if(!root?.isConnected)return;
+ root.replaceChildren();
+ const actions=el("div",undefined,"fa-actions");
+ actions.append(button("← Dashboard",()=>{location.href=location.pathname}),button("Print current page",()=>window.print()));
+ if(admin){const label=el("label","Account ");const select=el("select");select.append(new Option("My attendance",""));users.forEach(u=>select.append(new Option(u.user_email,u.user_id)));select.value=account;select.onchange=()=>{account=select.value;fetchMonth()};label.append(select);actions.append(label)}
+ root.append(actions);
+ const layout=el("div",undefined,"fa-layout"),cal=el("section",undefined,"fa-card fa-calendar"),main=el("section",undefined,"fa-card fa-main");
+ layout.append(cal,main);root.append(layout);
+ const monthName=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",month:"long",year:"numeric"}).format(utc(month+"-01"));
+ const nav=el("div",undefined,"fa-month-nav");
+ const prev=button("‹",()=>changeMonth(-1));prev.setAttribute("aria-label","Previous month");
+ const next=button("›",()=>changeMonth(1));next.setAttribute("aria-label","Next month");next.disabled=month>=today().slice(0,7);
+ nav.append(prev,el("strong",monthName),button("Today",()=>{day=today();month=day.slice(0,7);tab="Day view";fetchMonth()}),next);cal.append(nav);
+ const grid=el("div",undefined,"fa-grid");
+ ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(x=>grid.append(el("span",x,"fa-weekday")));
+ const first=utc(month+"-01"),offset=first.getUTCDay();for(let i=0;i<offset;i++)grid.append(el("span"));
+ const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+ const map=new Map(records.map(r=>[r.attendance_date,r]));
+ for(let i=1;i<=last;i++){
+  const s=month+"-"+String(i).padStart(2,"0"),r=map.get(s);
+  const b=button(String(i),()=>pickDay(s),"fa-day"+(day===s?" selected":""));
+  b.disabled=s>today();b.setAttribute("aria-label",s+" "+(r?.status||"No record"));b.setAttribute("aria-pressed",String(day===s));
+  if(r&&r.status!=="Pending")b.append(el("i",undefined,"fa-dot "+r.status.toLowerCase()));
+  grid.append(b);
+ }
+ cal.append(grid);
+ const legend=el("div",undefined,"fa-legend");["Present","Absent","Pending"].forEach(s=>{const x=el("span");x.append(el("i",undefined,"fa-dot "+s.toLowerCase()),document.createTextNode(s));legend.append(x)});cal.append(legend);
+ const present=records.filter(r=>r.status==="Present").length,absent=records.filter(r=>r.status==="Absent").length,tracked=present+absent;
+ const stats=el("div",undefined,"fa-stats");
+ [[tracked?Math.round(present/tracked*100)+"%":"—","Attendance"],[present,"Present"],[absent,"Absent"]].forEach(([v,l])=>{const x=el("div");x.append(el("strong",String(v)),el("small",l));stats.append(x)});cal.append(stats);
+ let streak=0,best=0;[...records].sort((a,b)=>a.attendance_date.localeCompare(b.attendance_date)).forEach(r=>{if(r.status==="Pending")return;streak=r.status==="Present"?streak+1:0;best=Math.max(best,streak)});
+ cal.append(el("p","Sign-ins · "+present+" / "+tracked+" days"+(tracked?" ("+Math.round(present/tracked*100)+"%)":"")+" · Best streak "+best+" days","fa-foot"));
+ const tabs=el("div",undefined,"fa-tabs");["Day view","Summary","Absences"].forEach(t=>{const b=button(t,()=>{tab=t;if(t==="Day view"&&api&&!error)fetchDay();else paint()},tab===t?"active":"");b.setAttribute("aria-pressed",String(tab===t));tabs.append(b)});main.append(tabs);
+ if(error){main.append(el("p",error,"fa-message"),button("Retry",fetchMonth));return}
+ if(busy){main.append(el("p","Loading attendance…","fa-message"));return}
+ if(tab==="Summary"){
+  main.append(el("h2","Monthly summary"),el("p",monthName+" · India time","fa-muted"));
+  const sum=el("div",undefined,"fa-stats");[["Present",present],["Absent",absent],["Pending",records.filter(r=>r.status==="Pending").length]].forEach(([k,v])=>{const x=el("div");x.append(el("strong",String(v)),el("small",k));sum.append(x)});main.append(sum);return;
+ }
+ if(tab==="Absences"){
+  main.append(el("h2","Absences"),el("p",absent+" absent days · "+monthName,"fa-muted"));
+  const list=records.filter(r=>r.status==="Absent");if(!list.length)main.append(el("p","No absences recorded for this month.","fa-message"));
+  list.forEach(r=>main.append(button(dateLabel(r.attendance_date),()=>pickDay(r.attendance_date),"fa-absence-link")));return;
+ }
+ const status=map.get(day)?.status||"No record";
+ main.append(el("h2",dateLabel(day)),el("p",(day===today()?"Today · ":"")+status+" · India time","fa-muted"));
+ main.append(el("p","No classes recorded for this date.","fa-message"));
+ main.append(el("h3","Login sessions"),el("p",sessions.length+" logins · India time"+(account?"":" · Private remarks"),"fa-muted"));
+ if(!sessions.length)main.append(el("p",status==="Absent"?"Absent — no sign-in recorded.":"No login sessions recorded for this date.","fa-message"));
+ sessions.forEach(s=>{
+  const row=el("div",undefined,"fa-session"),login=el("div"),logout=el("div");
+  login.append(el("small","Login"),el("strong",clock(s.signed_in)));
+  logout.append(el("small","Logout"),el("strong",clock(s.signed_out)));
+  row.append(login,logout);
+  if(!account){const edit=button(s.remark?"Edit remark":"+ Remark",()=>{if(row.querySelector("form"))return;
+   const form=el("form",undefined,"fa-remark"),label=el("label","Private remark"),input=el("textarea");input.maxLength=1000;input.value=s.remark||"";label.append(input);
+   const save=el("button","Save");save.type="submit";const cancel=button("Cancel",()=>form.remove());const msg=el("span");msg.setAttribute("role","status");
+   form.append(label,save,cancel,msg);row.append(form);input.focus();
+   form.onsubmit=async e=>{e.preventDefault();save.disabled=true;const res=await api.rpc("fde_save_attendance_remark",{p_login_event_id:s.login_event_id,p_remark:input.value.trim()});if(res.error){msg.textContent="Could not save. Try again.";save.disabled=false;return}await fetchDay()};
+  });row.append(edit);if(s.remark)row.append(el("p",s.remark,"fa-saved-remark"))}
+  main.append(row);
+ });
+}
+const style=el("style");style.textContent=`
+.fde-attendance-panel{color:#173143;--line:#dbe3e9;--teal:#126d6a;--muted:#596e7d}
+.fde-attendance-panel button,.fde-attendance-panel select,.fde-attendance-panel textarea{font:inherit}
+.fde-attendance-panel button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#fff;color:#155e5b;padding:.55rem .8rem}
+.fde-attendance-panel button:disabled{cursor:default;opacity:.55}
+.fa-actions,.fa-month-nav{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.fa-actions{margin-bottom:1rem}.fa-layout{display:grid;grid-template-columns:minmax(280px, .85fr) minmax(340px,1.4fr);gap:1rem;align-items:start}
+.fa-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:1.15rem;min-width:0;box-shadow:0 4px 16px #193d5010}
+.fa-month-nav strong{flex:1;text-align:center}.fa-month-nav button{padding:.4rem .65rem}
+.fa-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.22rem;margin:1rem 0}
+.fa-weekday{text-align:center;font-size:.75rem;color:var(--muted);padding:.45rem 0}
+.fde-attendance-panel .fa-day{position:relative;min-height:2.7rem;border:0;color:#173143;background:transparent;padding:.3rem}
+.fde-attendance-panel .fa-day.selected{background:var(--teal);color:white;font-weight:700}
+.fa-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d29a24}
+.fa-dot.present{background:#22a379}.fa-dot.absent{background:#e45563}
+.fa-day .fa-dot{position:absolute;bottom:3px;left:calc(50% - 3px)}
+.fa-legend{display:flex;justify-content:center;gap:.8rem;flex-wrap:wrap;font-size:.74rem;color:var(--muted)}
+.fa-legend span{display:flex;align-items:center;gap:.3rem}
+.fa-stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:1rem;padding:1rem 0 .3rem;text-align:center}
+.fa-stats div+div{border-left:1px solid var(--line)}.fa-stats strong,.fa-stats small{display:block}.fa-stats strong{font-size:1.45rem}.fa-stats small,.fa-foot,.fa-muted,.fa-session small{color:var(--muted);font-size:.82rem}
+.fa-foot{text-align:center;margin-bottom:0}.fa-tabs{display:flex;gap:.25rem;background:#eef3f6;border-radius:10px;padding:.25rem;margin-bottom:1.3rem}
+.fa-tabs button{flex:1;border:0;background:transparent;color:#36586a}.fa-tabs button.active{background:#fff;box-shadow:0 1px 4px #183b5020;color:var(--teal)}
+.fa-main h2,.fa-main h3{color:#173143;margin:.65rem 0}.fa-muted{margin:.3rem 0 .8rem}
+.fa-message{background:#f0f4f7;border-radius:9px;padding:.85rem;font-size:.9rem}
+.fa-session{display:grid;grid-template-columns:1fr 1fr auto;gap:.7rem;align-items:center;border-top:1px solid var(--line);padding:.9rem 0}
+.fa-session small,.fa-session strong{display:block}.fa-remark,.fa-saved-remark{grid-column:1/-1}.fa-remark textarea{display:block;width:100%;min-height:4rem;border:1px solid var(--line);border-radius:8px;padding:.5rem;margin:.4rem 0}.fa-remark button{margin-right:.4rem}.fa-saved-remark{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.fa-absence-link{display:block;margin:.45rem 0}
+@media(max-width:760px){.fa-layout{grid-template-columns:1fr}.fa-card{padding:.8rem}}
+@media print{body *{visibility:hidden!important}#fde-attendance-panel,#fde-attendance-panel *{visibility:visible!important}#fde-attendance-panel{position:absolute;left:0;top:0;width:100%}.fa-actions,.fa-tabs,.fa-remark{display:none!important}.fa-layout{display:block}.fa-card{box-shadow:none;margin-bottom:1rem}}
 `;document.head.append(style);
-let lastDay=istDate();
-setInterval(()=>{const day=istDate();if(day!==lastDay){lastDay=day;if(activeRoot?.isConnected){if(month!==currentMonth())month=currentMonth();load(activeRoot)}}},60000);
+new MutationObserver(mount).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});mount();
+setInterval(()=>{if(root?.isConnected&&month===today().slice(0,7)&&day!==today()&&tab==="Day view")return},60000);
