@@ -315,9 +315,12 @@ export async function calendar(root,db,account){
    if(batch.length<500||!rpc.range)return rows
   }
  }
+ function missedLogin(date){
+  return available&&date>=registered&&date<today&&!active.has(date)
+ }
  function signLabel(date){
   if(date<registered||date>today||!available)return "";
-  return active.has(date)?"Signed in":date<today?"No login":"No login yet"
+  return active.has(date)?"Signed in":missedLogin(date)?"Absent · No login":"Login pending"
  }
  let local={};try{local=JSON.parse(localStorage.getItem("fde.focus."+account)||"{}")||{}}catch{}
  const sync=await db.from("study_focus_log").select("study_date,minutes,session_id,topic").eq("student",account).order("study_date",{ascending:false}).limit(1000);
@@ -390,6 +393,7 @@ export async function calendar(root,db,account){
   layout.classList.toggle("at-reporting",!daily);
   personal.hidden=column.hidden=head.hidden=detail.hidden=!daily;
   dashboard.hidden=daily;
+  monthly.querySelector("details")?.toggleAttribute("open",name==="Absent Days");
   if(daily)totals.append(monthly);else right.insertBefore(monthly,dashboard);
   source.hidden=name==="Absent Days";
   report(name==="Absent Days",daily?null:dates[0],dates.at(-1),selfView);
@@ -423,6 +427,11 @@ export async function calendar(root,db,account){
    const attended=dayRows.filter(r=>r.status==="Present").length,missed=dayRows.filter(r=>r.status==="Absent").length;
    const rate=attended+missed?Math.round(attended*100/(attended+missed))+"%":"—";
    metrics(summary,[["person",rate,"Attendance"],["check",failed?"—":attended,"Present"],["cross",failed?"—":missed,"Absent"]]);
+   if(!dayRows.length&&!failed&&(missedLogin(selected)||active.has(selected))){
+    caption.firstChild.textContent="Sign-in attendance ";
+    const absent=missedLogin(selected);
+    metrics(summary,[["person",absent?"0%":"100%","Attendance"],["check",absent?0:1,"Present"],["cross",absent?1:0,"Absent"]]);
+   }
    const sign=signLabel(selected);
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
    note.textContent=[selected===today?"Today":"",sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
@@ -490,9 +499,10 @@ export async function calendar(root,db,account){
     const text=items.map(x=>[x.subject,x.topic].filter(Boolean).join(" · ")).join("\n");
     b.title=text;b.setAttribute("aria-label",b.getAttribute("aria-label")+", "+text)
    }
-   if(!items.length&&signLabel(date)==="No login"&&!failed){
-    b.append(el("small","No login","at-no-login"));
-    b.title="No login recorded";
+   if(missedLogin(date)){
+    if(!status)b.classList.add("Absent");
+    b.append(el("small",items.length?"Login absent":"Absent","at-no-login"));
+    b.title=[b.title,"Absent · No login recorded"].filter(Boolean).join("\n");
    }
    if(active.has(date))b.classList.add("at-login");
    grid.append(b)
@@ -502,8 +512,15 @@ export async function calendar(root,db,account){
   if(!available)monthly.append(el("p","Login history unavailable."),button("Retry",()=>load(selected)));
   else if(!eligible)monthly.append(el("p","No eligible days yet."));
   else{
-   monthly.append(el("p",present+" / "+eligible+" days ("+Math.round(present*100/eligible)+"%) · "+(eligible-present)+" without login"),
+   monthly.append(el("p",present+" / "+eligible+" days ("+Math.round(present*100/eligible)+"%) · "+(eligible-present)+" absent"),
     el("small","Best streak "+best+(best===1?" day":" days")+" · India time"));
+  }
+  const missedDates=dates.filter(missedLogin);
+  if(missedDates.length){
+   const list=el("details",null,"at-missed");
+   list.append(el("summary","Absent dates · No login"));
+   for(const date of missedDates)list.append(button(format(date),()=>select(date)));
+   monthly.append(list)
   }
   if(sync.error)monthly.append(el("small","Local study minutes only"));
   show(mode);if(personal.open&&!afterSave)syncPersonal()

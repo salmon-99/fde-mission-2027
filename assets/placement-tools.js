@@ -602,7 +602,7 @@ function install(root){
 async function attendance(root){
   const attendanceRoot=root;
   let records;
-  if(admin)await (await import("./attendance.js?v=month2")).register(root,db);
+  if(admin)await (await import("./attendance.js?v=signin3")).register(root,db);
   else{
     records=await attendanceMonth(root);
     const history=node("details",null,"at-history");history.append(node("summary","Sign-in history"));root.append(history);
@@ -1648,7 +1648,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  return (await import("./attendance.js?v=month2")).calendar(root,db,account);
+  return (await import("./attendance.js?v=signin3")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();
