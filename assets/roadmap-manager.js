@@ -50,8 +50,8 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
   const current=list.find(t=>t.client_key===selected);
   host.replaceChildren();
   const panel=el("section",null,"pr-panel");host.append(panel);
-  panel.append(el("h3","Placement roadmaps"),el("p","Private roadmaps · Only your account can see the roadmaps you add.","pr-muted"));
-  const controls=el("div",null,"pr-controls"),label=el("label","Choose roadmap"),select=el("select");
+  panel.append(el("h3","Roadmaps"),el("p","Private roadmaps · Only your account can see the roadmaps you add.","pr-muted"));
+  const controls=el("div",null,"pr-controls"),label=el("label","My Roadmaps"),select=el("select");
   for(const t of list)select.add(new Option(t.title,t.client_key));
   select.value=selected;label.append(select);controls.append(label);
   const editor=el("form",null,"pr-editor");editor.hidden=true;
