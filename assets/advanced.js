@@ -77,8 +77,9 @@
     if(e.key==='Escape'){closePalette();closeMenu()}
   });
   function enhanceNav(){
-    nav?.querySelectorAll('button[data-page-index]').forEach(btn=>{
+    nav?.querySelectorAll(':scope > button[data-page-index]').forEach(btn=>{
       const i=Number(btn.dataset.pageIndex);
+      if(!Number.isInteger(i)||!window.fdeMenu.visible(pages[i])){btn.remove();return}
       if(!btn.querySelector('.nav-glyph'))btn.innerHTML='<span class="nav-glyph" aria-hidden="true">'+(icons[pages[i]]||'•')+'</span><span>'+escapeHTML(pages[i])+'</span>';
       btn.setAttribute('aria-current',pages[i]===page?'page':'false');
       btn.onclick=()=>goTo(i);

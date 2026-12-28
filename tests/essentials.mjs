@@ -16,7 +16,11 @@ for(const name of simple.names)assert(pages.includes(name),name);
 for(const name of ["Courses","Resume Builder","Code Lab","Placement Drives","Student Profile","Notification Center","Account Security"])assert(simple.visible(name));
 for(const name of ["Student ID Card","Group Chat","Alumni Sessions","Coding Battle","Tournament Arena"])assert(!simple.visible(name));
 simple.toggle();
-assert(pages.every(load().visible));
+const expanded=load();
+const removed=pages.slice(pages.indexOf("Adaptive Practice")+1,pages.indexOf("Links")+1);
+for(const name of [...removed,"Adaptive Practice",undefined,null,"undefined","null",""])assert(!expanded.visible(name),String(name));
+for(const name of simple.names)assert(expanded.visible(name));
+assert(expanded.visible("Coding Playground"));
 load().toggle();
 assert(load().compact);
 console.log(pages.length,"routes preserved,",simple.names.length,"essential pages")

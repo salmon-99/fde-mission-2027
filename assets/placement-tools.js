@@ -1774,15 +1774,11 @@ async function dashboardExtras(root){
     const draw=()=>{
       if(account!==owner)return;
       recommend.replaceChildren();
-      for(const [label,destination] of next.filter(x=>!hiddenModules.includes(x[1])).slice(0,3))recommend.append(action(label,()=>navigate(destination)));
+      for(const [label,destination] of next.filter(x=>visiblePage(x[1])).slice(0,3))recommend.append(action(label,()=>navigate(destination)));
       if(!recommend.childElementCount)recommend.append(node("p","Daily practice complete. Review your progress or choose a new goal."));
     };
     draw();
-    for(const n of [...paths,...studentExtras,...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(n=>!hiddenModules.includes(n)))list.append(action(n,()=>navigate(n)));
-    db.from("edu_tasks").select("title,due").eq("student",owner).eq("done",false).order("due").limit(2).then(({data,error})=>{
-      if(error||!data||!overview.isConnected||owner!==account)return;
-      next.unshift(...data.map(r=>[r.due+" · "+r.title,"Goals and Rewards"]));draw()
-    }).catch(()=>{});
+    for(const n of [...paths,...studentExtras,...focusPages,...boostPages,...pulsePages,"Learning Hub","Career Center","Study Workshop","Progress Calendar","Notification Center","Account and Alerts","AI Settings"].filter(visiblePage))list.append(action(n,()=>navigate(n)));
   }
   const chart=node("section",null,"card"),timeline=node("section",null,"card");
   chart.append(node("h2","Practice · last 7 days"));
@@ -1806,13 +1802,8 @@ async function dashboardExtras(root){
   timeline.append(node("h2","Recent activity"));
   root.append(chart,timeline);
   if(account)launch(db,account,{navigate,tr}).home(root);
-  if(account){
-    const tools=node("section",null,"card");tools.append(node("h2","Academy"));
-    for(const name of academyPages.slice(0,5).filter(n=>!hiddenModules.includes(n)))tools.append(action(name,()=>navigate(name)));
-    root.append(tools);
-  }
   const quick=node("section",null,"card");quick.append(node("h2","Placement tools"));
-  for(const name of modules.filter(n=>!hiddenModules.includes(n)))quick.append(action(name,()=>navigate(name)));
+  for(const name of modules.filter(visiblePage))quick.append(action(name,()=>navigate(name)));
   if(state.placementGoal?.account===account){
     const goal=state.placementGoal,days=Math.ceil((Date.parse(goal.date+"T23:59:59+05:30")-Date.now())/86400000);
     quick.append(node("p",goal.title+" · "+(days>0?days+" days left":"Deadline passed")));
@@ -1978,14 +1969,16 @@ const categories=simple?window.fdeMenu.groups.map(([name,items])=>[name,{test:ke
  ["Careers",/Company|Career|Job|Application|Placement|Resume|Offer|Portfolio|Cover|Skill|Internship/i],
  ["Practice",/Coding|Contest|Challenge|Leaderboard|DSA|Practice|LeetCode|GeeksforGeeks|Quiz|Flashcards|Revision/],
  ["Account",/Profile|Settings|Appearance|ID Card|Vault|Certificates|Install App|Achievements/],
- ["Learn",/.*/]
+ ["Learn",/^(Courses|Study Materials)$/],
+ ["More",/.*/]
 ];
 function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map();
   for(const name of (simple?window.fdeMenu.names:pages)){
     if(typeof name!=="string"||!name.trim()||/^(undefined|null)$/i.test(name.trim())||!pages.includes(name)||!visiblePage(name))continue;
-    const category=categories.find(([,pattern])=>pattern.test(name))[0];
+    const category=categories.find(([,pattern])=>pattern.test(name))?.[0];
+    if(!category)continue;
     if(!groups.has(category))groups.set(category,[]);
     groups.get(category).push(name);
   }
@@ -2019,7 +2012,7 @@ function studentNav(){
     nav.append(section);
   }
   if(simple&&!favorites.some(visiblePage)&&visiblePage(page))nav.append(pin);
-  const switcher=node("button",simple?"Show all tools":"Use simple menu","fde-mode");
+  const switcher=node("button",simple?"Show more tools":"Use simple menu","fde-mode");
   switcher.onclick=window.fdeMenu.toggle;nav.append(switcher);
   document.getElementById("title").textContent=tr(page);
 }
