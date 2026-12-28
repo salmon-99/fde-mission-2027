@@ -124,3 +124,14 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
  .cr-row>:first-child{flex-basis:100%}
 }
 @container(max-width:325px){.course-library .cr-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.course-library [data-section=Overview] :is(.cr-footer,.cr-message){display:none}
+.course-library .cl-syllabus{padding:20px 24px}
+.cl-syllabus ol{list-style:none;counter-reset:unit;padding:0;margin:0}
+.cl-syllabus li{display:flex;gap:16px;align-items:baseline;border-top:1px solid var(--cl-line);padding:17px 0;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+.cl-syllabus li::before{counter-increment:unit;content:counter(unit,decimal-leading-zero);color:var(--cl-accent);font-size:14px;font-weight:700}
+.cl-syllabus li:last-child{padding-bottom:0}
+.course-library .cl-info h2{margin-bottom:0}
+@container(max-width:780px){
+ .course-library .cr-tabs{display:flex;flex-wrap:wrap}
+ .course-library .cr-tabs button{flex:1 0 22%;min-width:86px}
+}

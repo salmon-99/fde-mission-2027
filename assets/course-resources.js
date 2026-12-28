@@ -94,23 +94,24 @@ export async function materialForm(root,db,admin){
  await load()
 }
 
-export function courseTabs(detail,c,ctx,overview,room,info){
- const tabs=node("div",null,"cr-tabs"),panes={Overview:overview},buttons={};
+export function courseTabs(detail,c,ctx,overview,room,info,practice){
+ const tabs=node("div",null,"cr-tabs"),panes={Overview:overview,Practice:practice},buttons={};
  tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Course sections");
- detail.append(tabs,overview);
+ detail.append(tabs,overview,practice);
  function select(name){
   if(name!=="Videos"&&!panes.Videos.hidden){
    panes.Videos.querySelector("video")?.pause();
    panes.Videos.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}),"https://www.youtube-nocookie.com")
   }
+  detail.dataset.section=name;
   for(const [key,pane] of Object.entries(panes)){
    pane.hidden=key!==name;
    buttons[key].setAttribute("aria-pressed",String(key===name))
   }
  }
- for(const name of ["Overview",...groups]){
+ for(const name of ["Overview",...groups,"Practice"]){
   buttons[name]=action(name,()=>select(name));tabs.append(buttons[name]);
-  if(name==="Overview")continue;
+  if(panes[name])continue;
   const pane=panes[name]=node("section",null,"cr-pane");
   pane.append(node("h3",name));detail.append(pane)
  }

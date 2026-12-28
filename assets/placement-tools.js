@@ -809,7 +809,7 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./learning.js?v=learn2").then(async m=>{
+  import("./learning.js?v=syllabus1").then(async m=>{
     const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
@@ -2243,7 +2243,7 @@ function mount(){
     }
     };
     addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
-     const m=await import("./learning.js?v=learn2");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
+     const m=await import("./learning.js?v=syllabus1");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
     }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     const restoreOrder=()=>{
       for(const name of saved){

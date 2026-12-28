@@ -1,4 +1,4 @@
-import {courseTabs} from "./course-resources.js?v=1";
+import {courseTabs} from "./course-resources.js?v=2";
 import {courses as original,tracks} from "./course-catalog.js";
 import {careerDoc} from "./career-doc.js";
 
@@ -36,7 +36,7 @@ function set(c,i,value){
  }
  save()
 }
-import {catalogue,classroom,recommendations} from "./learning.js?v=learn2";
+import {catalogue,classroom,recommendations} from "./learning.js?v=syllabus1";
 export async function library(root,selected){
  const ctx=window.placementTools?.learning?.();
  let courses=original,offline=false;
@@ -116,14 +116,14 @@ export async function library(root,selected){
   });
   const title=el("h2",c.title),info=el("section",null,"cl-info"),progress=meter(c),result=el("p");
   title.tabIndex=-1;result.setAttribute("role","status");
-  info.append(el("small",subject(c)+" · "+c.level),title,el("p","Prerequisites · "+c.prereq),link(c.video?"▶ Watch on YouTube · "+c.channel:"Search YouTube lessons",video(c)),result,progress);
+  info.append(el("small",subject(c)+" · "+c.level),title,link(c.video?"▶ Watch on YouTube · "+c.channel:"Search YouTube lessons",video(c)));
   info.append(btn("Download syllabus PDF",()=>careerDoc("FDE-"+c.id+"-syllabus",c.title,"FDE Mission 2027 · "+subject(c),[
    "PREREQUISITES",c.prereq,"","LEARNING OBJECTIVES",...c.units.map((u,i)=>(i+1)+". "+u),"","YOUTUBE LESSON",c.channel,video(c),"","PRACTICE PROJECT",c.project,"","KNOWLEDGE CHECK",c.question,"","Complete the checklist and answer the question in Courses for a self-study certificate."
   ].join("\n"),"Coastal"))," ",btn("Copy video link",async button=>{
    const target=button.currentTarget;try{await navigator.clipboard.writeText(video(c));target.textContent="Link copied"}catch{window.prompt("Copy the YouTube link",video(c))}
   }));
   const lessons=el("section"),project=el("section"),quiz=el("section"),finish=el("section"),notes=el("textarea");
-  lessons.append(el("h3","Syllabus"),el("p","Check off each topic after practising it. Each lesson search opens YouTube in a new tab."));
+  lessons.append(el("h3","Practice checklist"),result,progress,el("p","Prerequisites · "+c.prereq),el("p","Check off each topic after practising it. Each lesson search opens YouTube in a new tab."));
   function step(parent,text,i){
    const row=el("div",null,"cl-step"),label=el("label"),box=el("input");box.type="checkbox";box.checked=done(c,i);
    box.onchange=()=>{set(c,i,box.checked);update()};
@@ -165,9 +165,14 @@ export async function library(root,selected){
    name.hidden=exportBtn.hidden=!completed
   }
   const room=el("div");
-  const overview=el("div");detail.append(back,info);overview.append(lessons,room,project,quiz,finish);
+  const overview=el("section",null,"cl-syllabus"),practice=el("div");
+  detail.append(back,info);
+  const list=el("ol");
+  for(const unit of c.units)list.append(el("li",unit));
+  overview.append(el("h3","Syllabus"),list);
+  practice.append(lessons,room,project,quiz,finish);
   if(ctx&&c.lessons)classroom(room,c,ctx);
-  courseTabs(detail,c,ctx,overview,room,info);
+  courseTabs(detail,c,ctx,overview,room,info,practice);
   update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
  }
  search.oninput=draw;draw();

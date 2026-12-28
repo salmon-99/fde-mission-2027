@@ -303,9 +303,37 @@ export async function courseAdmin(root,{db,table}){
   read(db.from("lms_enrollments").select("*").order("joined",{ascending:false})),
   read(db.from("lms_certificates").select("*").order("status"))
  ]);
- const courses=catalogRows.map(merge);adminHub(root,courses,{db});
+ const courses=catalogRows.map(merge);
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
+ const syllabus=panel(root,"Course syllabus",true),choose=select(syllabus,"Select a course"),units=node("div");
+ syllabus.append(units);
+ choose.onchange=()=>{
+  units.replaceChildren();
+  const row=catalogRows[choose.selectedIndex-1];
+  if(!row)return;
+  units.append(node("p","Edit the five units shown in Overview. Keep the order aligned with the chapter videos and assessments."));
+  const fields=row.info.units.map((value,i)=>{
+   const input=field(units,"Unit "+(i+1),"textarea");
+   input.value=value;input.rows=2;input.required=true;input.style.width="100%";return input
+  });
+  const notice=node("p");notice.setAttribute("role","status");
+  units.append(button("Save syllabus",async()=>{
+   const values=fields.map(f=>f.value.trim());
+   if(values.some(value=>!value))throw Error("Enter a syllabus topic for every unit.");
+   choose.disabled=true;fields.forEach(f=>f.disabled=true);
+   try{
+    const payload={info:{...row.info,units:values},updated:new Date().toISOString()};
+    const result=await read(db.from("lms_courses").update(payload).eq("id",row.id).eq("updated",row.updated).select("updated").maybeSingle());
+    if(!result)throw Error("This course changed. Reload the course before saving again.");
+    row.info=payload.info;row.updated=result.updated;
+    const course=courses.find(c=>c.id===row.id);
+    course.units=values;course.updated=result.updated;
+    notice.textContent="Syllabus saved for "+row.title+".";
+   }finally{choose.disabled=false;fields.forEach(f=>f.disabled=false)}
+  }),notice)
+ };
+ adminHub(root,courses,{db});
  const stats=panel(root,"Enrollment and performance",true);
  stats.append(node("p","Completion means passing the final exam. Reports use the latest 1,000 enrollments."));
  const filter=select(stats,"All courses"),report=node("div");stats.append(report);
@@ -347,7 +375,7 @@ export async function courseAdmin(root,{db,table}){
  async function reload(message){root.replaceChildren();await courseAdmin(root,{db,table});root.prepend(node("p",message))}
  let rev=0;
  async function edit(){
-  const ver=++rev,c=courses[pick.selectedIndex-1],id=c?.id||crypto.randomUUID();
+  const ver=++rev,selected=courses[pick.selectedIndex-1],c=selected?{...selected}:null,id=c?.id||crypto.randomUUID();
   form.replaceChildren(node("p","Loading editor…"));
   const paper=c?(await read(db.from("lms_finals").select("questions").eq("course",id).single())).questions:[];
   if(ver!==rev)return;form.replaceChildren();
