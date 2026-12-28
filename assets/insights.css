@@ -207,3 +207,20 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
  body:has(.mission-toolbar)>aside{transform:none}
  body.drawer-visible>aside{transform:translateX(0)}
 }
+
+@media screen{
+ body>aside #nav .fde-section{margin:2px 0!important;border:0!important}
+ #nav .fde-section>summary{display:flex;align-items:center;gap:11px;list-style:none;border-radius:9px;padding:12px 10px;color:#ebf4ff;line-height:1.35}
+ #nav .fde-section>summary::-webkit-details-marker{display:none}
+ #nav .fde-section>summary svg{color:#8adaca;flex:none}
+ #nav .fde-section>summary::after{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-left:auto;margin-right:6px;opacity:.75}
+ #nav .fde-section[open]>summary::after{transform:rotate(45deg)}
+ #nav .fde-section[open]>summary,#nav .fde-section>summary:hover{background:#ffffff10;color:#99f6e4}
+ #nav .fde-section>button[data-route]{padding:9px 9px 9px 41px;text-align:left;border-radius:8px;position:relative;line-height:1.4}
+ #nav .fde-section>button[data-route]::before{content:"";position:absolute;left:19px;top:0;height:100%;border-left:1px solid #ffffff27}
+ #nav .fde-section>button[data-route].active::before{height:6px;width:6px;background:#9df3e3;border-radius:50%;top:calc(50% - 3px);left:16px}
+ #launch-mobile button svg{display:block;margin:0 auto 4px;color:#9af4e3}
+ #launch-mobile button{line-height:1.25}
+ @media(max-width:420px){html.fde-simple #launch-mobile button{font-size:10.5px}}
+}
+#nav .nav-divider{display:block;padding:14px 8px 5px 20px;font:700 11px/1.3 system-ui;text-transform:uppercase;letter-spacing:.08em;color:#91c6d4}

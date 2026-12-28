@@ -10,7 +10,7 @@ function load(){
  return window.fdeMenu
 }
 const simple=load();
-assert.equal(simple.groups.length,6);
+assert.equal(simple.groups.length,8);
 assert.equal(simple.names.length,new Set(simple.names).size);
 for(const name of simple.names)assert(pages.includes(name),name);
 for(const name of ["Courses","Resume Builder","Code Lab","Placement Drives","Student Profile","Notification Center","Account Security"])assert(simple.visible(name));
@@ -18,11 +18,15 @@ for(const name of ["Student ID Card","Group Chat","Alumni Sessions","Coding Batt
 simple.toggle();
 const expanded=load();
 const removed=pages.slice(pages.indexOf("Adaptive Practice")+1,pages.indexOf("Links")+1);
-for(const name of [...removed,"Adaptive Practice",undefined,null,"undefined","null",""])assert(!expanded.visible(name),String(name));
+for(const name of [...removed,"Adaptive Practice",undefined,null,"undefined","null",""])if(!simple.names.includes(name))assert(!expanded.visible(name),String(name));
 for(const name of simple.names)assert(expanded.visible(name));
 assert(expanded.visible("Coding Playground"));
 load().toggle();
 assert(load().compact);
 console.log(pages.length,"routes preserved,",simple.names.length,"essential pages")
-assert.deepEqual(Array.from(simple.groups.find(([group])=>group==="Learn")[1]),["Courses","Study Materials"]);
-for(const key of ["Certificates","Daily planner","Placement Roadmap"])assert(simple.visible(key));
+const groups=new Map(simple.groups);
+for(const key of ["Interview","Placement","Courses","Roadmap","Attendance"])assert(groups.has(key));
+for(const route of pages.filter(x=>x.includes("Interview")))assert(groups.get("Interview").includes(route),route);
+for(const route of ["Placement Drives","Placement Calendar","Placement Readiness","Placement Coach","Internships","Offer Tracker"])assert(groups.get("Placement").includes(route),route);
+for(const [,route] of simple.shortcuts)assert(simple.visible(route));
+assert.deepEqual(Array.from(groups.get("Attendance")),["Attendance","Attendance Calendar"]);

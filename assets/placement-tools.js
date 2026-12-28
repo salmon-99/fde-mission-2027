@@ -8,7 +8,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
 import {suite,guard,modules} from "./placement-suite.js";
-import {mobile,launch,pages48,launchShell,strength} from "./launch.js";
+import {mobile,launch,pages48,launchShell,strength} from "./launch.js?v=nav4";
 let hiddenModules=[],stopGuard;
 const config=window.FDE_SUPABASE;
 const db=config?.url && config.publishableKey ? createClient(config.url,config.publishableKey) : null;
@@ -1948,39 +1948,15 @@ const paths=['Placement Roadmap', 'AI Resume Studio', 'Opportunity Finder', 'Stu
 const studentExtras=["AI Placement Prediction","Daily Planner","Performance Comparison"];
 const simple=window.fdeMenu.compact;
 const visiblePage=name=>window.fdeMenu.visible(name)&&!hiddenModules.includes(name);
-const categories=simple?window.fdeMenu.groups.map(([name,items])=>[name,{test:key=>items.includes(key)}]):[
- ["Placement tools",new RegExp("^("+paths.join("|")+")$")],
- ["My progress",new RegExp("^("+studentExtras.join("|")+")$")],
- ["Study time",new RegExp("^("+focusPages.join("|")+")$")],
- ["Career Boost",new RegExp("^("+boostPages.join("|")+")$")],
- ["Career Studio",new RegExp("^("+studioPages.join("|")+")$")],
- ["Placement Live",new RegExp("^("+pulsePages.join("|")+")$")],
- ["Preferences",/^(Account and Alerts|AI Settings)$/],
- ["Learning Hub",new RegExp("^("+insightPages.join("|")+")$")],
- ["Workshop",new RegExp("^("+workshopPages.join("|")+")$")],
- ["Academy",new RegExp("^(Career Center|"+academyPages.join("|")+")$")],
- ["Launch",new RegExp("^("+pages48.join("|")+")$")],
- ["Home",/^(Dashboard|Placement Readiness|My Performance|Attendance|Notification Center|Advanced Search|Weekly Progress|Monthly Comparison)$/],
- ["Placement suite",new RegExp("^("+modules.join("|")+")$")],
- ["Career tools",/^(AI Practice Studio|Career Toolkit|Code Lab|Career Requests|Weekly Reports)$/],
- ["Campus",/^(Campus Registration|Campus Exams|Hiring Desk|Company Roadmap|Grievances|AI Interview Coach)$/],
- ["Interviews",/Interview|Company Questions/],
- ["Community",/Mentor|Study Groups|Chat|Study Rooms|Discussion/],
- ["Careers",/Company|Career|Job|Application|Placement|Resume|Offer|Portfolio|Cover|Skill|Internship/i],
- ["Practice",/Coding|Contest|Challenge|Leaderboard|DSA|Practice|LeetCode|GeeksforGeeks|Quiz|Flashcards|Revision/],
- ["Account",/Profile|Settings|Appearance|ID Card|Vault|Certificates|Install App|Achievements/],
- ["Learn",/^(Courses|Study Materials)$/],
- ["More",/.*/]
-];
+const categories=window.fdeMenu.groups;
 function studentNav(){
   const nav=document.getElementById("nav");
-  const groups=new Map();
-  for(const name of (simple?window.fdeMenu.names:pages)){
-    if(typeof name!=="string"||!name.trim()||/^(undefined|null)$/i.test(name.trim())||!pages.includes(name)||!visiblePage(name))continue;
-    const category=categories.find(([,pattern])=>pattern.test(name))?.[0];
-    if(!category)continue;
-    if(!groups.has(category))groups.set(category,[]);
-    groups.get(category).push(name);
+  const groups=new Map(categories.map(([name,entries])=>[name,entries.filter(n=>pages.includes(n)&&visiblePage(n))]));
+  if(!simple){
+    const extra=pages.filter(n=>visiblePage(n)&&!window.fdeMenu.names.includes(n));
+    const placementTools=/^(Job applications|Job Checklist|Application Pipeline|Application Centre|Company Comparison|AI Cover Letter|Resume Checker|ATS Resume Analyzer|AI Resume Studio|Resume Review|AI Resume Scoring)$/;
+    groups.get("Placement").push(...extra.filter(n=>placementTools.test(n)));
+    groups.set("More",extra.filter(n=>!placementTools.test(n)));
   }
   nav.replaceChildren();
   const favorites=state.favouritePages||=[];
@@ -1996,24 +1972,33 @@ function studentNav(){
     save();studentNav();toast("Favourites updated");
   };
   if(visiblePage(page))saved.append(pin);if(!simple||favorites.some(visiblePage))nav.append(saved);
-  const first=simple?null:localStorage.getItem("fde.pulse."+account+".first");
-  for(const [name] of [...categories].sort(([a],[b])=>Number(b===first)-Number(a===first))){
-    const section=node("details");
-    const members=groups.get(name)||[];
+  for(const [name,members] of groups){
     if(!members.length)continue;
-    section.open=(name===first&&page==="Dashboard")||members.includes(page)||name==="Home"||name==="Learning Hub"&&page==="Dashboard";
-    section.append(node("summary",tr(name)));
+    const section=node("details");section.className="fde-section";
+    section.open=members.includes(page);
+    const heading=node("summary");
+    heading.append(window.fdeMenu.icon(name),node("span",tr(name)));
+    section.append(heading);
+    section.ontoggle=()=>{
+      if(!section.open)return;
+      for(const other of nav.querySelectorAll(".fde-section[open]"))if(other!==section)other.open=false;
+    };
+    const dividers=name==="Interview"?{"Interview prep":"Preparation","Mock Interview Booking":"Mock interviews","Interview Recorder":"Review"}:
+     name==="Placement"?{"Placement Readiness":"Preparation","Placement Drives":"Drives and exams","Internships":"Jobs and offers","Placement Trends":"Reports","Job applications":"More placement tools"}:{};
     for(const title of members){
+      if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
       const button=node("button",tr(title),page===title?"active":"");
+      button.dataset.route=title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
       if(title===page)button.setAttribute("aria-current","page");
       section.append(button);
     }
     nav.append(section);
   }
-  if(simple&&!favorites.some(visiblePage)&&visiblePage(page))nav.append(pin);
+  const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
+  if(simple&&!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
   const switcher=node("button",simple?"Show more tools":"Use simple menu","fde-mode");
-  switcher.onclick=window.fdeMenu.toggle;nav.append(switcher);
+  switcher.onclick=window.fdeMenu.toggle;controls.append(switcher);
   document.getElementById("title").textContent=tr(page);
 }
 const refreshKey="fde.refresh.student";

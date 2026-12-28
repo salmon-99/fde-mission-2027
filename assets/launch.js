@@ -398,9 +398,15 @@ export async function launchShell(db,uid,admin,tr,navigate){
  if(!admin&&navigate){
   document.getElementById("launch-mobile")?.remove();
   const nav=document.createElement("nav");nav.id="launch-mobile";
-  const links=window.fdeMenu.compact?["Courses","Daily Practice","Placement Drives","Notification Center"]:JSON.parse(localStorage.getItem("fde.pulse."+uid+".mobile")||"null")||Object.keys(mobile).slice(0,4);
-  for(const [dest,title] of [["Dashboard","Home"],...links.map(n=>[n,({"Courses":"Courses","Daily Practice":"Practice","Placement Drives":"Jobs"})[n]||mobile[n]]).filter(([,label])=>label)]){
-   const b=document.createElement("button");b.textContent=tr(title);b.onclick=()=>navigate(dest);nav.append(b);
+  const menu=window.fdeMenu;
+  const saved=!menu.compact&&JSON.parse(localStorage.getItem("fde.pulse."+uid+".mobile")||"null");
+  const links=Array.isArray(saved)&&saved.length===4&&saved.every(n=>mobile[n]&&menu.visible(n))
+    ?[["Home","Dashboard"],...saved.map(n=>[mobile[n],n])]:menu.shortcuts;
+  nav.setAttribute("aria-label","Quick navigation");
+  for(const [title,dest] of links){
+   const b=document.createElement("button");
+   b.type="button";b.append(menu.icon(title),document.createTextNode(tr(title)));
+   b.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(dest)};nav.append(b)
   }
   document.body.append(nav);
  }
