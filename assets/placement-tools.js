@@ -1952,15 +1952,9 @@ const categories=window.fdeMenu.groups;
 function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map(categories.map(([name,entries])=>[name,entries.filter(n=>pages.includes(n)&&visiblePage(n))]));
-  if(!simple){
-    const extra=pages.filter(n=>visiblePage(n)&&!window.fdeMenu.names.includes(n));
-    const placementTools=/^(Job applications|Job Checklist|Application Pipeline|Application Centre|Company Comparison|AI Cover Letter|Resume Checker|ATS Resume Analyzer|AI Resume Studio|Resume Review|AI Resume Scoring)$/;
-    groups.get("Placement").push(...extra.filter(n=>placementTools.test(n)));
-    groups.set("More",extra.filter(n=>!placementTools.test(n)));
-  }
   nav.replaceChildren();
   const favorites=state.favouritePages||=[];
-  const saved=node("details");saved.open=!simple||favorites.some(visiblePage);
+  const saved=node("details");saved.open=favorites.some(visiblePage);
   saved.append(node("summary","★ Favourites"));
   for(const name of favorites.filter(name=>pages.includes(name)&&visiblePage(name))){
     const link=node("button",tr(name));link.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name);};
@@ -1971,7 +1965,7 @@ function studentNav(){
     state.favouritePages=favorites.includes(page)?favorites.filter(name=>name!==page):[...favorites,page];
     save();studentNav();toast("Favourites updated");
   };
-  if(visiblePage(page))saved.append(pin);if(!simple||favorites.some(visiblePage))nav.append(saved);
+  if(visiblePage(page))saved.append(pin);if(favorites.some(visiblePage))nav.append(saved);
   for(const [name,members] of groups){
     if(!members.length)continue;
     const section=node("details");section.className="fde-section";
@@ -1996,9 +1990,7 @@ function studentNav(){
     nav.append(section);
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
-  if(simple&&!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
-  const switcher=node("button",simple?"Show more tools":"Use simple menu","fde-mode");
-  switcher.onclick=window.fdeMenu.toggle;controls.append(switcher);
+  if(!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
   document.getElementById("title").textContent=tr(page);
 }
 const refreshKey="fde.refresh.student";
@@ -2216,11 +2208,9 @@ function mount(){
   if(admin){
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
     root.append(node("p","Drag a heading or focus it and press Alt + Up or Down to reorder."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
-    const switcher=node("button",simple?"Show all admin tools":"Use simple admin menu","fde-mode");
-    switcher.onclick=window.fdeMenu.toggle;root.prepend(switcher);
     const addPanels=entries=>{
     for(const [title,renderPanel] of entries){
-      if(simple&&renderPanel!==systemHealth&&!window.fdeMenu.panels.has(title))continue;
+      if(renderPanel!==systemHealth&&!window.fdeMenu.panels.has(title))continue;
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
@@ -2262,7 +2252,7 @@ function mount(){
       }
     };
     restoreOrder();
-    if(account)Promise.allSettled(simple?[loadCenter(),loadStudio()]:[loadHub(),loadCenter(),loadAcademy(),loadPulse(),loadStudio(),loadBoost()]).then(results=>{
+    if(account)Promise.allSettled([loadCenter(),loadStudio()]).then(results=>{
       if(!panels.isConnected||options.account!==account)return;
       for(const result of results){
        if(result.status==="fulfilled")addPanels(result.value.panels);

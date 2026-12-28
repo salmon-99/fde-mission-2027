@@ -6,7 +6,7 @@ const pages=JSON.parse(read('index.html').match(/const pages=(\[.*?\]);/)[1].rep
 const stored=new Map();
 function load(){
  const window={};
- vm.runInNewContext(read("assets/essentials.js"),{window,location:{reload(){}},document:{documentElement:{classList:{toggle(){}}}},sessionStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)}});
+ vm.runInNewContext(read("assets/essentials.js"),{window,location:{reload(){}},document:{documentElement:{classList:{add(name){assert.equal(name,"fde-simple")}}}},sessionStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)}});
  return window.fdeMenu
 }
 const simple=load();
@@ -15,14 +15,13 @@ assert.equal(simple.names.length,new Set(simple.names).size);
 for(const name of simple.names)assert(pages.includes(name),name);
 for(const name of ["Courses","Resume Builder","Code Lab","Placement Drives","Student Profile","Notification Center","Account Security"])assert(simple.visible(name));
 for(const name of ["Student ID Card","Group Chat","Alumni Sessions","Coding Battle","Tournament Arena"])assert(!simple.visible(name));
-simple.toggle();
-const expanded=load();
-const removed=pages.slice(pages.indexOf("Adaptive Practice")+1,pages.indexOf("Links")+1);
-for(const name of [...removed,"Adaptive Practice",undefined,null,"undefined","null",""])if(!simple.names.includes(name))assert(!expanded.visible(name),String(name));
-for(const name of simple.names)assert(expanded.visible(name));
-assert(expanded.visible("Coding Playground"));
-load().toggle();
-assert(load().compact);
+stored.set("fde.navigation.full","yes");
+const returning=load();
+assert.equal(returning.compact,true);
+assert.equal(returning.toggle,undefined);
+assert.equal(returning.visible("Coding Playground"),false);
+assert.deepEqual([...returning.names],[...simple.names]);
+assert.doesNotMatch(read("assets/placement-tools.js"),/fdeMenu\.toggle|Show all admin tools|Show more tools/);
 console.log(pages.length,"routes preserved,",simple.names.length,"essential pages")
 const groups=new Map(simple.groups);
 for(const key of ["Interview","Placement","Courses","Roadmap","Attendance"])assert(groups.has(key));

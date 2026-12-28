@@ -36,13 +36,9 @@
  ]);
  const names=groups.flatMap(([,entries])=>entries);
  const panels=new Set(["Operations center","Course management and certificates","Suspicious activity alerts","Bulk student management","Admin audit history","Online users","Database export","Targeted announcements","Admin Report Center","Attendance records","Recruiter and faculty access","Live examination monitor","Drive rules and bulk interviews","Admin notification center"]);
- const key="fde.navigation.full";
- const compact=sessionStorage.getItem(key)!=="yes";
- document.documentElement.classList.toggle("fde-simple",compact);
- window.fdeMenu={groups,icon,shortcuts,names,panels,compact,visible:name=>typeof name==="string"&&!!name.trim()&&!/^(undefined|null)$/i.test(name.trim())
-   &&!retired.has(name)&&(!compact||names.includes(name)),
-  toggle(){
-   if(compact)sessionStorage.setItem(key,"yes");else sessionStorage.removeItem(key);
-   location.reload()
-  }};
+ document.documentElement.classList.add("fde-simple");
+ window.fdeMenu=Object.freeze({
+  groups,icon,shortcuts,names,panels,compact:true,
+  visible:name=>names.includes(name)&&!retired.has(name)
+ });
 })();
