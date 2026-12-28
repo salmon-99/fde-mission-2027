@@ -1,4 +1,4 @@
-import {courseTabs} from "./course-resources.js?v=instagram3";
+import {courseTabs} from "./course-resources.js?v=private4";
 import {courses as original,tracks} from "./course-catalog.js";
 import {careerDoc} from "./career-doc.js";
 
