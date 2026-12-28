@@ -600,23 +600,26 @@ function install(root){
   }else offline.textContent="This browser does not support offline storage.";
 }
 async function attendance(root){
+  const attendanceRoot=root;
   let records;
-  if(admin)await (await import("./attendance.js?v=topics1")).register(root,db);
+  if(admin)await (await import("./attendance.js?v=month2")).register(root,db);
   else{
     records=await attendanceMonth(root);
     const history=node("details",null,"at-history");history.append(node("summary","Sign-in history"));root.append(history);
     const body=node("div");history.append(body);root=body;
   }
   if(admin)records=checked(await db.rpc("placement_attendance"));
-  const days=new Set(records.map(row=>row.attendance_day));
-  root.append(node("h3","Sign-in attendance · "+days.size+" days"),node("p","One entry per student per day, based on site sign-ins in India time."));
+  const count=node("h3");
+  root.append(count,node("p","One entry per student per day, based on site sign-ins in India time."));
   const search=field(root,"Filter by date or student","search");
   const results=node("section");
   function draw(){
     results.replaceChildren();
+    count.textContent="Sign-in attendance · "+new Set(records.map(row=>row.attendance_day)).size+" days";
     const rows=records.filter(r=>(r.student+" "+r.attendance_day).toLowerCase().includes(search.value.toLowerCase()));
     table(results,["Student","Date"],rows.map(row=>[row.student,row.attendance_day]));
   }
+  if(!admin)attendanceRoot.addEventListener("attendance-refresh",draw);
   search.oninput=draw;root.append(results);draw();
 }
 async function mentorTasks(root){
@@ -1645,7 +1648,7 @@ function simulation(root){
   }
 }
 async function attendanceMonth(root){
-  return (await import("./attendance.js?v=topics1")).calendar(root,db,account);
+  return (await import("./attendance.js?v=month2")).calendar(root,db,account);
 }
 function goals(root){
   const date=day();

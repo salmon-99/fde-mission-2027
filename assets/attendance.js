@@ -302,9 +302,23 @@ function visitHistory(right,db){
 }
 export async function calendar(root,db,account){
  const user=(await read(db.auth.getUser())).user;
- const today=india(new Date()),registered=user.created_at?india(new Date(user.created_at)):today;
- const logins=(await read(db.rpc("placement_attendance"))).filter(x=>x.student===user.email);
- const active=new Set(logins.map(x=>x.attendance_day));
+ let today=india(new Date());
+ const registered=user.created_at?india(new Date(user.created_at)):today;
+ const logins=[];
+ let active=new Set(),available=false;
+ async function signIns(){
+  const rows=[];
+  for(let offset=0;;offset+=500){
+   const rpc=db.rpc("placement_attendance");
+   const batch=await read(rpc.range?rpc.range(offset,offset+499):rpc);
+   rows.push(...batch.filter(x=>x.student===user.email));
+   if(batch.length<500||!rpc.range)return rows
+  }
+ }
+ function signLabel(date){
+  if(date<registered||date>today||!available)return "";
+  return active.has(date)?"Signed in":date<today?"No login":"No login yet"
+ }
  let local={};try{local=JSON.parse(localStorage.getItem("fde.focus."+account)||"{}")||{}}catch{}
  const sync=await db.from("study_focus_log").select("study_date,minutes,session_id,topic").eq("student",account).order("study_date",{ascending:false}).limit(1000);
  const sessions=[...new Map([...(sync.data||[]),...(local.pending||[])].map(x=>[x.session_id,x])).values()];
@@ -322,12 +336,12 @@ export async function calendar(root,db,account){
  const legend=el("div",null,"at-legend");
  for(const [style,label] of [["Present","Present"],["Absent","Absent"],["Mixed","Mixed / excused"]])legend.append(el("span",label,style));
  const todayButton=button("Today",async()=>{
-  if(picker.value!==picker.max){picker.value=picker.max;await load()}
-  select(today)
+  picker.value=india(new Date()).slice(0,7);mode="Month View";await load()
  });
  nav.insertBefore(todayButton,next);
  const column=el("div",null,"at-column"),totals=el("section",null,"at-panel at-daily"),caption=el("h3"),dashboard=el("div",null,"ar-report");
  left.append(nav,grid,legend);totals.append(caption,summary);column.append(left,totals);
+ const monthly=el("section",null,"at-monthly");monthly.setAttribute("aria-live","polite");
  const head=el("div",null,"at-heading");
  const syllabus=el("div",null,"at-syllabus");
  head.append(title,note,syllabus);right.append(tabs,head);
@@ -376,6 +390,7 @@ export async function calendar(root,db,account){
   layout.classList.toggle("at-reporting",!daily);
   personal.hidden=column.hidden=head.hidden=detail.hidden=!daily;
   dashboard.hidden=daily;
+  if(daily)totals.append(monthly);else right.insertBefore(monthly,dashboard);
   source.hidden=name==="Absent Days";
   report(name==="Absent Days",daily?null:dates[0],dates.at(-1),selfView);
   if(!daily){search.parentElement.hidden=true;return}
@@ -408,7 +423,7 @@ export async function calendar(root,db,account){
    const attended=dayRows.filter(r=>r.status==="Present").length,missed=dayRows.filter(r=>r.status==="Absent").length;
    const rate=attended+missed?Math.round(attended*100/(attended+missed))+"%":"—";
    metrics(summary,[["person",rate,"Attendance"],["check",failed?"—":attended,"Present"],["cross",failed?"—":missed,"Absent"]]);
-   const sign=active.has(selected)?"Signed in":"";
+   const sign=signLabel(selected);
    const topics=sessions.filter(r=>r.study_date===selected&&r.topic).map(r=>r.topic);
    note.textContent=[selected===today?"Today":"",sign,minutes[selected]?minutes[selected]+" study minutes":"",...new Set(topics)].filter(Boolean).join(" · ");
    const rows=filter(dayRows.map(r=>[range(r),r.subject,r.staff,r.lesson||"—",r.status]));
@@ -419,12 +434,15 @@ export async function calendar(root,db,account){
   }
  }
  async function load(savedDay){
+  today=india(new Date());picker.max=today.slice(0,7);
   if(!picker.value||!picker.checkValidity()){picker.value=today.slice(0,7)}
   const token=++version,m=picker.value,first=new Date(m+"-01T00:00:00Z"),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   next.disabled=m>=picker.max;
   selected=typeof savedDay==="string"?savedDay:m===picker.max?today:m+"-01";
   dates=Array.from({length:last},(_,i)=>m+"-"+String(i+1).padStart(2,"0"));
   visits(null);grid.replaceChildren();detail.replaceChildren();title.textContent="Loading…";summary.textContent=note.textContent=message.textContent="";records=[];failed=false;
+  monthly.replaceChildren();syllabus.hidden=true;
+  const history=signIns().catch(()=>null);
   try{
    const monthRows=table=>read(db.from(table).select("*").eq("student",account).gte("class_day",dates[0]).lte("class_day",dates.at(-1)).order("class_day").order("starts"));
    const [officialData,mineData]=await Promise.all([monthRows("class_attendance"),monthRows("personal_attendance")]);
@@ -435,6 +453,12 @@ export async function calendar(root,db,account){
    if(token!==version)return;
    failed=true;personalRows=[];officialRows=[];message.textContent="Could not load attendance. ";message.append(button("Retry",()=>load(selected)))
   }
+  const data=await history;
+  if(token!==version)return;
+  available=data!==null;
+  logins.splice(0,logins.length,...(data||[]));
+  active=new Set(logins.map(x=>x.attendance_day));
+  root.dispatchEvent(new CustomEvent("attendance-refresh"));
   updateCalendar(typeof savedDay==="string")
  }
  function updateCalendar(afterSave=false){
@@ -455,8 +479,8 @@ export async function calendar(root,db,account){
    if(date===today)b.setAttribute("aria-current","date");
    const status=states.size>1?"Mixed":([...states][0]||"");
    if(status)b.className=status;
-   if(date>=registered&&date<=today){eligible++;if(active.has(date)){present++;best=Math.max(best,++streak)}else streak=0}
-   b.setAttribute("aria-label",[format(date),status,active.has(date)?"Signed in":"",minutes[date]?minutes[date]+" minutes":""].filter(Boolean).join(", "));
+   if(available&&date>=registered&&(date<today||date===today&&active.has(date))){eligible++;if(active.has(date)){present++;best=Math.max(best,++streak)}else streak=0}
+   b.setAttribute("aria-label",[format(date),status,signLabel(date),minutes[date]?minutes[date]+" minutes":""].filter(Boolean).join(", "));
    const items=daySyllabus(dayRows,selfView);
    if(items.length){
     const first=items.find(x=>x.topic)||items[0];
@@ -466,14 +490,31 @@ export async function calendar(root,db,account){
     const text=items.map(x=>[x.subject,x.topic].filter(Boolean).join(" · ")).join("\n");
     b.title=text;b.setAttribute("aria-label",b.getAttribute("aria-label")+", "+text)
    }
+   if(!items.length&&signLabel(date)==="No login"&&!failed){
+    b.append(el("small","No login","at-no-login"));
+    b.title="No login recorded";
+   }
    if(active.has(date))b.classList.add("at-login");
    grid.append(b)
   }
-  totals.querySelector(".at-portal")?.remove();
-  const stats=el("p",null,"at-portal");
-  stats.textContent="Sign-ins · "+present+" / "+eligible+" days"+(eligible?" ("+Math.round(present*100/eligible)+"%)":"")+" · Best streak "+best+(best===1?" day":" days")+(sync.error?" · Local study minutes only":"");
-  totals.append(stats);
+  const month=first.toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"});
+  monthly.replaceChildren(el("strong",month+" · Sign-ins"));
+  if(!available)monthly.append(el("p","Login history unavailable."),button("Retry",()=>load(selected)));
+  else if(!eligible)monthly.append(el("p","No eligible days yet."));
+  else{
+   monthly.append(el("p",present+" / "+eligible+" days ("+Math.round(present*100/eligible)+"%) · "+(eligible-present)+" without login"),
+    el("small","Best streak "+best+(best===1?" day":" days")+" · India time"));
+  }
+  if(sync.error)monthly.append(el("small","Local study minutes only"));
   show(mode);if(personal.open&&!afterSave)syncPersonal()
  }
+ const rollover=setInterval(()=>{
+  if(!layout.isConnected){clearInterval(rollover);return}
+  if(today!==india(new Date())){
+   const follow=selected===today;
+   if(follow)picker.value=india(new Date()).slice(0,7);
+   load(follow?undefined:selected)
+  }
+ },60000);
  picker.onchange=load;search.oninput=draw;await load();return logins
 }
