@@ -71,7 +71,7 @@ export function pathways({node,field,action,db,account,state,checked,navigate,pe
  }
  function roadmap(root){
   const host=node("div",null,"private-roadmap-host");root.append(host);
-  import("./roadmap-manager.js?v=private1").then(mod=>{
+  import("./roadmap-manager.js?v=roadmap2").then(mod=>{
    if(host.isConnected)return mod.mountRoadmaps(host,{db,account,state,navigate});
   }).catch(()=>{if(host.isConnected)host.replaceChildren(node("p","Could not load roadmaps."))});
   const s=box(root,"Skill improvement","Use a practice test or self-assessment on a 0–100 scale. The first result is your baseline.");
