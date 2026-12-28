@@ -41,7 +41,24 @@ async function load(root){
   if(error)throw error;
   if(id!==request||!root.isConnected)return;
   const rows=data||[];result.replaceChildren();
-  const summary=element("p",["Present","Absent","Pending"].map(s=>s+": "+rows.filter(r=>r.status===s).length).join("   ·   "));result.append(summary);
+  const summary=element("section",undefined,"fde-attendance-summary");
+  summary.setAttribute("aria-label","Monthly attendance summary");
+  const counts={};
+  ["Present","Absent","Pending"].forEach(status=>{
+   counts[status]=rows.filter(r=>String(r.status).trim().toLowerCase()===status.toLowerCase());
+   const card=element("div",undefined,"fde-attendance-stat fde-stat-"+status.toLowerCase());
+   card.append(element("span",status),element("strong",String(counts[status].length)));
+   summary.append(card);
+  });
+  result.append(summary);
+  if(counts.Absent.length){
+   const absent=element("div",undefined,"fde-absent-dates");
+   absent.append(element("strong","Absent dates"));
+   const dates=element("p",counts.Absent.map(r=>r.attendance_date).join(", "));
+   absent.append(dates);result.append(absent);
+  }else{
+   result.append(element("p","Absent dates: None","fde-absent-dates"));
+  }
   const note=element("p","A day is present after a sign-in. Past days without a recorded sign-in are absent. Today remains pending until sign-in or midnight (IST). Earlier records may be incomplete.","muted");result.append(note);
   if(!rows.length){result.append(element("p","No attendance dates for this month."));return}
   const wrap=element("div",undefined,"fde-attendance-table");const table=element("table");const head=element("thead");const tr=element("tr");
@@ -66,6 +83,14 @@ style.textContent=`
 .fde-attendance-present{background:#dcfce7;color:#166534}
 .fde-attendance-absent{background:#fee2e2;color:#991b1b}
 .fde-attendance-pending{background:#fef3c7;color:#92400e}
+.fde-attendance-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.75rem;margin:1rem 0}
+.fde-attendance-stat{display:grid;gap:.25rem;padding:1rem;border:1px solid;border-radius:12px}
+.fde-attendance-stat strong{font-size:1.8rem;line-height:1.2}
+.fde-stat-present{background:#dcfce7;color:#166534}
+.fde-stat-absent,.fde-absent-dates{background:#fee2e2;color:#991b1b}
+.fde-stat-pending{background:#fef3c7;color:#92400e}
+.fde-absent-dates{padding:.75rem 1rem;border-radius:10px;margin:.75rem 0}
+.fde-absent-dates p{margin:.35rem 0 0}
 `;document.head.append(style);
 let lastDay=istDate();
 setInterval(()=>{const day=istDate();if(day!==lastDay){lastDay=day;if(activeRoot?.isConnected){if(month!==currentMonth())month=currentMonth();load(activeRoot)}}},60000);
