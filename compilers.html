@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programming practice | FDE Mission 2027</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:#102842;font:16px/1.5 system-ui,sans-serif}
+main,header div{width:min(1120px,92%);margin:auto}header{background:linear-gradient(117deg,#102741,#124c64);color:white;padding:30px 0 42px}
+header a{color:#91eddf;text-decoration:none;font-size:.9rem;font-weight:650}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;line-height:1.1;margin:28px 0 10px}
+header p{margin:0;color:#daecf5;max-width:720px}input,button{font:inherit}input{background:white;border:1px solid #d0dfe7;border-radius:12px;box-shadow:0 5px 15px #1229450c;width:100%;padding:16px 18px;margin:-22px 0 22px}
+#groups{display:flex;gap:8px;flex-wrap:wrap}button{border:1px solid #cddce8;background:white;color:#1a425e;border-radius:24px;cursor:pointer;padding:7px 16px;font-weight:600;font-size:.92rem}
+button[aria-pressed=true]{background:#126757;color:white;border-color:#126757}#total{color:#476178;font-size:.9rem}
+#tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(235px,100%),1fr));gap:16px;margin-bottom:42px}
+#tools a{display:grid;align-content:start;gap:6px;text-decoration:none;color:inherit;padding:20px;border:1px solid #d8e4eb;background:white;border-radius:14px;box-shadow:0 3px 6px #14294108}
+#tools a:hover{border-color:#138271;box-shadow:0 5px 14px #10274117}small{color:#11695d;text-transform:uppercase;letter-spacing:.085em;font-size:.72rem;font-weight:700}strong{font-size:1.17rem}span{font-size:.92rem;color:#4b6375}
+:focus-visible{outline:3px solid #3382cd;outline-offset:2px}
+</style></head><body>
+<header><div><a href="./">← FDE Mission 2027</a><h1>Programming practice</h1>
+<p>Choose a compiler, editor or project starter. Each tool opens in a new tab. Copy your code manually and remove any secrets before pasting.</p></div></header>
+<main><input id="find" type="search" placeholder="Search Python, Java, SQL, React…" aria-label="Search practice tools">
+<nav id="groups" aria-label="Filter by subject"></nav><p id="total" role="status"></p><div id="tools"></div>
+<noscript>Enable JavaScript to browse the practice tools.</noscript></main>
+<script type="module">import {directory} from "./assets/compilers.js";directory(document.getElementById("tools"))</script></body></html>

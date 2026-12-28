@@ -1,3 +1,4 @@
+import {shortcuts,subjects} from "./compilers.js";
 import {labs} from "./labs.js";
 function el(tag,text){
  const n=document.createElement(tag);if(text!=null)n.textContent=text;return n
@@ -21,6 +22,7 @@ export function exercise(parent,c,i){
  draft.value=state.courseNotes?.[key]||"";
  draft.onchange=()=>{state.courseNotes??={};state.courseNotes[key]=draft.value;save()};
  const lab=el("div");
+ shortcuts(b,subjects[c.id]);
  b.append(action("Open playground",async btn=>{
   const {mount}=await import("./playground.js");
   lab.replaceChildren();mount(lab,window.placementTools.learning(),c.id,draft.value||sample);lab.scrollIntoView({block:"nearest"})

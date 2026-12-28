@@ -176,3 +176,10 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 .studyDesk strong{background:#d6f7ea;color:#095444;padding:6px 12px;border-radius:14px;justify-self:start}
 .studyHeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px}
 .studyHeat span{border-radius:6px;color:#083b3d;text-align:center;padding:8px 0;font:12px system-ui}
+
+.fde-compiler-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;min-width:0}
+.fde-compiler-links select,.study-module .fde-compiler-links select{width:auto;max-width:100%;margin:0;padding:8px 12px;border:1px solid #9cb5c9;border-radius:8px;font:inherit}
+.fde-compiler-links a,.study-module .fde-compiler-links a{padding:9px 13px;font:600 14px/1.35 system-ui;border-radius:8px;background:#146e62;color:#fff;text-decoration:none}
+.fde-compiler-links a:last-child,.study-module .fde-compiler-links a:last-child{color:#114e8a;background:#e0eefa}
+.fde-compiler-links a:hover{text-decoration:underline}
+@media print{.fde-compiler-links{display:none}}

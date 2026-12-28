@@ -1,3 +1,4 @@
+import {shortcuts} from "./compilers.js";
 export function studio({db,account,node,field,action,table,checked,navigate,generateLocal,resumePicker,state,day,tr}){
  const read=async q=>checked(await q),get=(t,cols="*")=>db.from(t).select(cols),rpc=(name,args)=>read(db.rpc(name,args));
  const key="fde.studio."+account,go=(page,label=page)=>action(label,()=>navigate(page));
@@ -134,7 +135,7 @@ export function studio({db,account,node,field,action,table,checked,navigate,gene
    ["Amazon","Read one string and print the length of its longest substring without repeating characters.",[["abcabcbb","3"],["aaaa","1"],["abba","2"]]],
    ["Microsoft","Read space-separated daily prices. Print the maximum profit from buying once and selling later, or 0.",[["7 1 5 3 6 4","5"],["3 2 1","0"],["2 4 1 8","7"]]]
   ];
-  const choice=pick(b,"Practice track",problems.map(([n],i)=>[i,n])),lang=field(b,"Language","select",["Python","Java","C++","C"]),pane=node("div");b.append(action("Start 20 minutes",()=>{
+  const choice=pick(b,"Practice track",problems.map(([n],i)=>[i,n])),lang=field(b,"Language","select",["Python","Java","C++","C"]),pane=node("div");shortcuts(b,lang.value,lang);b.append(action("Start 20 minutes",()=>{
    const [name,task,tests]=problems[+choice.value],end=Date.now()+1200000;
    const clock=node("strong");pane.replaceChildren(clock,node("p",name+" · "+task),node("pre","Input  "+tests[0][0]+"\nOutput "+tests[0][1]));
    const src=field(pane,"Program using standard input and output","textarea"),out=node("pre");src.className="studio-code";

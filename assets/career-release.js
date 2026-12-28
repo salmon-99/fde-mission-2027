@@ -1,3 +1,4 @@
+import {shortcuts} from "./compilers.js";
 const metrics=r=>[r.cpu_ms!=null?r.cpu_ms+" ms CPU":"",r.peak_kb!=null?r.peak_kb+" KB peak":""].filter(Boolean).join(" · ");
 export function careerRelease({db,account,admin,node,field,action,table,checked,generateLocal,resumePicker,navigate,persist,record}){
  const read=async q=>checked(await q),from=t=>db.from("pro_"+t);
@@ -166,6 +167,7 @@ export function careerRelease({db,account,admin,node,field,action,table,checked,
   const problems=await rpc("contests"),practice=pick(root,"Mode",[["","Practice"],...problems.map(p=>[p.id,p.title])]),statement=node("p");root.append(statement);
   practice.onchange=()=>{const p=problems.find(p=>p.id===practice.value);statement.textContent=p?p.prompt+" · Closes "+stamp(p.ends):""};
   const lang=field(root,"Language","select",["Python","Java","C","C++"]),source=field(root,"Source code · Java class must be Main","textarea"),stdin=field(root,"Standard input for practice","textarea");source.rows=14;
+  shortcuts(root,lang.value,lang);
   const output=node("pre");root.append(node("p","Code and input go to the configured Judge0 runner. Your source and verdict are stored in your account. Remove secrets before submitting."),action("Run or submit",async()=>{
    if(!source.value.trim()||source.value.length>30000)throw Error("Enter up to 30,000 characters of source.");
    output.textContent="Running…";

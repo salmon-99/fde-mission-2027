@@ -1,3 +1,4 @@
+import {shortcuts,subjects} from "./compilers.js";
 import {button,field,read,el,download} from "./study-hub.js";
 const starters={
  PostgreSQL:"SELECT student, score, rank() OVER (ORDER BY score DESC) AS position FROM results;",
@@ -44,6 +45,7 @@ export function mount(root,ctx,id="postgres",draft=""){
  function render(){
  worker?.terminate();worker=null;panel.replaceChildren();
  const lang=mode.value;
+ shortcuts(panel,lang==="Notebook"?subjects[id]:lang==="HTML"||lang==="CSS"?"HTML & CSS":lang);
  if(lang==="Spring Boot"){spring(panel);panel.append(el("p","Choose Notebook to work on your chapter snippet."));return}
  const pg=lang==="PostgreSQL",remote=["Java","Python"].includes(lang);
  panel.append(el("p",pg?"Local PostgreSQL · results(student, score) · up to 200 rows per result. Changing modes resets the database.":remote?"Run sends code and input to the configured judge. Use standalone programs without secrets.":lang==="Notebook"?"Draft mode for framework snippets. Choose a supported runtime to run standalone code.":lang==="React"?"Define App using JSX and global React. No imports.":"Isolated browser preview."));
