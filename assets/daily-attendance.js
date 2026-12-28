@@ -9,13 +9,13 @@ const dateLabel=s=>new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",weekday:"long
 const clock=s=>s?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}).format(new Date(s)):"Not recorded";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls){const n=el("button",text,cls);n.type="button";n.onclick=fn;return n}
-let root=null,month=today().slice(0,7),day=today(),tab="Day view",account="",me="",records=[],sessions=[],users=[],admin=false,seq=0,error="",busy=false;
+let root=null,month=today().slice(0,7),day=today(),tab="Month calendar",account="",me="",records=[],sessions=[],users=[],admin=false,seq=0,error="",busy=false;
 function mount(){
  const title=document.getElementById("title")?.textContent,view=document.getElementById("view");
  if(!view||!document.documentElement.classList.contains("fde-authenticated")||!["Attendance","Attendance Calendar"].includes(title)){root=null;seq++;return}
  if(view.querySelector("#fde-attendance-panel"))return;
  root=el("section",undefined,"fde-attendance-panel");root.id="fde-attendance-panel";
- view.replaceChildren(root);month=today().slice(0,7);day=today();tab="Day view";account="";records=[];sessions=[];users=[];admin=false;
+ view.replaceChildren(root);month=today().slice(0,7);day=today();tab="Month calendar";account="";records=[];sessions=[];users=[];admin=false;
  fetchMonth();
 }
 async function fetchMonth(){
@@ -77,9 +77,27 @@ function paint(){
  [[tracked?Math.round(present/tracked*100)+"%":"—","Attendance"],[present,"Present"],[absent,"Absent"]].forEach(([v,l])=>{const x=el("div");x.append(el("strong",String(v)),el("small",l));stats.append(x)});cal.append(stats);
  let streak=0,best=0;[...records].sort((a,b)=>a.attendance_date.localeCompare(b.attendance_date)).forEach(r=>{if(r.status==="Pending")return;streak=r.status==="Present"?streak+1:0;best=Math.max(best,streak)});
  cal.append(el("p","Sign-ins · "+present+" / "+tracked+" days"+(tracked?" ("+Math.round(present/tracked*100)+"%)":"")+" · Best streak "+best+" days","fa-foot"));
- const tabs=el("div",undefined,"fa-tabs");["Day view","Summary","Absences"].forEach(t=>{const b=button(t,()=>{tab=t;if(t==="Day view"&&api&&!error)fetchDay();else paint()},tab===t?"active":"");b.setAttribute("aria-pressed",String(tab===t));tabs.append(b)});main.append(tabs);
+ const tabs=el("div",undefined,"fa-tabs");["Month calendar","Day view","Summary","Absences"].forEach(t=>{const b=button(t,()=>{tab=t;if(t==="Day view"&&api&&!error)fetchDay();else paint()},tab===t?"active":"");b.setAttribute("aria-pressed",String(tab===t));tabs.append(b)});main.append(tabs);
  if(error){main.append(el("p",error,"fa-message"),button("Retry",fetchMonth));return}
  if(busy){main.append(el("p","Loading attendance…","fa-message"));return}
+ if(tab==="Month calendar"){
+  main.append(el("h2",monthName),el("p","Select a date to open its attendance details. India time.","fa-muted"));
+  const full=el("div",undefined,"fa-full-calendar");
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(w=>full.append(el("div",w,"fa-full-weekday")));
+  for(let i=0;i<offset;i++)full.append(el("div",undefined,"fa-full-empty"));
+  for(let i=1;i<=last;i++){
+   const s=month+"-"+String(i).padStart(2,"0"),r=map.get(s);
+   const b=button("",()=>pickDay(s),"fa-full-date"+(s===today()?" fa-today":""));
+   b.disabled=s>today();
+   b.setAttribute("aria-label",s+" "+(r?.status||(s>today()?"Future date":"No record")));
+   b.append(el("strong",String(i)));
+   if(r)b.append(el("span",r.status,"fa-date-status "+r.status.toLowerCase()));
+   else b.append(el("span",s>today()?"Upcoming":"No record","fa-date-status unrecorded"));
+   full.append(b);
+  }
+  main.append(full);
+  return;
+ }
  if(tab==="Summary"){
   main.append(el("h2","Monthly summary"),el("p",monthName+" · India time","fa-muted"));
   const sum=el("div",undefined,"fa-stats");[["Present",present],["Absent",absent],["Pending",records.filter(r=>r.status==="Pending").length]].forEach(([k,v])=>{const x=el("div");x.append(el("strong",String(v)),el("small",k));sum.append(x)});main.append(sum);return;
@@ -136,7 +154,25 @@ const style=el("style");style.textContent=`
 .fa-session small,.fa-session strong{display:block}.fa-remark,.fa-saved-remark{grid-column:1/-1}.fa-remark textarea{display:block;width:100%;min-height:4rem;border:1px solid var(--line);border-radius:8px;padding:.5rem;margin:.4rem 0}.fa-remark button{margin-right:.4rem}.fa-saved-remark{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .fa-absence-link{display:block;margin:.45rem 0}
 @media(max-width:760px){.fa-layout{grid-template-columns:1fr}.fa-card{padding:.8rem}}
+.fa-full-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4rem;margin:1rem 0}
+.fa-full-weekday{text-align:center;font-size:.78rem;color:var(--muted);padding:.4rem 0;font-weight:600}
+.fde-attendance-panel .fa-full-date{min-height:4.8rem;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:.3rem;padding:.55rem;text-align:left;background:#fff;color:#173143}
+.fde-attendance-panel .fa-full-date.fa-today{border:2px solid var(--teal)}
+.fa-date-status{font-size:.68rem;line-height:1.3;padding:.15rem .3rem;border-radius:5px;overflow-wrap:anywhere}
+.fa-date-status.present{background:#dcfce7;color:#166534}
+.fa-date-status.absent{background:#fee2e2;color:#991b1b}
+.fa-date-status.pending{background:#fef3c7;color:#92400e}
+.fa-date-status.unrecorded{color:var(--muted);background:#eef3f6}
+@media(max-width:520px){.fa-full-calendar{gap:.2rem}.fde-attendance-panel .fa-full-date{padding:.25rem;min-height:3.8rem}.fa-date-status{font-size:.58rem;padding:.1rem}.fa-full-weekday{font-size:.65rem}.fa-tabs{flex-wrap:wrap}}
 @media print{body *{visibility:hidden!important}#fde-attendance-panel,#fde-attendance-panel *{visibility:visible!important}#fde-attendance-panel{position:absolute;left:0;top:0;width:100%}.fa-actions,.fa-tabs,.fa-remark{display:none!important}.fa-layout{display:block}.fa-card{box-shadow:none;margin-bottom:1rem}}
 `;document.head.append(style);
 new MutationObserver(mount).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});mount();
-setInterval(()=>{if(root?.isConnected&&month===today().slice(0,7)&&day!==today()&&tab==="Day view")return},60000);
+let observedDay=today();
+setInterval(()=>{
+ const current=today();if(current===observedDay)return;
+ const previous=observedDay;observedDay=current;
+ if(root?.isConnected){
+  if(month===previous.slice(0,7)&&day===previous){month=current.slice(0,7);day=current}
+  fetchMonth();
+ }
+},60000);
