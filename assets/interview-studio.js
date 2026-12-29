@@ -1,5 +1,5 @@
 // Private, browser-local question library and opt-in webcam practice.
-export function interviewStudio(root, {account, generateLocal}) {
+export function interviewStudio(root, {account, generateLocal, guidedOnly = false, hideGuided = false}) {
   if (!account || !root.isConnected) return;
   const key = "fde.interview.questions.v1." + account;
   const el = (tag, text, cls) => {
@@ -252,7 +252,8 @@ export function interviewStudio(root, {account, generateLocal}) {
     }
   }
   renderGuided();
-  root.append(guided);
+  if (!hideGuided) root.append(guided);
+  if (guidedOnly) return;
 
   root.append(panel); renderList();
   const observer = new MutationObserver(() => {
