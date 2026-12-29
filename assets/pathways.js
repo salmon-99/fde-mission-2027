@@ -71,8 +71,8 @@ export function pathways({node,field,action,db,account,state,checked,navigate,pe
  }
  function roadmap(root){
   const host=node("div",null,"private-roadmap-host");root.append(host);
-  import("./roadmap-manager.js?v=color7").then(mod=>{
-   if(host.isConnected)return mod.mountRoadmaps(host,{db,account,state,navigate});
+  import("./roadmap-manager.js?v=ai8").then(mod=>{
+   if(host.isConnected)return mod.mountRoadmaps(host,{db,account,state,navigate,generateLocal});
   }).catch(()=>{if(host.isConnected)host.replaceChildren(node("p","Could not load roadmaps."))});
   const links=box(root,"Practice and records");
   for(const n of ["AI Doubt Solver","Attendance Calendar","Study Challenges","Digital Certificates","Document Vault","Study Reports"])links.append(jump(n))
