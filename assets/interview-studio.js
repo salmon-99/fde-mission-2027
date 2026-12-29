@@ -59,49 +59,23 @@ export function interviewStudio(root,{account,generateLocal}) {
     report=null;go("Interview Room");
   },true);
   actions.append(start);config.append(actions);
-  const editor=el("div",null,"nis-editor"),editorTitle=el("h3","Add your own questions");
-  editor.append(editorTitle,el("p","Save your own questions and answer outlines for future sessions."));
-  const question=field(editor,"Interview question","textarea"),hint=field(editor,"Expected answer (optional)","textarea");
-  question.rows=2;hint.rows=2;let editing=-1;
-  const list=el("div",null,"nis-list");
-  const reset=()=>{editing=-1;question.value="";hint.value="";save.textContent="Save question";cancel.hidden=true};
-  const save=btn("Save question",()=>{
-    if(!question.value.trim()){notice.textContent="Enter a question.";return}
-    const q={id:editing>=0?questions[editing].id:Date.now().toString(36)+Math.random().toString(36).slice(2),question:question.value.trim(),hint:hint.value.trim(),topic:"Technical",level:level.value,role:role.value};
-    if(editing>=0)questions[editing]=q;else questions.unshift(q);
-    const saved=persist();reset();drawList();notice.textContent=saved?"Question saved and added to My Reports.":"Browser storage is unavailable.";
-  },true);
-  const cancel=btn("Cancel edit",reset);cancel.hidden=true;
-  const ai=btn("Generate with Ollama",async()=>{
-    ai.disabled=true;notice.textContent="Generating question…";
-    try{const q=await generateLocal("Write exactly one "+level.value+" interview question for "+role.value+". Return only the question.",notice);
-      if(q){question.value=q.trim();notice.textContent="Review the generated question before saving."}
-    }catch(e){notice.textContent=e.message||"Ollama is unavailable."}finally{ai.disabled=false}
-  });
-  const sample=btn("Add sample question",()=>{question.value="How would you troubleshoot a slow API?";hint.value="Logs, metrics, tracing, database queries, verification";question.focus()});
-  const editActions=el("div",null,"nis-actions");editActions.append(save,cancel,ai,sample);editor.append(editActions,list);setup.append(editor);
-  function openQuestionDialog(){
+  function openQuestionDialog(editIndex=-1){
     const dialog=el("dialog",null,"nis-dialog"),form=el("form");
-    form.append(el("h3","Add your own question"),el("p","Saved questions automatically appear in My Reports."));
+    form.append(el("h3",editIndex>=0?"Edit question":"Add your own question"),el("p","Saved questions automatically appear in My Reports."));
     const q=field(form,"Interview question","textarea"),a=field(form,"Expected answer (optional)","textarea");
     q.required=true;q.maxLength=500;a.maxLength=1200;q.rows=3;a.rows=3;
-    const controls=el("div",null,"nis-actions"),close=btn("Cancel",()=>dialog.close()),submit=btn("Save question",()=>{
+    if(editIndex>=0&&questions[editIndex]){q.value=questions[editIndex].question;a.value=questions[editIndex].hint||""}
+    const controls=el("div",null,"nis-actions"),close=btn("Cancel",()=>dialog.close()),submit=btn(editIndex>=0?"Update question":"Save question",()=>{
       if(!q.value.trim()){q.reportValidity();q.focus();return}
-      questions.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2),question:q.value.trim(),hint:a.value.trim(),topic:"Technical",level:level.value,role:role.value});
-      const saved=persist();reset();dialog.close();if(view==="My Reports")draw();else drawList();
-      notice.textContent=saved?"Question added to My Reports.":"Question added for this session. Browser storage is unavailable.";
+      const entry={...(editIndex>=0?questions[editIndex]:{id:Date.now().toString(36)+Math.random().toString(36).slice(2),topic:"Technical",level:level.value,role:role.value}),question:q.value.trim(),hint:a.value.trim()};
+      if(editIndex>=0)questions[editIndex]=entry;else questions.unshift(entry);
+      const saved=persist();dialog.close();if(view==="My Reports")draw();
+      notice.textContent=saved?"Question saved to My Reports.":"Question saved for this session. Browser storage is unavailable.";
     },true);
     controls.append(close,submit);form.append(controls);form.onsubmit=e=>{e.preventDefault();submit.click()};
     dialog.append(form);shell.append(dialog);
     dialog.addEventListener("close",()=>{dialog.remove();addTop.focus()},{once:true});
     dialog.showModal();q.focus();
-  }
-  function drawList(){
-    list.replaceChildren(el("h4","Saved questions ("+questions.length+")"));
-    if(!questions.length)list.append(el("p","No custom questions saved yet."));
-    questions.forEach((q,i)=>{const card=el("article",null,"nis-card");card.append(el("strong",q.question),el("p",q.hint||"No expected answer"));
-      const row=el("div",null,"nis-actions");row.append(btn("Edit",()=>{editing=i;question.value=q.question;hint.value=q.hint||"";save.textContent="Update question";cancel.hidden=false;question.focus()}),
-        btn("Remove",()=>{if(!confirm("Remove this saved question?"))return;questions.splice(i,1);persist();reset();drawList()}));card.append(row);list.append(card)});
   }
   function stopMedia(){
     request++;if(recorder&&recorder.state==="recording")recorder.stop();
@@ -120,7 +94,7 @@ export function interviewStudio(root,{account,generateLocal}) {
         if(t==="Performance Report"&&!report){notice.textContent="Finish an interview first.";return}go(t)});
       b.prepend(el("span",["☷","▣","▥","▤"][i],"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
     }
-    if(view==="Interview Setup"){drawList();body.append(setup);return}
+    if(view==="Interview Setup"){body.append(setup);return}
     if(view==="Interview Room"&&run){
       const q=run.questions[run.index];body.className="nis-body nis-room";
       body.append(el("p","Question "+(run.index+1)+" of "+run.questions.length+" · "+run.role,"nis-kicker"));
@@ -180,9 +154,9 @@ export function interviewStudio(root,{account,generateLocal}) {
       questions.forEach((q,i)=>{
         const card=el("article",null,"nis-card");
         card.append(el("strong","Q"+(i+1)+" · "+q.question),el("p","Expected answer: "+(q.hint||"Not provided")));
-        const row=el("div",null,"nis-actions");row.append(btn("Remove question",()=>{
+        const row=el("div",null,"nis-actions");row.append(btn("Edit question",()=>openQuestionDialog(i)),btn("Remove question",()=>{
           if(!confirm("Remove this saved question? Completed interview reports will remain."))return;
-          questions.splice(i,1);const saved=persist();reset();draw();notice.textContent=saved?"Question removed.":"Removed for this session. Browser storage is unavailable.";
+          questions.splice(i,1);const saved=persist();draw();notice.textContent=saved?"Question removed.":"Removed for this session. Browser storage is unavailable.";
         }));card.append(row);own.append(card);
       });
       given.append(el("h3","Questions given in interviews"),el("p","Completed sessions are listed separately from your question library."));
