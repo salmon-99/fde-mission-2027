@@ -115,8 +115,8 @@ export async function library(root,selected){
   const list=courses.filter(c=>{
    const text=[c.title,c.id,subject(c),...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
    return (exact?c===exact:text.includes(term))&&(filter.value==="-1"||Number(filter.value)===c.track)&&(group===0||group===1&&count(c)>0&&count(c)<7||group===2&&count(c)===7||group===3&&state.checks[key(c,"star")])
-  });
-  summary.textContent=list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed";
+  }).sort((a,b)=>count(b)-count(a));
+  summary.textContent=list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed · Highest progress first";
   const active=courses.filter(c=>count(c)>0&&count(c)<7);
   const next=active.find(c=>c.id===state.courseNotes?.lastCourseId)||active[0];
   resume.hidden=!next||!!term||group!==0||filter.value!=="-1";
