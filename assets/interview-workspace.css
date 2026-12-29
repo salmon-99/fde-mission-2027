@@ -1,0 +1,55 @@
+@media screen {
+  .placement-tools:has(.interview-workspace) {
+    background:var(--pd-surface,#fff);border:1px solid var(--pd-line,#d9e4ee);
+    border-radius:18px;padding:clamp(16px,2.5vw,30px);box-shadow:var(--pd-shadow);
+  }
+  .interview-workspace {min-width:0;color:var(--pd-ink,#182c43)}
+  .interview-section-heading {
+    display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--pd-line,#d9e4ee);
+  }
+  .interview-section-heading small {font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--pd-accent,#08796f)}
+  .interview-section-heading h2 {margin:4px 0;font-size:clamp(21px,2.2vw,28px);letter-spacing:-.04em}
+  .interview-section-heading p {margin:4px 0 0;color:var(--pd-muted,#52677d);font-size:15px}
+  .interview-workspace :is(label):has(> :is(input:not([type=checkbox]):not([type=radio]),select,textarea)) {
+    display:grid;gap:7px;align-items:start;margin:14px 0;padding:0;border:0;
+    color:var(--pd-ink,#182c43);font-weight:650;font-size:14px;max-width:100%;
+  }
+  .interview-workspace :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+    box-sizing:border-box;min-width:0;max-width:100%;font-weight:400;line-height:1.5;
+    font-family:inherit;font-size:15px;color:var(--pd-ink,#182c43);
+    border:1px solid var(--pd-line,#d9e4ee);border-radius:9px;
+    background:var(--pd-surface,#fff);padding:10px 12px;
+  }
+  .interview-workspace label > :is(input:not([type=checkbox]):not([type=radio]),textarea) {width:100%}
+  .interview-workspace label > select {width:min(100%,360px);min-height:42px}
+  .interview-workspace textarea {display:block;min-height:120px;resize:vertical;line-height:1.55}
+  .interview-workspace label:has(textarea[rows="12"]) textarea {min-height:180px}
+  .interview-workspace > button,.interview-workspace .question-panel button {
+    border-radius:9px;padding:10px 15px;min-height:40px;font-weight:650;margin:4px 7px 4px 0;
+  }
+  .interview-workspace .interview-refresh {
+    background:var(--pd-soft,#edf4f9);color:var(--pd-ink,#182c43);
+    border:1px solid var(--pd-line,#d9e4ee);margin:0;flex:none;
+  }
+  .interview-workspace :is(.question-tabs,.adv-row) {gap:8px;align-items:center;flex-wrap:wrap}
+  .interview-workspace .question-tabs [role=tab] {margin:0;min-height:38px}
+  .interview-workspace .question-panel iframe {display:block;width:100%;border:1px solid var(--pd-line,#d9e4ee)!important;border-radius:12px}
+  .interview-workspace :is(.pulse-box,.fde-career-card) {
+    border:1px solid var(--pd-line,#d9e4ee);border-radius:13px;
+    padding:clamp(14px,2vw,22px);background:var(--pd-surface,#fff);
+  }
+  .interview-workspace :is(button,input,textarea,select,summary):focus-visible {
+    outline:3px solid #239c90;outline-offset:3px;
+  }
+  /* The standalone advanced practice view shares the same form rhythm. */
+  #view:has(#interview-answer) .adv-label {display:grid;gap:8px;margin:16px 0;font-weight:650}
+  #view:has(#interview-answer) .adv-row {display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+  #view:has(#interview-answer) .adv-question {border-left:3px solid #168579;border-radius:9px;padding:14px 16px}
+  #view:has(#interview-answer) :is(select,textarea) {border-radius:9px;border:1px solid var(--pd-line,#d9e4ee);padding:10px 12px}
+  @media(max-width:600px) {
+    .interview-section-heading {flex-wrap:wrap}
+    .interview-workspace :is(input,select,textarea) {font-size:16px}
+    .interview-workspace .question-tabs {width:100%}
+  }
+}

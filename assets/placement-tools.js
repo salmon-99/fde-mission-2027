@@ -609,6 +609,11 @@ function questionWorkspace(root,initial="Interview Questions"){
 function questions(root){
   const frame=node("iframe");frame.src="questions.html";frame.title="Company question bank";
   frame.style.cssText="width:100%;height:72vh;border:0";
+  frame.addEventListener("load",()=>{
+   const doc=frame.contentDocument;if(!doc?.body)return;
+   const resize=()=>{if(frame.isConnected&&!frame.closest("[hidden]"))frame.style.height=Math.max(360,Math.ceil(doc.body.getBoundingClientRect().height)+2)+"px"};
+   const observer=new ResizeObserver(resize);observer.observe(doc.body);resize();
+  });
   root.append(frame);
 }
 function install(root){
@@ -2182,6 +2187,19 @@ async function showLoading(root,render){
   const timer=setTimeout(()=>root.prepend(loading),170);
   try{await render(root)}finally{clearTimeout(timer);loading.remove()}
 }
+const interviewPageInfo={
+ "Interview Questions":["Question workspace","Generate tailored practice questions or browse the company question bank."],
+ "Company Questions":["Question workspace","Browse company practice questions and answer hints."],
+ "Interview Experiences":["Experience library","Read approved experiences or share preparation tips for review."],
+ "Mock Interview Booking":["Available interview slots","Review and book available mock interview sessions."],
+ "AI Interview Simulator":["Interview setup","Choose a round and target role to generate a practice question."],
+ "Voice Interview":["Voice practice","Choose your language and round, then practice your spoken answer."],
+ "Interview Panel":["Interview studio","Set your practice mode and provide context for your session."],
+ "AI Interview Room":["Practice room","Prepare answers, review feedback and compare your resume."],
+ "Interview Recorder":["Answer recorder","Record and review your interview answers."],
+ "AI Interview Coach":["Answer coaching","Review a question and your answer for specific feedback."],
+ "Interview Reports":["Your interview reports","Review feedback from your completed practice interviews."]
+};
 function mount(){
   if(!admin){
     document.documentElement.dataset.dashboardAccent=state.dashboardAccent||"Teal";
@@ -2191,6 +2209,8 @@ function mount(){
   const host=admin||document.getElementById("placement-tools");
   if(!host)return;
   const root=node("div");
+  const interviewInfo=!admin&&interviewPageInfo[page];
+  if(interviewInfo)root.className="interview-workspace";
   host.replaceChildren(root);
   const campus=campusTools({db,node,field,action,checked,table,account,admin,generateLocal,navigate,toast});
   const options={db,account,node,action,field,table,checked,navigate,generateLocal,resumePicker,day,persist:()=>save()};
@@ -2222,11 +2242,17 @@ function mount(){
   const learn=deferred(academyPages,loadAcademy);
   const center=deferred(["Career Center"],async()=>({views:{"Career Center":(await loadCenter()).home}}));
   const view=admin?analytics:(page==="Account and Alerts"?ops.accountPage:page==="AI Settings"?ops.ai:pathsUI.views[page]||extras.views[page]||study.views[page]||agenda.views[page]||careerBoost.views[page]||studio.views[page]||live.views[page]||center.views[page]||views[page]||campus.views[page]||pro.views[page]||plus.views[page]||release.views[page]||learn.views[page]||work.views[page]||hub.views[page]);
-  root.append(node("h2",admin?"Placement analytics":page==="Placement Roadmap"?"Roadmaps":tr(page)));
+  if(interviewInfo){
+    const heading=node("div",null,"interview-section-heading"),copy=node("div");
+    copy.append(node("small","INTERVIEW WORKSPACE"),node("h2",interviewInfo[0]),node("p",interviewInfo[1]));
+    heading.append(copy);
+    if(view!==simulator){const refresh=action(tr("Refresh"),mount);refresh.className="interview-refresh";heading.append(refresh)}
+    root.append(heading);
+  }else root.append(node("h2",admin?"Placement analytics":page==="Placement Roadmap"?"Roadmaps":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
   }
-  if(view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
+  if(!interviewInfo&&view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
     const shortcuts=node("div",null,"manage-shortcuts"),destinations=new Map();
