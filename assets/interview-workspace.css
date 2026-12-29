@@ -119,3 +119,20 @@
  .studio-extra .lab-status,.studio-extra .lab-report p{white-space:pre-wrap;overflow-wrap:anywhere}
  .studio-extra :is(button,input,textarea,select,summary):focus-visible{outline:3px solid #239c90;outline-offset:2px}
 }
+
+/* Guided studio keeps the NovaHire dark presentation within the portal. */
+.guided-studio {
+  --pd-surface:#11182a;--pd-ink:#edf0ff;--pd-muted:#a9b5ce;--pd-line:#303b55;--pd-soft:#202840;--pd-accent:#b9a6ff;
+  box-sizing:border-box;background:#0d1425;color:var(--pd-ink);border:1px solid var(--pd-line);
+  border-radius:18px;padding:clamp(18px,3vw,32px);margin:16px 0 22px;
+}
+.guided-studio .lab-heading h2{font-size:clamp(24px,3vw,36px);color:#eeeaff}
+.guided-studio .lab-heading small{color:#c2aaff}
+.guided-studio .lab-grid{gap:14px;margin:16px 0}
+.guided-studio label{color:#d9dff4;border:0}
+.guided-studio :is(input,select,textarea){background:#151e32;color:#f0f2ff;border:1px solid #38445d;border-radius:9px;padding:10px;box-sizing:border-box;max-width:100%;font:inherit}
+.guided-studio .lab-primary{background:linear-gradient(110deg,#554de4,#963de0);border-color:#7656ec;color:white}
+.guided-studio .lab-button{background:#202840;color:#e5e7fa;border-color:#38445d}
+.guided-studio :is(h3,p,summary){color:inherit}
+.guided-studio .lab-status{color:#c2aaff}
+.guided-studio .lab-report{background:#151e32;border-color:#38445d}
