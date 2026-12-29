@@ -106,3 +106,16 @@
  .lab-status{color:var(--pd-accent,#08796f);white-space:pre-wrap;overflow-wrap:anywhere}
  .interview-lab :is(button,select,textarea,summary):focus-visible{outline:3px solid #239c90;outline-offset:2px}
 }
+
+@media screen {
+ .studio-extra{margin-top:18px}
+ .studio-block{border-top:1px solid var(--pd-line,#d9e4ee);padding:18px 0;margin-top:14px}
+ .studio-block label{display:grid;gap:6px;margin:12px 0;font-size:14px;font-weight:650}
+ .studio-block :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;font:inherit;color:var(--pd-ink,#182c43);background:var(--pd-surface,#fff);border:1px solid var(--pd-line,#d9e4ee);padding:10px 12px;border-radius:9px}
+ .studio-block textarea{min-height:90px;resize:vertical}
+ .studio-video{display:block;width:min(100%,560px);aspect-ratio:16/9;object-fit:contain;background:#10283c;border-radius:14px;margin:14px 0}
+ .studio-video[hidden]{display:none}
+ .studio-list{margin-top:20px}
+ .studio-extra .lab-status,.studio-extra .lab-report p{white-space:pre-wrap;overflow-wrap:anywhere}
+ .studio-extra :is(button,input,textarea,select,summary):focus-visible{outline:3px solid #239c90;outline-offset:2px}
+}
