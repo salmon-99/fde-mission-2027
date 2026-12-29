@@ -185,8 +185,9 @@
     header(root, "CAREER TOOLKIT", "Resume Builder", "Build a single-column resume with live preview. Your draft stays in this browser; don’t enter personal details on a shared device.");
     const versionKey = resumeVersion === "General" ? resumeKey : resumeKey + "." + resumeVersion;
     const draft = read(versionKey);
+    if(!draft.headline&&window.FDECareerRoles?.roles.some(r=>r.name===resumeVersion))draft.headline=resumeVersion;
     const picker = el("select");
-    for (const version of ["General","Java","MERN","AI"]) picker.append(el("option",version));
+    for (const version of [...new Set(["General","Java","MERN","AI",...(window.FDECareerRoles?.roles||[]).map(r=>r.name)])]) picker.append(el("option",version));
     picker.value = resumeVersion;
     picker.addEventListener("change", () => {
       resumeVersion = picker.value;
@@ -263,6 +264,24 @@
       window.addEventListener("afterprint", () => copy.remove(), {once:true});
       window.print();
     });
+    const rolePanel=el("section","","card");
+    rolePanel.append(el("h3","Target role guidance"));
+    const roleSelect=el("select"),roleLabel=el("label","Choose a role ");
+    roleSelect.append(el("option","Choose a role"));roleSelect.options[0].value="";
+    const groups=new Map();
+    for(const item of window.FDECareerRoles?.roles||[]){
+      if(!groups.has(item.group)){const g=el("optgroup");g.label=item.group;groups.set(item.group,g);roleSelect.append(g)}
+      const option=el("option",item.name);option.value=item.name;groups.get(item.group).append(option);
+    }
+    roleSelect.value=value("headline");
+    roleLabel.append(roleSelect);
+    const roleSkills=el("p"),applyRole=el("button","Use as target role");applyRole.type="button";
+    const showRole=()=>{const item=window.FDECareerRoles?.roles.find(r=>r.name===roleSelect.value);
+      roleSkills.textContent=item?"Suggested skills to review: "+item.skills.join(", "):"Select a role to see suggested skills.";
+      applyRole.disabled=!item};
+    roleSelect.onchange=showRole;showRole();
+    applyRole.onclick=()=>{const input=inputs.get("headline");input.value=roleSelect.value;input.dispatchEvent(new Event("input"))};
+    rolePanel.append(roleLabel,roleSkills,applyRole);form.prepend(rolePanel);
     const ai = el("section", "", "card");
     ai.append(el("h3","AI Resume Builder"));
     const section = el("select");
