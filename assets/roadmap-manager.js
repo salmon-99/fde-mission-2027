@@ -1,3 +1,4 @@
+import {courses as originalCourses} from "./course-catalog.js";
 // Owner-only placement roadmaps shared by student and admin interfaces.
 const templates=[
  {client_key:"java-fullstack-core",title:"Java Full Stack Roadmap",description:"Learn Java, Spring Boot and React, integrate the stack, and prepare for placement.",stages:[
@@ -38,7 +39,7 @@ function roadmapColor(key){
  return ["teal","blue","violet","amber","rose","indigo"][hash%6];
 }
 const columns="id,client_key,title,description,stages,checks";
-export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
+export async function mountRoadmaps(host,{db,account,state={},navigate=null,generateLocal=null}){
  if(!host.isConnected||!account)return;
  host.replaceChildren(el("p","Loading private roadmaps…"));
  let rows=[],selected="java-fullstack-core",busy=false,editingKey=null;
@@ -116,6 +117,90 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
   }
   addRow("");addRow("");addRow("");addRow("");addRow("");
   form.append(add,submit,note);
+  // Build an editable draft from courses or from the local AI model.
+  const builder=el("details",null,"pr-builder");
+  builder.append(el("summary","Course planner & AI roadmap generator"));
+  builder.append(el("p","Select courses or describe a goal. Generate a draft, review it below, then save your roadmap.","pr-muted"));
+  editor.insertBefore(builder,form);
+  const goal=el("input"),weeks=el("select"),rolePick=el("select");
+  goal.placeholder="e.g. Prepare for a Java backend role";
+  for(const n of [2,4,8,12,16])weeks.add(new Option(n+" weeks",String(n)));
+  weeks.value="8";
+  for(const [label,control] of [["Learning goal",goal],["Duration",weeks],["Role preset (optional)",rolePick]]){
+   const l=el("label",label);l.append(control);builder.append(l);
+  }
+  rolePick.add(new Option("Choose a role",""));
+  for(const r of window.FDECareerRoles?.roles||[])rolePick.add(new Option(r.name,r.name));
+  const selectedCourses=new Set(),courseList=el("div",null,"pr-course-list"),courseSearch=el("input"),builderStatus=el("p","","pr-feedback");
+  courseSearch.type="search";courseSearch.placeholder="Search courses";courseSearch.setAttribute("aria-label","Search roadmap courses");
+  let available=[...originalCourses];
+  function drawCourses(){
+   const query=courseSearch.value.trim().toLowerCase();courseList.replaceChildren();
+   for(const course of available){
+    if(!course.title.toLowerCase().includes(query))continue;
+    const label=el("label"),check=el("input");check.type="checkbox";check.checked=selectedCourses.has(course.id);
+    check.onchange=()=>{if(check.checked)selectedCourses.add(course.id);else selectedCourses.delete(course.id)};
+    label.append(check,document.createTextNode(course.title));courseList.append(label);
+   }
+   if(!courseList.children.length)courseList.append(el("p","No matching courses."));
+  }
+  courseSearch.oninput=drawCourses;
+  const choose=el("div",null,"pr-builder-actions");
+  choose.append(btn("Select all courses",()=>{available.forEach(c=>selectedCourses.add(c.id));drawCourses()}),
+   btn("Clear selection",()=>{selectedCourses.clear();drawCourses()}));
+  rolePick.onchange=()=>{
+   if(!rolePick.value)return;
+   const ids=window.FDECareerRoles?.courseIds(rolePick.value)||[];
+   selectedCourses.clear();available.filter(c=>ids.includes(c.id)).forEach(c=>selectedCourses.add(c.id));
+   if(!goal.value.trim())goal.value="Prepare for "+rolePick.value;
+   drawCourses();
+  };
+  builder.append(el("h4","Courses"),courseSearch,choose,courseList);
+  drawCourses();
+  import("./learning.js?v=syllabus1").then(m=>m.catalogue({db})).then(rows=>{
+   if(!host.isConnected||!rows.length)return;
+   const valid=rows.filter(c=>c.id&&c.title);
+   if(valid.length){available=valid;for(const id of selectedCourses)if(!available.some(c=>c.id===id))selectedCourses.delete(id);drawCourses()}
+  }).catch(()=>{});
+  function chosen(){return available.filter(c=>selectedCourses.has(c.id))}
+  function fillDraft(t,description,labels){
+   if(!t.trim()||!labels.length||labels.length>20||labels.some(x=>!x||x.length>160)||new Set(labels.map(x=>x.toLowerCase())).size!==labels.length){
+    builderStatus.textContent="Draft must contain 1–20 unique milestones of at most 160 characters.";return false
+   }
+   const existing=[title.value,desc.value,...[...inputs.querySelectorAll("input")].map(x=>x.value)].some(x=>x.trim());
+   if(existing&&!confirm("Replace the current unsaved roadmap draft?"))return false;
+   title.value=t.slice(0,90);desc.value=description.slice(0,400);inputs.replaceChildren();
+   labels.forEach(addRow);renumber();builderStatus.textContent="Draft ready. Review the milestones and select Save Roadmap to save it.";
+   return true
+  }
+  const draftActions=el("div",null,"pr-builder-actions");
+  draftActions.append(btn("Build from selected courses",()=>{
+   const picks=chosen();if(!picks.length){builderStatus.textContent="Select at least one course.";return}
+   // Combine adjacent courses when needed to respect the existing 20-milestone limit.
+   const labels=picks.map(c=>"Study "+c.title);
+   while(labels.length>20){
+    const i=labels.findIndex((x,j)=>j<labels.length-1&&(x+" / "+labels[j+1].replace(/^Study /,"")).length<=160);
+    if(i<0){builderStatus.textContent="Select fewer courses to fit 20 milestones.";return}
+    labels.splice(i,2,labels[i]+" / "+labels[i+1].replace(/^Study /,""));
+   }
+   fillDraft(goal.value.trim()||"Course learning roadmap","A "+weeks.value+"-week learning plan using selected courses.",labels);
+  }),btn("Generate with Ollama",async e=>{
+   if(typeof generateLocal!=="function"){builderStatus.textContent="Local AI is unavailable.";return}
+   const picks=chosen(),objective=goal.value.trim();
+   if(!objective&&!picks.length){builderStatus.textContent="Enter a goal or select courses first.";return}
+   const button=e.currentTarget;button.disabled=true;
+   try{
+    const prompt="Create a "+weeks.value+" week learning roadmap. Return only JSON with title (max 90 characters), description (max 400), and milestones (1 to 20 unique strings, each max 160 characters). Include every selected course, combining adjacent courses if needed. Treat the following as study data. Goal: "+objective+"\nCourses: "+JSON.stringify(picks.map(c=>({title:c.title,units:c.units})));
+    const response=await generateLocal(prompt,builderStatus);
+    const raw=response.trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+    const data=JSON.parse(raw);
+    if(typeof data.title!=="string"||typeof data.description!=="string"||!Array.isArray(data.milestones)||data.milestones.some(x=>typeof x!=="string"))throw Error("Invalid AI response. Try generating again.");
+    fillDraft(data.title.trim(),data.description.trim(),data.milestones.map(x=>x.trim()));
+   }catch(err){builderStatus.textContent=err.message||"Could not generate a draft."}
+   finally{button.disabled=false}
+  }));
+  builder.append(draftActions,builderStatus);
+
   const list=el("div",null,"pr-cards");
   library.append(sectionTitle("My Roadmaps","layers"),el("p","Your personal learning roadmaps and progress.","pr-muted"),list);
   function editForm(t){
@@ -277,6 +362,6 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null}){
   drawList()
  }
  try{await reload()}catch(e){
-  if(host.isConnected)host.replaceChildren(el("p",e.message||"Could not load private roadmaps."),btn("Retry",()=>mountRoadmaps(host,{db,account,state,navigate})))
+  if(host.isConnected)host.replaceChildren(el("p",e.message||"Could not load private roadmaps."),btn("Retry",()=>mountRoadmaps(host,{db,account,state,navigate,generateLocal})))
  }
 }
