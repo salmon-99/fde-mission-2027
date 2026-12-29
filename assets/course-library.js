@@ -1,3 +1,4 @@
+import {additionalCourses} from "./additional-courses.js?v=1";
 import {roleCourses} from "./role-courses.js?v=1";
 import {courseTabs} from "./course-resources.js?v=private4";
 import {courses as original,tracks} from "./course-catalog.js";
@@ -51,8 +52,12 @@ export async function library(root,selected){
    }
   }catch{offline=true}
  }
- const supplemental=roleCourses();
- const ids=new Set(courses.map(c=>c.id));courses=[...courses,...supplemental.filter(c=>!ids.has(c.id))];
+ // Keep self-study guides available alongside live course records.
+ // Live records take precedence when a course has the same stable ID.
+ const merged=new Map(original.map(c=>[c.id,c]));
+ for(const c of courses)merged.set(c.id,c);
+ for(const c of [...roleCourses(),...additionalCourses])if(!merged.has(c.id))merged.set(c.id,c);
+ courses=[...merged.values()];
  if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
 
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
@@ -98,7 +103,7 @@ export async function library(root,selected){
  }
  catalog.append(resume,heading,tabs,summary);
  if(ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
- if(offline)catalog.append(el("p","Live courses unavailable. Showing original guides only. Reopen Courses to retry."));
+ if(offline)catalog.append(el("p","Live courses unavailable. Showing available self-study guides. Reopen Courses to retry."));
  catalog.append(grid);
  if(ctx&&!offline&&window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  detail.hidden=true;root.replaceChildren(catalog,detail);
