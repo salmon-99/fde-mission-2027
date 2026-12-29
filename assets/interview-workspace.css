@@ -81,3 +81,28 @@
     .iw-tool-nav button {font-size:13px;padding:8px 10px}
   }
 }
+
+/* Integrated timed mock studio */
+@media screen {
+ .iw-tool-picker{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--pd-muted,#52677d);font-weight:600;font-size:14px}
+ .iw-tool-picker select,.interview-lab :is(select,textarea){font:inherit;color:var(--pd-ink,#182c43);background:var(--pd-surface,#fff);border:1px solid var(--pd-line,#d9e4ee);border-radius:9px;padding:10px 12px;max-width:100%}
+ .iw-tool-picker select{min-width:min(240px,100%)}
+ .interview-lab{margin-top:20px;border:1px solid var(--pd-line,#d9e4ee);background:var(--pd-surface,#fff);color:var(--pd-ink,#182c43);border-radius:17px;padding:clamp(16px,2.4vw,28px)}
+ .lab-heading{border-bottom:1px solid var(--pd-line,#d9e4ee);padding-bottom:14px;margin-bottom:16px}
+ .lab-heading small{color:var(--pd-accent,#08796f);font-size:10px;letter-spacing:.14em;font-weight:800}
+ .lab-heading h2{margin:4px 0}.lab-heading p,.interview-lab>p{color:var(--pd-muted,#52677d)}
+ .lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
+ .interview-lab label{display:grid;gap:6px;font-weight:650;font-size:14px}
+ .interview-lab textarea{width:100%;resize:vertical;min-height:120px}
+ .lab-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+ .interview-lab :is(.lab-button,.lab-primary){font:600 14px system-ui,sans-serif;border-radius:9px;padding:10px 14px;cursor:pointer}
+ .lab-button{background:var(--pd-soft,#edf4f9);color:var(--pd-ink,#182c43);border:1px solid var(--pd-line,#d9e4ee)}
+ .lab-primary{background:#08796f;color:white;border:1px solid #08796f}
+ .interview-lab button:disabled{opacity:.55;cursor:default}
+ .lab-count{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;color:var(--pd-muted,#52677d);font-weight:700}
+ .lab-clock{font-variant-numeric:tabular-nums;color:var(--pd-accent,#08796f)}
+ .lab-report{border:1px solid var(--pd-line,#d9e4ee);padding:12px;border-radius:10px;margin:8px 0}
+ .lab-report summary{cursor:pointer;font-weight:650}
+ .lab-status{color:var(--pd-accent,#08796f);white-space:pre-wrap;overflow-wrap:anywhere}
+ .interview-lab :is(button,select,textarea,summary):focus-visible{outline:3px solid #239c90;outline-offset:2px}
+}
