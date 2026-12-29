@@ -259,3 +259,20 @@ html[data-theme=dark] .agenda-warning small{color:#ffc384}
 #nav .fde-section[data-section="Interview"] > button[data-route]:focus-visible {
   outline:2px solid #8df0d8;outline-offset:1px;
 }
+
+
+.question-tabs {
+  display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 18px;padding:5px;
+  border:1px solid #b7cbdc;border-radius:12px;background:#e6eef5;width:fit-content;
+}
+.question-tabs [role=tab] {
+  border:0;border-radius:8px;padding:10px 16px;background:transparent;
+  color:#38536b;font-weight:650;cursor:pointer;
+}
+.question-tabs [aria-selected=true] {background:#08786d;color:white;box-shadow:0 2px 6px #13483e25}
+.question-tabs [role=tab]:focus-visible {outline:3px solid #299c8d;outline-offset:2px}
+.question-panel[hidden] {display:none!important}
+.question-panel iframe {border-radius:12px!important;background:white}
+html[data-theme=dark] .question-tabs {background:#223248;border-color:#40556b}
+html[data-theme=dark] .question-tabs [role=tab] {color:#c9d9e8}
+html[data-theme=dark] .question-tabs [aria-selected=true] {background:#08786d;color:white}

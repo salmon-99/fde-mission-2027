@@ -570,6 +570,42 @@ async function studyPlan(root){
     state.weeklyAIPlan=plan;save();output.textContent=plan;
   }),action("Ollama setup",()=>navigate("Local AI Assistant")),status,output);
 }
+// Keep both question tools mounted while switching tabs so drafts are retained.
+function questionWorkspace(root,initial="Interview Questions"){
+ const names=["Interview Questions","Company Questions"].filter(name=>!hiddenModules.includes(name));
+ const tabs=node("div",null,"question-tabs");tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","Question tools");
+ const panels=new Map(),buttons=new Map();
+ function select(name,focus=false){
+  for(const [key,panel] of panels){
+   const active=key===name;panel.hidden=!active;
+   const tab=buttons.get(key);tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
+   if(active&&!panel.dataset.loaded){
+    panel.dataset.loaded="true";
+    if(key==="Interview Questions")writingAssistant(panel,"questions");else questions(panel);
+   }
+  }
+  if(focus)buttons.get(name)?.focus();
+ }
+ for(const name of names){
+  const tab=node("button",tr(name));tab.type="button";tab.id="question-tab-"+names.indexOf(name);
+  tab.setAttribute("role","tab");tab.setAttribute("aria-controls","question-panel-"+names.indexOf(name));
+  const panel=node("section",null,"question-panel");panel.id="question-panel-"+names.indexOf(name);
+  panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);
+  tab.onclick=()=>select(name);
+  tab.onkeydown=e=>{
+   const i=names.indexOf(name);let next;
+   if(e.key==="ArrowRight")next=(i+1)%names.length;
+   else if(e.key==="ArrowLeft")next=(i+names.length-1)%names.length;
+   else if(e.key==="Home")next=0;
+   else if(e.key==="End")next=names.length-1;
+   else return;
+   e.preventDefault();select(names[next],true);
+  };
+  buttons.set(name,tab);panels.set(name,panel);tabs.append(tab);
+ }
+ root.append(tabs,...panels.values());
+ if(names.length)select(names.includes(initial)?initial:names[0]);
+}
 function questions(root){
   const frame=node("iframe");frame.src="questions.html";frame.title="Company question bank";
   frame.style.cssText="width:100%;height:72vh;border:0";
@@ -1822,7 +1858,7 @@ const views={
   "Mentor Appointments":appointments,
   "AI Cover Letter":root=>writingAssistant(root,'letter'),
   "AI Doubt Solver":root=>writingAssistant(root,'doubt'),
-  "Interview Questions":root=>writingAssistant(root,'questions'),
+  "Interview Questions":root=>questionWorkspace(root,"Interview Questions"),
   "Study Rooms":focusRoom,
   "Challenge Rankings":challengeRanks,
   "Resume Review":resumeReviews,
@@ -1846,7 +1882,7 @@ const views={
   "Appearance":appearance,
   "Coding Playground":root=>playground(root),
   "Daily Challenge":root=>playground(root,true),
-  "Company Questions":questions,
+  "Company Questions":root=>questionWorkspace(root,"Company Questions"),
   "Achievements":achievements,
   "Student Profile":profile,
   "Mentor Dashboard":mentors,
@@ -1930,7 +1966,7 @@ const visiblePage=name=>window.fdeMenu.visible(name)&&!hiddenModules.includes(na
 const categories=window.fdeMenu.groups;
 function studentNav(){
   const nav=document.getElementById("nav");
-  const groups=new Map(categories.map(([name,entries])=>[name,entries.filter(n=>pages.includes(n)&&visiblePage(n))]));
+  const groups=new Map(categories.map(([name,entries])=>[name,entries.filter(n=>pages.includes(n)&&visiblePage(n)&&(n!=="Company Questions"||!visiblePage("Interview Questions")))]));
   nav.replaceChildren();
   const favorites=state.favouritePages||=[];
   const saved=node("details");saved.open=favorites.some(visiblePage);
@@ -1967,10 +2003,10 @@ function studentNav(){
     }
     for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
-      const button=node("button",name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),page===title?"active":"");
+      const button=node("button",name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
       button.dataset.route=title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
-      if(title===page)button.setAttribute("aria-current","page");
+      if(title===page||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
       if(more&&!primary.includes(title))more.append(button);else section.append(button);
     }
     if(more)section.append(more);
