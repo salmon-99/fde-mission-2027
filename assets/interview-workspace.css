@@ -136,3 +136,39 @@
 .guided-studio :is(h3,p,summary){color:inherit}
 .guided-studio .lab-status{color:#c2aaff}
 .guided-studio .lab-report{background:#151e32;border-color:#38445d}
+
+/* Unified Interview Studio */
+.nis {
+ --nis-bg:#0b1020;--nis-panel:#121a2b;--nis-line:#2b3550;--nis-text:#edf0ff;--nis-muted:#a8b4ce;
+ color:var(--nis-text);background:var(--nis-bg);border:1px solid var(--nis-line);border-radius:18px;
+ overflow:hidden;box-shadow:0 12px 34px #17234120;font:16px/1.5 system-ui,sans-serif;margin:12px 0 24px;
+}
+.nis *{box-sizing:border-box}
+.nis-head{padding:clamp(22px,4vw,42px) clamp(18px,4vw,40px) 20px;text-align:center;background:linear-gradient(125deg,#151b39,#171329)}
+.nis-head small,.nis-kicker,.nis-report small{color:#b9a9ff;font-size:12px;font-weight:750;letter-spacing:.08em}
+.nis-head h2{font-size:clamp(26px,3.8vw,42px);line-height:1.15;margin:8px 0;color:#f0eaff;letter-spacing:-.04em}
+.nis p{color:var(--nis-muted);margin:8px 0;overflow-wrap:anywhere}
+.nis-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:14px clamp(14px,3vw,30px);border-bottom:1px solid var(--nis-line);margin:0}
+.nis button{font:600 14px system-ui,sans-serif;cursor:pointer;border-radius:9px;padding:10px 15px;line-height:1.4}
+.nis .nis-button{background:#1a2236;color:#e0e6f7;border:1px solid #34405c}
+.nis .nis-primary,.nis .selected{background:linear-gradient(115deg,#5147df,#8739d7);color:white;border:1px solid #8261ef}
+.nis button:hover{filter:brightness(1.17)}
+.nis :focus-visible{outline:3px solid #b9a9ff;outline-offset:2px}
+.nis-body{padding:clamp(16px,3vw,32px)}
+.nis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
+.nis label{display:grid;gap:7px;font-size:14px;font-weight:650;color:#d5dcf0;border:0;padding:8px 0}
+.nis :is(input,select,textarea){width:100%;max-width:100%;background:#0e1526;color:#f2f4ff;border:1px solid #35415c;border-radius:9px;padding:11px 12px;font:inherit}
+.nis textarea{resize:vertical}
+.nis .nis-check{display:flex;align-items:center;gap:10px;margin:12px 0}
+.nis-check input{width:18px;height:18px;accent-color:#8d63ff}
+.nis-editor,.nis-card,.nis-report{background:var(--nis-panel);border:1px solid var(--nis-line);border-radius:12px;padding:16px;margin:14px 0}
+.nis-editor{margin-top:24px}
+.nis h3,.nis h4,.nis strong,.nis summary{color:var(--nis-text)}
+.nis summary{cursor:pointer;font-weight:650}
+.nis-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.nis-notice{padding:0 20px 12px;color:#c7baff!important}
+.nis-notice:empty{display:none}
+.nis video{display:block;width:min(100%,560px);aspect-ratio:16/9;background:#070b15;border-radius:10px;margin:12px 0}
+.nis video[hidden],.nis [hidden]{display:none!important}
+.nis progress{width:100%;accent-color:#9464ff}
+.nis-report strong{font-size:30px;color:#b9a9ff}
