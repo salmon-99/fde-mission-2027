@@ -25,7 +25,8 @@ export function interviewStudio(root,{account,generateLocal}) {
     if((run||report)&&!confirm("Clear this session and report? Saved questions will remain."))return;
     run=null;report=null;go("Interview Setup");
   });
-  const barActions=el("div",null,"nis-bar-actions");barActions.append(status,resetSession);bar.append(brand,barActions);
+  const addTop=btn("＋ Add question",()=>openQuestionDialog(),true);addTop.setAttribute("aria-label","Add your own question");
+  const barActions=el("div",null,"nis-bar-actions");barActions.append(status,addTop,resetSession);bar.append(brand,barActions);
   const layout=el("div",null,"nis-layout"),side=el("aside",null,"nis-side"),main=el("main",null,"nis-main");
   side.append(tabs);main.append(head,body,notice);layout.append(side,main);shell.append(bar,layout);root.append(shell);
   let view="Interview Setup",run=null,report=null,stream=null,recorder=null,clip="",speech=null,disposed=false,request=0;
@@ -79,6 +80,22 @@ export function interviewStudio(root,{account,generateLocal}) {
   });
   const sample=btn("Add sample question",()=>{question.value="How would you troubleshoot a slow API?";hint.value="Logs, metrics, tracing, database queries, verification";question.focus()});
   const editActions=el("div",null,"nis-actions");editActions.append(save,cancel,ai,sample);editor.append(editActions,list);setup.append(editor);
+  function openQuestionDialog(){
+    const dialog=el("dialog",null,"nis-dialog"),form=el("form");
+    form.append(el("h3","Add your own question"),el("p","Saved questions automatically appear in My Reports."));
+    const q=field(form,"Interview question","textarea"),a=field(form,"Expected answer (optional)","textarea");
+    q.required=true;q.maxLength=500;a.maxLength=1200;q.rows=3;a.rows=3;
+    const controls=el("div",null,"nis-actions"),close=btn("Cancel",()=>dialog.close()),submit=btn("Save question",()=>{
+      if(!q.value.trim()){q.reportValidity();q.focus();return}
+      questions.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2),question:q.value.trim(),hint:a.value.trim(),topic:"Technical",level:level.value,role:role.value});
+      const saved=persist();reset();dialog.close();if(view==="My Reports")draw();else drawList();
+      notice.textContent=saved?"Question added to My Reports.":"Question added for this session. Browser storage is unavailable.";
+    },true);
+    controls.append(close,submit);form.append(controls);form.onsubmit=e=>{e.preventDefault();submit.click()};
+    dialog.append(form);shell.append(dialog);
+    dialog.addEventListener("close",()=>{dialog.remove();addTop.focus()},{once:true});
+    dialog.showModal();q.focus();
+  }
   function drawList(){
     list.replaceChildren(el("h4","Saved questions ("+questions.length+")"));
     if(!questions.length)list.append(el("p","No custom questions saved yet."));
@@ -160,7 +177,14 @@ export function interviewStudio(root,{account,generateLocal}) {
       const own=el("section",null,"nis-report-group"),given=el("section",null,"nis-report-group");
       own.append(el("h3","My added questions"),el("p","Questions you saved in Interview Setup appear here automatically."));
       if(!questions.length)own.append(el("p","No saved questions yet."));
-      questions.forEach((q,i)=>{const card=el("article",null,"nis-card");card.append(el("strong","Q"+(i+1)+" · "+q.question),el("p","Expected answer: "+(q.hint||"Not provided")));own.append(card)});
+      questions.forEach((q,i)=>{
+        const card=el("article",null,"nis-card");
+        card.append(el("strong","Q"+(i+1)+" · "+q.question),el("p","Expected answer: "+(q.hint||"Not provided")));
+        const row=el("div",null,"nis-actions");row.append(btn("Remove question",()=>{
+          if(!confirm("Remove this saved question? Completed interview reports will remain."))return;
+          questions.splice(i,1);const saved=persist();reset();draw();notice.textContent=saved?"Question removed.":"Removed for this session. Browser storage is unavailable.";
+        }));card.append(row);own.append(card);
+      });
       given.append(el("h3","Questions given in interviews"),el("p","Completed sessions are listed separately from your question library."));
       if(!history.length)given.append(el("p","Finish an interview to see its questions and results here."));
       history.forEach((r,i)=>{
