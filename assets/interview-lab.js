@@ -1,3 +1,4 @@
+import {interviewStudio} from "./interview-studio.js?v=1";
 // Advanced practice for the existing Interview Workspace.
 export function interviewLab(root,{account,navigate,generateLocal}) {
   if (!account || !root.isConnected) return;
@@ -91,6 +92,7 @@ export function interviewLab(root,{account,navigate,generateLocal}) {
   actions.append(start,btn("Question bank",()=>navigate("Interview Questions")),btn("Interview reports",()=>navigate("Interview Reports")));
   panel.append(form,actions,make("p","Reports stay in this browser for your signed-in account. Optional AI feedback uses your local Ollama server."),area,status,history);
   root.append(panel);reports();
+  interviewStudio(root,{account,generateLocal});
   // Navigation and sign-out remove the workspace. Release the countdown then.
   const observer=new MutationObserver(()=>{if(!panel.isConnected){stop();observer.disconnect()}});
   observer.observe(document.body,{childList:true,subtree:true});
