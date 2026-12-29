@@ -6,8 +6,8 @@ export function interviewStudio(root,{account,generateLocal}) {
   const btn=(text,fn,primary=false)=>{const b=el("button",text,primary?"nis-primary":"nis-button");b.type="button";b.onclick=fn;return b};
   const field=(parent,label,type="input",values=[])=>{const l=el("label",label),n=el(type);values.forEach(v=>n.append(el("option",v)));l.append(n);parent.append(l);return n};
   const shell=el("section",null,"nis"), head=el("div",null,"nis-head");
-  head.append(el("small","FDE MISSION · INTERVIEW STUDIO"),el("h2","AI-Powered Interview Studio"),
-    el("p","Set up a practice interview, answer questions and review your performance."));
+  head.append(el("small","FDE MISSION · PRACTICE LAB"),el("h2","Interview Practice Lab"),
+    el("p","Build a practice session, work through questions and review your results."));
   const tabs=el("nav",null,"nis-tabs"),body=el("div",null,"nis-body"),notice=el("p","","nis-notice");
   notice.setAttribute("role","status");shell.append(head,tabs,body,notice);root.append(shell);
   let view="Interview Setup",run=null,report=null,stream=null,recorder=null,clip="",speech=null,disposed=false,request=0;
@@ -18,14 +18,15 @@ export function interviewStudio(root,{account,generateLocal}) {
     "Java Developer":[["Explain dependency injection in Spring Boot.","Constructor injection, dependencies, testability"],["How would you design a REST endpoint?","Resources, validation, status codes"],["How would you diagnose a slow SQL query?","Execution plan, indexes, measurement"],["How do Java collections differ?","List, set, map, ordering"],["How would you test a service?","Unit tests, integration tests, mocks"]],
     "Frontend Developer":[["How would you manage state in React?","Component state, context, lifting state"],["How do you make a form accessible?","Labels, keyboard, errors"],["How would you improve page performance?","Measure, lazy loading, bundle size"],["When would you use grid or flexbox?","Dimensions, layout"],["How do you handle API errors?","Loading, retry, error state"]]
   };
-  const setup=el("div"), grid=el("div",null,"nis-grid");setup.append(grid);
+  const setup=el("div",null,"nis-setup"), config=el("section",null,"nis-config"), grid=el("div",null,"nis-grid");
+  config.append(el("h3","Session settings"),el("p","Choose your role and practice level."),grid);setup.append(config);
   const name=field(grid,"Candidate name");name.value="";name.placeholder="Enter your name";
   const role=field(grid,"Target role","select",Object.keys(bank));
   const level=field(grid,"Experience level","select",["Entry-Level","Mid-Level","Senior-Level"]);level.value="Mid-Level";
   const length=field(grid,"Interview length","select",["3","5"]);
-  const include=field(setup,"Include saved custom questions");include.type="checkbox";include.parentElement.className="nis-check";include.checked=true;
+  const include=field(config,"Include saved custom questions");include.type="checkbox";include.parentElement.className="nis-check";include.checked=true;
   const actions=el("div",null,"nis-actions");
-  const start=btn("Start AI Interview",()=>{
+  const start=btn("Start interview",()=>{
     if(!name.value.trim()){notice.textContent="Enter a candidate name.";name.focus();return}
     if(run&&!confirm("Replace the active interview?"))return;
     const list=bank[role.value].slice(0,Number(length.value)).map(([question,hint])=>({question,hint}));
@@ -33,9 +34,9 @@ export function interviewStudio(root,{account,generateLocal}) {
     run={name:name.value.trim(),role:role.value,level:level.value,questions:list,answers:[],index:0,draft:""};
     report=null;go("Interview Room");
   },true);
-  actions.append(start);setup.append(actions);
+  actions.append(start);config.append(actions);
   const editor=el("div",null,"nis-editor"),editorTitle=el("h3","Add your own questions");
-  editor.append(editorTitle);
+  editor.append(editorTitle,el("p","Save your own questions and answer outlines for future sessions."));
   const question=field(editor,"Interview question","textarea"),hint=field(editor,"Expected answer (optional)","textarea");
   question.rows=2;hint.rows=2;let editing=-1;
   const list=el("div",null,"nis-list");
@@ -53,7 +54,8 @@ export function interviewStudio(root,{account,generateLocal}) {
       if(q){question.value=q.trim();notice.textContent="Review the generated question before saving."}
     }catch(e){notice.textContent=e.message||"Ollama is unavailable."}finally{ai.disabled=false}
   });
-  const editActions=el("div",null,"nis-actions");editActions.append(save,cancel,ai);editor.append(editActions,list);setup.append(editor);
+  const sample=btn("Add sample question",()=>{question.value="How would you troubleshoot a slow API?";hint.value="Logs, metrics, tracing, database queries, verification";question.focus()});
+  const editActions=el("div",null,"nis-actions");editActions.append(save,cancel,ai,sample);editor.append(editActions,list);setup.append(editor);
   function drawList(){
     list.replaceChildren(el("h4","Saved questions ("+questions.length+")"));
     if(!questions.length)list.append(el("p","No custom questions saved yet."));
@@ -72,15 +74,15 @@ export function interviewStudio(root,{account,generateLocal}) {
     view=dest;notice.textContent="";draw();
   }
   function draw(){
-    tabs.replaceChildren();body.replaceChildren();
-    for(const t of ["Interview Setup","Interview Room","Performance Report"]){
+    tabs.replaceChildren();body.replaceChildren();body.className="nis-body";
+    for(const [i,t] of ["Interview Setup","Interview Room","Performance Report"].entries()){
       const b=btn(t,()=>{if(t==="Interview Room"&&!run){notice.textContent="Start an interview first.";return}
         if(t==="Performance Report"&&!report){notice.textContent="Finish an interview first.";return}go(t)});
-      b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
+      b.prepend(el("span",String(i+1),"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
     }
     if(view==="Interview Setup"){drawList();body.append(setup);return}
     if(view==="Interview Room"&&run){
-      const q=run.questions[run.index];
+      const q=run.questions[run.index];body.className="nis-body nis-room";
       body.append(el("p","Question "+(run.index+1)+" of "+run.questions.length+" · "+run.role,"nis-kicker"));
       const progress=el("progress");progress.max=run.questions.length;progress.value=run.index+1;body.append(progress,el("h3",q.question));
       const answer=field(body,"Your answer","textarea");answer.rows=7;answer.value=run.draft;answer.oninput=()=>{run.draft=answer.value};
