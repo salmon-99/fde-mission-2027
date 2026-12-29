@@ -64,6 +64,34 @@ export async function library(root,selected){
   tabs.append(btn(label,()=>{group=i;draw()}))
  });
  heading.append(search,filter);
+ const pathway=el("section",null,"cl-role-pathway");
+ const rolePicker=el("select"),roleLabel=el("label","Target role for course recommendations"),pathList=el("div");
+ roleLabel.append(rolePicker);pathway.append(el("h2","Role learning paths"),roleLabel,pathList);
+ const roleData=window.FDECareerRoles;
+ if(roleData){
+  rolePicker.append(new Option("Choose a role",""));
+  const groups=new Map();
+  for(const r of roleData.roles){
+   if(!groups.has(r.group)){const g=el("optgroup");g.label=r.group;groups.set(r.group,g);rolePicker.append(g)}
+   groups.get(r.group).append(new Option(r.name,r.name));
+  }
+  function drawPath(){
+   pathList.replaceChildren();const role=roleData.roles.find(r=>r.name===rolePicker.value);
+   if(!role){pathList.append(el("p","Choose a role to see relevant courses and skills."));return}
+   pathList.append(el("p","Skills · "+role.skills.join(", ")));
+   const ids=roleData.courseIds(role.name),matches=courses.filter(c=>ids.includes(c.id));
+   pathList.append(el("h3","Available courses"));
+   if(!matches.length)pathList.append(el("p","No matching course is currently in the catalog."));
+   for(const c of matches)pathList.append(btn(c.title,()=>open(c),"cl-role-course"));
+   const covered=new Set(matches.flatMap(c=>roleData.courseSkills[c.id]||[]).map(x=>x.toLowerCase()));
+   const missing=role.skills.filter(x=>!covered.has(x.toLowerCase()));
+   if(missing.length){
+    pathList.append(el("h3","Additional topics"));
+    for(const skill of missing){const a=link("Find "+skill+" lessons","https://www.youtube.com/results?search_query="+encodeURIComponent(skill+" tutorial"));pathList.append(a,document.createTextNode(" · "))}
+   }
+  }
+  rolePicker.onchange=drawPath;drawPath();catalog.append(pathway);
+ }
  catalog.append(resume,heading,tabs,summary);
  if(ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing original guides only. Reopen Courses to retry."));
