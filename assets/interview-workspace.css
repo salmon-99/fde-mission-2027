@@ -193,3 +193,6 @@
 .nis progress{width:100%;accent-color:#08796f}
 .nis :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media(max-width:550px){.nis-status{display:none}.nis .nis-top{padding:10px}.nis-tabs .nis-button{padding:7px;font-size:13px}.nis-step{display:none}}
+
+.nis-report-group{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.nis-report-group h3{margin:0 0 5px}.nis-report-group h4{margin:14px 0 4px}
