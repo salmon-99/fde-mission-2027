@@ -1,3 +1,4 @@
+import {interviewLab} from "./interview-lab.js?v=1";
 import {insightPages,academyPages} from "./feature-pages.js";
 import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
@@ -1996,13 +1997,13 @@ function interviewWorkspaceNav(){
   button.setAttribute("aria-pressed",String(name===current[0]));
   button.onclick=()=>{if(name!==current[0])navigate(items[0])};groups.append(button);
  }
+ const label=node("label","Choose a tool","iw-tool-picker");
+ const picker=node("select");picker.setAttribute("aria-label","Choose an interview tool");
  for(const name of current[1]){
-  const button=node("button",tr(name==="Interview prep"?"Interview prep":name));button.type="button";
-  if(name===page||(page==="Company Questions"&&name==="Company Questions")){
-   button.classList.add("active");button.setAttribute("aria-current","page")
-  }
-  button.onclick=()=>navigate(name);tools.append(button);
+  const option=node("option",tr(name));option.value=name;option.selected=name===page;picker.append(option);
  }
+ picker.onchange=()=>navigate(picker.value);
+ label.append(picker);tools.append(label);
  nav.append(heading,groups,tools);view.prepend(nav);
 }
 function studentNav(){
@@ -2374,6 +2375,10 @@ function mount(){
       }
       restoreOrder()
     })
+  }
+  if(!admin&&account&&page==="Interview prep"){
+    const labRoot=node("div");root.after(labRoot);
+    interviewLab(labRoot,{account,navigate,generateLocal});
   }
   showLoading(root,view).catch(error=>failedView(root,error,view));
 }
