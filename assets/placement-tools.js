@@ -2010,24 +2010,27 @@ function studentNav(){
       if(!section.open)return;
       for(const other of nav.querySelectorAll(".fde-section[open]"))if(other!==section)other.open=false;
     };
-    const dividers={};
-    const primary=name==="Placement"?["Placement Readiness","AI Analyzer","Placement Drives","Application Tracker","Offer Tracker"]:[];
-    const ordered=name==="Placement"?[...primary.filter(x=>members.includes(x)),...members.filter(x=>!primary.includes(x))]:members;
-    let more=null;
-    if(name==="Placement"&&members.some(x=>!primary.includes(x))){
-      more=node("details",null,"fde-more-placement");
-      more.open=members.includes(page)&&!primary.includes(page);
-      more.append(node("summary","More placement"));
-    }
+    // Group placement tools by the stage of the student journey.
+    const placementStages=[
+      ["Preparation",["Placement Readiness","AI Analyzer","Placement Coach","Company Prep"]],
+      ["Drives & exams",["Placement Drives","Placement Calendar","Campus Registration","Campus Exams","Drive Rooms","Mock Placement Drive"]],
+      ["Jobs & offers",["Internships","Opportunity Finder","Application Tracker","Offer Tracker"]]
+    ];
+    const ordered=name==="Placement"
+      ? [...placementStages.flatMap(([,items])=>items.filter(x=>members.includes(x))),...members.filter(x=>!placementStages.some(([,items])=>items.includes(x)))]
+      : members;
     for(const title of ordered){
-      if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
+      if(name==="Placement"){
+        const stage=placementStages.find(([,items])=>items.includes(title));
+        if(stage&&stage[1].find(x=>members.includes(x))===title)
+          section.append(node("small",tr(stage[0]),"nav-divider"));
+      }
       const button=node("button",name==="Interview"?"Interview Studio":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
       button.dataset.route=name==="Interview"?"Interview prep":title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name==="Interview"?"Interview prep":title);};
       if(title===page||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
-      if(more&&!primary.includes(title))more.append(button);else section.append(button);
+      section.append(button);
     }
-    if(more)section.append(more);
     nav.append(section);
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
