@@ -38,7 +38,11 @@ export function interviewStudio(root,{account,generateLocal}) {
   };
   const setup=el("div",null,"nis-setup"), config=el("section",null,"nis-config"), grid=el("div",null,"nis-grid");
   config.append(el("h3","Session settings"),el("p","Choose your role and practice level."),grid);setup.append(config);
-  const name=field(grid,"Candidate name");name.value="";name.placeholder="Enter your name";
+  const name=field(grid,"Candidate name");name.placeholder="Enter your name";name.maxLength=80;
+  const nameKey="fde.interview.candidate.v1."+account;
+  try{name.value=localStorage.getItem(nameKey)||""}catch{}
+  function rememberName(){const value=name.value.trim();if(value)try{localStorage.setItem(nameKey,value)}catch{}}
+  name.addEventListener("change",rememberName);
   const role=field(grid,"Target role","select",Object.keys(bank));
   const level=field(grid,"Experience level","select",["Entry-Level","Mid-Level","Senior-Level"]);level.value="Mid-Level";
   const length=field(grid,"Interview length","select",["3","5"]);
@@ -46,6 +50,7 @@ export function interviewStudio(root,{account,generateLocal}) {
   const actions=el("div",null,"nis-actions");
   const start=btn("Start interview",()=>{
     if(!name.value.trim()){notice.textContent="Enter a candidate name.";name.focus();return}
+    rememberName();
     if(run&&!confirm("Replace the active interview?"))return;
     const list=bank[role.value].slice(0,Number(length.value)).map(([question,hint])=>({question,hint}));
     if(include.checked)questions.forEach(q=>list.push({question:q.question,hint:q.hint||"",custom:true}));
