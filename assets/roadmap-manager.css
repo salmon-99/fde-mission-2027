@@ -228,3 +228,12 @@ html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=indigo] {
 @media(prefers-reduced-motion:reduce) {
   .private-roadmap-host .pr-road-card {transition:none}
 }
+
+.private-roadmap-host .pr-builder{border:1px solid var(--pd-line,#d9e4ee);border-radius:12px;padding:14px;margin:14px 0;background:var(--pd-soft,#edf4f9)}
+.private-roadmap-host .pr-builder summary{font-weight:700;cursor:pointer;color:var(--pd-ink,#182c43)}
+.private-roadmap-host .pr-builder label{display:grid;gap:5px;margin:9px 0}
+.private-roadmap-host .pr-builder :is(input:not([type=checkbox]),select){width:100%;max-width:100%;padding:9px;border:1px solid var(--pd-line,#d9e4ee);border-radius:8px;background:var(--pd-surface,#fff);color:var(--pd-ink,#182c43)}
+.private-roadmap-host .pr-course-list{max-height:220px;overflow:auto;padding:8px 12px;border:1px solid var(--pd-line,#d9e4ee);border-radius:8px;background:var(--pd-surface,#fff)}
+.private-roadmap-host .pr-course-list label{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.private-roadmap-host .pr-builder-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.private-roadmap-host .pr-builder-actions button{font-size:14px;border-radius:8px}
