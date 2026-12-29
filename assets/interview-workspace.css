@@ -137,49 +137,59 @@
 .guided-studio .lab-status{color:#c2aaff}
 .guided-studio .lab-report{background:#151e32;border-color:#38445d}
 
-/* Interview Practice Lab */
-.nis{--ink:#17304a;--muted:#526980;--line:#d9e5ec;--teal:#08786f;--soft:#eff8f7;--surface:#fff;
- color:var(--ink);background:#f4f8fb;border:1px solid var(--line);border-radius:20px;overflow:hidden;
- font:16px/1.5 system-ui,sans-serif;margin:12px 0 24px;box-shadow:0 8px 24px #19344b12}
+/* NovaHire-style interview studio */
+.nis{--bg:#070d1b;--panel:#101727;--line:#263249;--ink:#edf0ff;--muted:#a5b2cb;--purple:#a99aff;
+ background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+ font:15px/1.5 system-ui,sans-serif;margin:12px 0 24px;box-shadow:0 12px 32px #10162b20}
 .nis *{box-sizing:border-box}
-.nis-head{position:relative;overflow:hidden;padding:clamp(24px,4vw,46px);color:white;
- background:linear-gradient(115deg,#12314c 0%,#14576b 55%,#08786f 100%)}
-.nis-head:after{content:"";position:absolute;width:230px;height:230px;border:34px solid #ffffff13;border-radius:50%;right:-65px;top:-105px;pointer-events:none}
-.nis-head small{color:#b6ede4;font-size:12px;letter-spacing:.12em;font-weight:750}
-.nis-head h2{color:#fff;font-size:clamp(28px,4vw,43px);letter-spacing:-.045em;line-height:1.15;margin:9px 0}
-.nis-head p{color:#d1e9ee;max-width:620px;margin:0}
-.nis-tabs{display:flex;gap:8px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:14px clamp(14px,3vw,30px);margin:0}
-.nis button{font:600 14px/1.4 system-ui,sans-serif;cursor:pointer;border-radius:10px;padding:10px 14px}
-.nis .nis-button{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.nis .nis-primary,.nis .selected{background:var(--teal);color:#fff;border:1px solid var(--teal)}
-.nis-tabs .nis-button{display:flex;align-items:center;gap:8px;border-color:transparent}
-.nis-tabs .selected{border-color:var(--teal)}
-.nis-step{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#dcece9;color:#08665e;font-size:12px}
-.nis .selected .nis-step{background:#ffffff30;color:white}
-.nis button:hover{filter:brightness(.95)}
-.nis :focus-visible{outline:3px solid #159b8d;outline-offset:3px}
-.nis-body{padding:clamp(14px,3vw,30px)}
-.nis-setup{display:grid;grid-template-columns:minmax(250px, .85fr) minmax(300px,1.15fr);gap:18px;align-items:start}
-.nis-config,.nis-editor,.nis-card,.nis-report{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:clamp(15px,2.2vw,24px);min-width:0}
+.nis .nis-top{position:static;display:flex;justify-content:space-between;align-items:center;gap:12px;
+ padding:12px clamp(15px,3vw,30px);margin:0;border-bottom:1px solid var(--line);background:#090f20}
+.nis-brand,.nis-bar-actions{display:flex;align-items:center;gap:10px}
+.nis-logo{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;color:white;
+ background:linear-gradient(135deg,#6152ed,#a83fe8);font-size:22px}
+.nis-brand strong,.nis-brand small{display:block}
+.nis-brand strong{color:#f5f2ff;font-size:16px;line-height:1.2}
+.nis-brand small{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+.nis-status{color:#83d9b6;background:#102c2b;border:1px solid #21483f;padding:5px 10px;border-radius:18px;font-size:12px}
+.nis-layout{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:480px}
+.nis .nis-side{position:static;inset:auto;width:auto;height:auto;overflow:visible;padding:14px 10px;background:#080e1c;border-right:1px solid var(--line)}
+.nis .nis-main{display:block;margin:0;padding:0;max-width:none;min-width:0;background:var(--bg)}
+.nis .nis-tabs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;background:transparent}
+.nis button{font:600 14px/1.4 system-ui,sans-serif;cursor:pointer;border-radius:9px;padding:10px 13px}
+.nis .nis-button{background:#1b2538;color:#d7e0f1;border:1px solid #34415b}
+.nis .nis-primary,.nis .selected{background:linear-gradient(110deg,#5147df,#913ddd);color:white;border:1px solid #7959ed}
+.nis-tabs .nis-button{display:flex;align-items:center;gap:9px;text-align:left;background:transparent;border-color:transparent;color:#aebbd3}
+.nis-tabs .selected{background:#22204b;border-color:#49418a;color:#e9e3ff}
+.nis-step{font-size:17px;line-height:1;color:var(--purple);width:20px;text-align:center}
+.nis-head{padding:clamp(20px,3vw,34px) clamp(15px,3vw,32px) 10px;text-align:center}
+.nis-head small{color:var(--purple);font-size:11px;letter-spacing:.12em;font-weight:750}
+.nis-head h2{color:#e7dfff;font-size:clamp(24px,3.3vw,38px);line-height:1.18;letter-spacing:-.04em;margin:6px 0}
+.nis p{color:var(--muted);margin:8px 0;overflow-wrap:anywhere}
+.nis-head p{max-width:610px;margin:8px auto}
+.nis-body{padding:clamp(14px,2.5vw,28px)}
+.nis-setup{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.5vw,24px)}
+.nis-config,.nis-editor,.nis-card,.nis-report{min-width:0}
 .nis h3,.nis h4,.nis strong,.nis summary{color:var(--ink);margin-top:0}
-.nis p{color:var(--muted);margin:7px 0;overflow-wrap:anywhere}
-.nis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px 12px}
-.nis label{display:grid;gap:6px;font-size:14px;font-weight:650;color:var(--ink);border:0;padding:8px 0}
-.nis :is(input,select,textarea){width:100%;max-width:100%;background:#fff;color:var(--ink);border:1px solid #bfcfdb;border-radius:9px;padding:10px 12px;font:400 15px/1.45 system-ui,sans-serif}
+.nis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.nis label{display:grid;gap:6px;font-size:13px;font-weight:650;color:#d7def1;border:0;padding:8px 0}
+.nis :is(input,select,textarea){width:100%;max-width:100%;background:#0b1222;color:var(--ink);border:1px solid #34415b;border-radius:9px;padding:10px 11px;font:400 15px/1.45 system-ui,sans-serif}
 .nis textarea{resize:vertical}
-.nis .nis-check{display:flex;align-items:center;gap:10px;margin:10px 0}
-.nis-check input{width:18px;height:18px;accent-color:var(--teal)}
+.nis .nis-check{display:flex;align-items:center;gap:9px;margin:8px 0}
+.nis-check input{width:17px;height:17px;accent-color:#8962ff}
 .nis-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.nis-config .nis-primary{width:100%;padding:13px}
-.nis-list{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
-.nis-card,.nis-report{margin:12px 0;padding:14px}
-.nis-report{background:var(--soft)}
-.nis-report small,.nis-kicker{color:var(--teal);font-weight:750;font-size:13px}
-.nis-report strong{font-size:30px;color:var(--teal)}
-.nis-notice{padding:0 20px 12px;color:var(--teal)!important}
+.nis-config .nis-actions{justify-content:flex-end}
+.nis-editor{border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+.nis-list{margin-top:14px}
+.nis-card,.nis-report{background:#0b1222;border:1px solid var(--line);border-radius:11px;padding:14px;margin:12px 0}
+.nis summary{cursor:pointer;font-weight:650}
+.nis-report{background:linear-gradient(110deg,#161b36,#1b1835)}
+.nis-report small,.nis-kicker{color:var(--purple);font-weight:750;font-size:13px}
+.nis-report strong{font-size:30px;color:var(--purple)}
+.nis-notice{padding:0 18px 12px;color:var(--purple)!important}
 .nis-notice:empty{display:none}
-.nis video{display:block;width:min(100%,560px);aspect-ratio:16/9;background:#10283c;border-radius:10px;margin:12px 0}
+.nis video{display:block;width:min(100%,560px);aspect-ratio:16/9;background:#070b15;border-radius:10px;margin:12px 0}
 .nis video[hidden],.nis [hidden]{display:none!important}
-.nis progress{width:100%;accent-color:var(--teal)}
-.nis-room{max-width:900px;margin:auto}
-@media(max-width:850px){.nis-setup{grid-template-columns:1fr}}
+.nis progress{width:100%;accent-color:#8962ff}
+.nis :focus-visible{outline:3px solid #ad96ff;outline-offset:2px}
+@media(max-width:850px){.nis-layout{display:block}.nis .nis-side{border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}.nis .nis-tabs{flex-direction:row;flex-wrap:wrap}.nis-tabs .nis-button{font-size:13px;padding:8px 10px}}
+@media(max-width:450px){.nis-bar-actions{gap:5px}.nis-status{display:none}.nis .nis-top{padding:10px}.nis-tabs .nis-button{padding:7px}.nis-step{display:none}}
