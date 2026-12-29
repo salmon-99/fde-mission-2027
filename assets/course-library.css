@@ -135,3 +135,9 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
  .course-library .cr-tabs{display:flex;flex-wrap:wrap}
  .course-library .cr-tabs button{flex:1 0 22%;min-width:86px}
 }
+
+.cl-role-pathway{background:var(--pd-surface,#fff);border:1px solid var(--pd-line,#d9e4ee);border-radius:15px;padding:18px;margin:14px 0}
+.cl-role-pathway label{display:grid;gap:6px;max-width:420px}
+.cl-role-pathway select{padding:10px;border:1px solid var(--pd-line,#d9e4ee);border-radius:9px;background:var(--pd-surface,#fff);color:var(--pd-ink,#182c43)}
+.cl-role-course{margin:4px;background:var(--pd-accent-soft,#e1f4ee);color:var(--pd-accent,#08796f);border:1px solid var(--pd-line,#d9e4ee)}
+.cl-role-pathway a{color:var(--pd-accent,#08796f);display:inline-block;margin:3px}
