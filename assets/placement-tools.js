@@ -1,4 +1,5 @@
-import {interviewLab} from "./interview-lab.js?v=3";
+import {interviewLab} from "./interview-lab.js?v=4";
+import {interviewStudio} from "./interview-studio.js?v=3";
 import {insightPages,academyPages} from "./feature-pages.js";
 import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
@@ -2375,6 +2376,10 @@ function mount(){
       }
       restoreOrder()
     })
+  }
+  if(!admin&&account&&["Interview prep","Interview Questions","AI Interview Simulator","AI Interview Room","Interview Reports"].includes(page)){
+    const studioRoot=node("div");root.before(studioRoot);
+    interviewStudio(studioRoot,{account,navigate,generateLocal,guidedOnly:true});
   }
   if(!admin&&account&&page==="Interview prep"){
     const labRoot=node("div");root.after(labRoot);
