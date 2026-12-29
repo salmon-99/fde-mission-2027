@@ -6,10 +6,21 @@ export function interviewStudio(root,{account,generateLocal}) {
   const btn=(text,fn,primary=false)=>{const b=el("button",text,primary?"nis-primary":"nis-button");b.type="button";b.onclick=fn;return b};
   const field=(parent,label,type="input",values=[])=>{const l=el("label",label),n=el(type);values.forEach(v=>n.append(el("option",v)));l.append(n);parent.append(l);return n};
   const shell=el("section",null,"nis"), head=el("div",null,"nis-head");
-  head.append(el("small","FDE MISSION · PRACTICE LAB"),el("h2","Interview Practice Lab"),
-    el("p","Build a practice session, work through questions and review your results."));
+  head.append(el("small","INTERVIEW STUDIO"),el("h2","AI-Powered Interview Studio"),
+    el("p","Practice role-based questions, add your own Q&A and review your performance."));
   const tabs=el("nav",null,"nis-tabs"),body=el("div",null,"nis-body"),notice=el("p","","nis-notice");
-  notice.setAttribute("role","status");shell.append(head,tabs,body,notice);root.append(shell);
+  notice.setAttribute("role","status");
+  const bar=el("header",null,"nis-top"),brand=el("div",null,"nis-brand"),brandText=el("div");
+  brandText.append(el("strong","NovaHire AI"),el("small","FDE INTERVIEW STUDIO"));
+  brand.append(el("span","✦","nis-logo"),brandText);
+  const status=el("span","Setup ready","nis-status");
+  const resetSession=btn("Reset session",()=>{
+    if((run||report)&&!confirm("Clear this session and report? Saved questions will remain."))return;
+    run=null;report=null;go("Interview Setup");
+  });
+  const barActions=el("div",null,"nis-bar-actions");barActions.append(status,resetSession);bar.append(brand,barActions);
+  const layout=el("div",null,"nis-layout"),side=el("aside",null,"nis-side"),main=el("main",null,"nis-main");
+  side.append(tabs);main.append(head,body,notice);layout.append(side,main);shell.append(bar,layout);root.append(shell);
   let view="Interview Setup",run=null,report=null,stream=null,recorder=null,clip="",speech=null,disposed=false,request=0;
   let questions=[];try{const a=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(a))questions=a.filter(q=>typeof q.question==="string")}catch{}
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(questions));return true}catch{notice.textContent="Browser storage is unavailable.";return false}};
@@ -74,11 +85,11 @@ export function interviewStudio(root,{account,generateLocal}) {
     view=dest;notice.textContent="";draw();
   }
   function draw(){
-    tabs.replaceChildren();body.replaceChildren();body.className="nis-body";
+    tabs.replaceChildren();body.replaceChildren();body.className="nis-body";status.textContent=report?"Report ready":run?"Interview active":"Setup ready";
     for(const [i,t] of ["Interview Setup","Interview Room","Performance Report"].entries()){
       const b=btn(t,()=>{if(t==="Interview Room"&&!run){notice.textContent="Start an interview first.";return}
         if(t==="Performance Report"&&!report){notice.textContent="Finish an interview first.";return}go(t)});
-      b.prepend(el("span",String(i+1),"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
+      b.prepend(el("span",["☷","▣","▥"][i],"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
     }
     if(view==="Interview Setup"){drawList();body.append(setup);return}
     if(view==="Interview Room"&&run){
