@@ -1,5 +1,5 @@
 
-import {interviewStudio} from "./interview-studio.js?v=11";
+import {interviewStudio} from "./interview-studio.js?v=12";
 import {insightPages,academyPages} from "./feature-pages.js";
 import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
