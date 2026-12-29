@@ -37,6 +37,84 @@ export function interviewStudio(root,{account,generateLocal}) {
     "Java Developer":[["Explain dependency injection in Spring Boot.","Constructor injection, dependencies, testability"],["How would you design a REST endpoint?","Resources, validation, status codes"],["How would you diagnose a slow SQL query?","Execution plan, indexes, measurement"],["How do Java collections differ?","List, set, map, ordering"],["How would you test a service?","Unit tests, integration tests, mocks"]],
     "Frontend Developer":[["How would you manage state in React?","Component state, context, lifting state"],["How do you make a form accessible?","Labels, keyboard, errors"],["How would you improve page performance?","Measure, lazy loading, bundle size"],["When would you use grid or flexbox?","Dimensions, layout"],["How do you handle API errors?","Loading, retry, error state"]]
   };
+  // Each role has a tailored prompt plus four practice prompts from its discipline.
+  const roleGroups={
+    "Software engineering":[
+      ["Full Stack Developer","How would you connect a React frontend to a secure API?","API contracts, authentication, error handling, testing"],
+      ["Backend Developer","How would you make a background job safe to retry?","Idempotency, queues, retry limits, monitoring"],
+      ["Python Developer","How would you package and test a Python service?","Virtual environments, dependencies, pytest, CI"],
+      ["JavaScript Developer","Explain how asynchronous JavaScript handles errors.","Promises, async await, try catch, rejection"],
+      ["TypeScript Developer","How would you model a discriminated union for API responses?","Union types, discriminant, narrowing, exhaustive checks"],
+      ["C++ Developer","How do smart pointers help manage object lifetimes?","RAII, unique pointer, shared pointer, ownership"],
+      ["C Developer","How would you prevent a buffer overrun in application code?","Bounds checking, allocation size, validation, testing"],
+      ["Go Developer","How would you cancel a worker when a request ends?","Context, cancellation, goroutines, cleanup"],
+      ["Rust Developer","Explain ownership and borrowing in a Rust service.","Lifetimes, references, ownership, compiler checks"]
+    ],
+    "Web and mobile":[
+      ["React Developer","How would you diagnose unnecessary React renders?","Profiler, state boundaries, memoization, measurement"],
+      ["Angular Developer","How would you manage shared data using Angular services?","Dependency injection, observables, lifecycle, testing"],
+      ["Next.js Developer","When would you choose server rendering for a Next.js page?","Rendering, caching, freshness, performance"],
+      ["Android Developer","How would you preserve state across an Android configuration change?","ViewModel, saved state, lifecycle, testing"],
+      ["iOS Developer","How would you manage asynchronous work in a SwiftUI view?","Tasks, cancellation, state, main actor"],
+      ["Flutter Developer","How would you structure state for a multi-screen Flutter app?","Widgets, state management, navigation, testing"]
+    ],
+    "AI and data":[
+      ["AI Engineer","How would you evaluate an AI feature before release?","Evaluation set, quality metrics, latency, monitoring"],
+      ["Machine Learning Engineer","How would you detect model drift in production?","Baseline, data distribution, metrics, retraining"],
+      ["Deep Learning Engineer","How would you diagnose overfitting in a neural network?","Validation loss, regularization, augmentation, early stopping"],
+      ["NLP Engineer","How would you evaluate a text classification model?","Precision, recall, F1, error analysis"],
+      ["Computer Vision Engineer","How would you evaluate an object detector?","Intersection over union, precision, recall, test set"],
+      ["LLM Engineer","How would you reduce unsupported answers in an LLM application?","Retrieval, grounding, evaluation, abstention"],
+      ["RAG Engineer","How would you test whether retrieval finds the right documents?","Recall, labeled queries, ranking, chunks"],
+      ["Data Scientist","How would you design an experiment to test a hypothesis?","Control group, sample size, metrics, uncertainty"],
+      ["Data Analyst","How would you validate a dashboard metric?","Definitions, source checks, aggregation, reconciliation"],
+      ["Data Engineer","How would you build a reliable incremental data pipeline?","Watermarks, deduplication, retries, data quality"],
+      ["Business Intelligence Analyst","How would you model sales data for reporting?","Facts, dimensions, measures, refresh schedule"]
+    ],
+    "Cloud and operations":[
+      ["DevOps Engineer","How would you design a safe deployment pipeline?","Build, tests, approval, rollback, monitoring"],
+      ["Cloud Engineer","How would you design a resilient cloud application?","Availability zones, scaling, backups, monitoring"],
+      ["Site Reliability Engineer","How would you respond to an availability incident?","SLO, alerting, mitigation, postmortem"],
+      ["Platform Engineer","How would you give teams a secure deployment platform?","Self service, templates, access controls, observability"],
+      ["Cloud Security Engineer","How would you review cloud identity permissions?","Least privilege, roles, audit, remediation"]
+    ],
+    "Quality and security":[
+      ["QA Engineer","How would you prioritize tests for a new checkout flow?","Risk, happy path, edge cases, regression"],
+      ["Test Automation Engineer","How would you reduce flaky browser tests?","Isolation, explicit waits, stable selectors, diagnostics"],
+      ["Performance Engineer","How would you investigate rising API latency?","Load tests, percentiles, profiling, bottlenecks"],
+      ["Application Security Engineer","How would you review an API for authorization flaws?","Access checks, ownership, tests, remediation"],
+      ["Security Analyst","How would you triage a suspicious security alert?","Evidence, scope, escalation, containment"]
+    ],
+    "Design and product":[
+      ["UI Designer","How would you design a consistent component library?","Tokens, components, states, accessibility"],
+      ["UX Designer","How would you validate a new onboarding flow?","Research, usability testing, findings, iteration"],
+      ["Product Designer","How would you balance user needs and engineering constraints?","Research, tradeoffs, prototypes, measurement"],
+      ["Product Manager","How would you prioritize competing feature requests?","Impact, effort, risk, strategy"],
+      ["Business Analyst","How would you turn stakeholder needs into requirements?","Discovery, scope, acceptance criteria, validation"],
+      ["Project Manager","How would you manage a slipping delivery schedule?","Dependencies, risks, communication, recovery plan"]
+    ],
+    "Career and leadership":[
+      ["Software Architect","How would you select an architecture for a growing product?","Constraints, tradeoffs, scalability, evolution"],
+      ["Engineering Manager","How would you support a team facing delivery problems?","Listen, blockers, priorities, coaching"],
+      ["Solutions Architect","How would you propose a customer integration architecture?","Requirements, interfaces, security, tradeoffs"],
+      ["Technical Support Engineer","How would you diagnose a customer-reported outage?","Reproduction, logs, scope, communication"],
+      ["HR Interview","How would you describe a time you resolved a disagreement?","Situation, action, result, reflection"],
+      ["Fresher / Graduate","How would you explain a project you built?","Goal, contribution, challenges, result"]
+    ]
+  };
+  const discipline={
+    "Software engineering":[["How would you test a feature before release?","Unit tests, integration tests, edge cases"],["How do you investigate a production bug?","Reproduce, logs, isolate, verify"],["How would you design a maintainable API?","Contracts, validation, errors, versioning"],["Describe a technical tradeoff you made.","Options, constraints, decision, outcome"]],
+    "Web and mobile":[["How would you make an interface accessible?","Keyboard, labels, contrast, testing"],["How would you handle a failed network request?","Error state, retry, user feedback"],["How would you improve application performance?","Measure, profiling, loading, optimization"],["How would you test a user flow?","Components, integration, end to end"]],
+    "AI and data":[["How would you check data quality?","Missing values, duplicates, validation"],["How would you prevent data leakage?","Train test split, preprocessing, validation"],["How would you communicate an uncertain result?","Assumptions, metrics, limitations"],["How would you monitor a data or model pipeline?","Quality checks, drift, alerts"]],
+    "Cloud and operations":[["How would you monitor a production service?","Metrics, logs, tracing, alerts"],["How would you plan a rollback?","Previous version, verification, recovery"],["How would you protect service credentials?","Secrets manager, least privilege, rotation"],["How would you test disaster recovery?","Backups, restore, recovery objectives"]],
+    "Quality and security":[["How would you prioritize a reported defect?","Impact, likelihood, severity, reproduction"],["How would you document your findings?","Evidence, steps, expected result, remediation"],["How would you verify a fix?","Regression, test cases, evidence"],["How would you communicate a critical issue?","Risk, scope, escalation, next steps"]],
+    "Design and product":[["How would you identify a user's main problem?","Research, interviews, evidence, needs"],["How would you measure success?","Baseline, metrics, outcomes"],["How would you handle conflicting priorities?","Stakeholders, impact, tradeoffs"],["Describe a decision that changed after feedback.","Evidence, decision, iteration, result"]],
+    "Career and leadership":[["Describe a difficult project and your contribution.","Situation, task, action, result"],["How do you prioritize competing tasks?","Impact, urgency, effort, communication"],["Tell me about a mistake you learned from.","Ownership, correction, learning"],["How would you work with a cross-functional team?","Communication, alignment, feedback"]]
+  };
+  for(const [group,roles] of Object.entries(roleGroups)){
+    for(const [roleName,question,hint] of roles)bank[roleName]=[[question,hint],...discipline[group]];
+  }
+
   const setup=el("div",null,"nis-setup"), config=el("section",null,"nis-config"), grid=el("div",null,"nis-grid");
   config.append(el("h3","Session settings"),el("p","Choose your role and practice level."),grid);setup.append(config);
   const name=field(grid,"Candidate name");name.placeholder="Enter your name";name.maxLength=80;
@@ -44,7 +122,14 @@ export function interviewStudio(root,{account,generateLocal}) {
   try{name.value=localStorage.getItem(nameKey)||""}catch{}
   function rememberName(){const value=name.value.trim();if(value)try{localStorage.setItem(nameKey,value)}catch{}}
   name.addEventListener("change",rememberName);
-  const role=field(grid,"Target role","select",Object.keys(bank));
+  const role=field(grid,"Target role","select");
+  function addGroup(label,names){const group=el("optgroup");group.label=label;names.forEach(n=>group.append(el("option",n)));role.append(group)}
+  addGroup("Core roles",["Forward Deployed Engineer","Java Developer","Frontend Developer"]);
+  for(const [group,items] of Object.entries(roleGroups))addGroup(group,items.map(x=>x[0]));
+  role.append(el("option","Other / custom role"));
+  const customRole=field(grid,"Custom role name");customRole.placeholder="Enter your role";customRole.parentElement.hidden=true;
+  role.onchange=()=>{customRole.parentElement.hidden=role.value!=="Other / custom role"};
+  const roleName=()=>role.value==="Other / custom role"?customRole.value.trim():role.value;
   const level=field(grid,"Experience level","select",["Entry-Level","Mid-Level","Senior-Level"]);level.value="Mid-Level";
   const length=field(grid,"Interview length","select",["3","5"]);
   const include=field(config,"Include saved custom questions");include.type="checkbox";include.parentElement.className="nis-check";include.checked=true;
@@ -53,9 +138,12 @@ export function interviewStudio(root,{account,generateLocal}) {
     if(!name.value.trim()){notice.textContent="Enter a candidate name.";name.focus();return}
     rememberName();
     if(run&&!confirm("Replace the active interview?"))return;
-    const list=bank[role.value].slice(0,Number(length.value)).map(([question,hint])=>({question,hint}));
+    const selectedRole=roleName();
+    if(!selectedRole){notice.textContent="Enter your custom role name.";customRole.focus();return}
+    const roleBank=bank[role.value]||[["Describe a project relevant to a "+selectedRole+".","Goals, contribution, approach, results"],...discipline["Career and leadership"]];
+    const list=roleBank.slice(0,Number(length.value)).map(([question,hint])=>({question,hint}));
     if(include.checked)questions.forEach(q=>list.push({question:q.question,hint:q.hint||"",custom:true}));
-    run={name:name.value.trim(),role:role.value,level:level.value,questions:list,answers:[],index:0,draft:""};
+    run={name:name.value.trim(),role:selectedRole,level:level.value,questions:list,answers:[],index:0,draft:""};
     report=null;go("Interview Room");
   },true);
   actions.append(start);config.append(actions);
@@ -67,7 +155,7 @@ export function interviewStudio(root,{account,generateLocal}) {
     if(editIndex>=0&&questions[editIndex]){q.value=questions[editIndex].question;a.value=questions[editIndex].hint||""}
     const controls=el("div",null,"nis-actions"),close=btn("Cancel",()=>dialog.close()),submit=btn(editIndex>=0?"Update question":"Save question",()=>{
       if(!q.value.trim()){q.reportValidity();q.focus();return}
-      const entry={...(editIndex>=0?questions[editIndex]:{id:Date.now().toString(36)+Math.random().toString(36).slice(2),topic:"Technical",level:level.value,role:role.value}),question:q.value.trim(),hint:a.value.trim()};
+      const entry={...(editIndex>=0?questions[editIndex]:{id:Date.now().toString(36)+Math.random().toString(36).slice(2),topic:"Technical",level:level.value,role:roleName()||"Custom role"}),question:q.value.trim(),hint:a.value.trim()};
       if(editIndex>=0)questions[editIndex]=entry;else questions.unshift(entry);
       const saved=persist();dialog.close();if(view==="My Reports")draw();
       notice.textContent=saved?"Question saved to My Reports.":"Question saved for this session. Browser storage is unavailable.";
