@@ -1,5 +1,5 @@
-import {interviewLab} from "./interview-lab.js?v=4";
-import {interviewStudio} from "./interview-studio.js?v=3";
+
+import {interviewStudio} from "./interview-studio.js?v=4";
 import {insightPages,academyPages} from "./feature-pages.js";
 import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
@@ -1978,35 +1978,7 @@ const interviewGroups=[
  ["Review",["Interview Recorder","AI Interview Coach","Interview Reports"]]
 ];
 const interviewRoutes=new Set(interviewGroups.flatMap(([,items])=>items));
-function interviewWorkspaceNav(){
- if(admin)return;
- const view=document.getElementById("view");
- view?.querySelector(":scope > .interview-workspace-nav")?.remove();
- if(!view||!interviewRoutes.has(page))return;
- const available=interviewGroups.map(([name,items])=>[name,items.filter(item=>pages.includes(item)&&visiblePage(item))]).filter(([,items])=>items.length);
- const current=available.find(([,items])=>items.includes(page));
- if(!current)return;
- document.getElementById("title").textContent="Interview Workspace";
- const nav=node("nav",null,"interview-workspace-nav");nav.setAttribute("aria-label","Interview workspace");
- const heading=node("div",null,"iw-nav-heading");
- heading.append(node("small","STUDENT WORKSPACE"),node("h2","Interview tools"),node("p","Prepare, practice and review in one place."));
- const groups=node("div",null,"iw-group-nav"),tools=node("div",null,"iw-tool-nav");
- groups.setAttribute("aria-label","Interview categories");tools.setAttribute("aria-label","Interview tools");
- for(const [name,items] of available){
-  const button=node("button",name);button.type="button";
-  button.classList.toggle("active",name===current[0]);
-  button.setAttribute("aria-pressed",String(name===current[0]));
-  button.onclick=()=>{if(name!==current[0])navigate(items[0])};groups.append(button);
- }
- const label=node("label","Choose a tool","iw-tool-picker");
- const picker=node("select");picker.setAttribute("aria-label","Choose an interview tool");
- for(const name of current[1]){
-  const option=node("option",tr(name));option.value=name;option.selected=name===page;picker.append(option);
- }
- picker.onchange=()=>navigate(picker.value);
- label.append(picker);tools.append(label);
- nav.append(heading,groups,tools);view.prepend(nav);
-}
+function interviewWorkspaceNav(){document.querySelectorAll(".interview-workspace-nav").forEach(n=>n.remove());}
 function studentNav(){
   const nav=document.getElementById("nav");
   const groups=new Map(categories.map(([name,entries])=>{
@@ -2049,9 +2021,9 @@ function studentNav(){
     }
     for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
-      const button=node("button",name==="Interview"?"Interview Workspace":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
-      button.dataset.route=title;
-      button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
+      const button=node("button",name==="Interview"?"Interview Studio":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
+      button.dataset.route=name==="Interview"?"Interview prep":title;
+      button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name==="Interview"?"Interview prep":title);};
       if(title===page||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
       if(more&&!primary.includes(title))more.append(button);else section.append(button);
     }
@@ -2060,7 +2032,7 @@ function studentNav(){
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
   if(!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
-  document.getElementById("title").textContent=page==="Placement Roadmap"?"Roadmaps":tr(page);
+  document.getElementById("title").textContent=page==="Interview prep"?"Interview Studio":page==="Placement Roadmap"?"Roadmaps":tr(page);
 }
 const refreshKey="fde.refresh.student";
 function refreshDestination(){
@@ -2248,6 +2220,13 @@ function mount(){
     interviewWorkspaceNav();
     if(page!=="Dashboard"||account)dashboardLayout();
   }
+  if(!admin&&page==="Interview prep"){
+    const host=document.getElementById("placement-tools");
+    if(!host)return;
+    host.replaceChildren();
+    if(!account){host.append(node("p","Sign in to use Interview Studio."));return;}
+    interviewStudio(host,{account,generateLocal});return;
+  }
   const host=admin||document.getElementById("placement-tools");
   if(!host)return;
   const root=node("div");
@@ -2376,14 +2355,6 @@ function mount(){
       }
       restoreOrder()
     })
-  }
-  if(!admin&&account&&["Interview prep","Interview Questions","AI Interview Simulator","AI Interview Room","Interview Reports"].includes(page)){
-    const studioRoot=node("div");root.before(studioRoot);
-    interviewStudio(studioRoot,{account,navigate,generateLocal,guidedOnly:true});
-  }
-  if(!admin&&account&&page==="Interview prep"){
-    const labRoot=node("div");root.after(labRoot);
-    interviewLab(labRoot,{account,navigate,generateLocal});
   }
   showLoading(root,view).catch(error=>failedView(root,error,view));
 }
