@@ -6,12 +6,12 @@ export function interviewStudio(root,{account,generateLocal}) {
   const btn=(text,fn,primary=false)=>{const b=el("button",text,primary?"nis-primary":"nis-button");b.type="button";b.onclick=fn;return b};
   const field=(parent,label,type="input",values=[])=>{const l=el("label",label),n=el(type);values.forEach(v=>n.append(el("option",v)));l.append(n);parent.append(l);return n};
   const shell=el("section",null,"nis"), head=el("div",null,"nis-head");
-  head.append(el("small","INTERVIEW STUDIO"),el("h2","AI-Powered Interview Studio"),
+  head.append(el("small","INTERVIEW STUDIO"),el("h2","Interview Practice"),
     el("p","Practice role-based questions, add your own Q&A and review your performance."));
   const tabs=el("nav",null,"nis-tabs"),body=el("div",null,"nis-body"),notice=el("p","","nis-notice");
   notice.setAttribute("role","status");
   const bar=el("header",null,"nis-top"),brand=el("div",null,"nis-brand"),brandText=el("div");
-  brandText.append(el("strong","NovaHire AI"),el("small","FDE INTERVIEW STUDIO"));
+  brandText.append(el("strong","Interview Studio"),el("small","FDE MISSION 2027"));
   brand.append(el("span","✦","nis-logo"),brandText);
   const status=el("span","Setup ready","nis-status");
   const resetSession=btn("Reset session",()=>{
