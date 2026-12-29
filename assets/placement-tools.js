@@ -1969,9 +1969,48 @@ const studentExtras=["AI Placement Prediction","Daily Planner","Performance Comp
 const simple=window.fdeMenu.compact;
 const visiblePage=name=>window.fdeMenu.visible(name)&&!hiddenModules.includes(name);
 const categories=window.fdeMenu.groups;
+// The interview tools retain their existing routes and data, with one shared workspace navigation.
+const interviewGroups=[
+ ["Preparation",["Interview prep","Interview Questions","Company Questions","Interview Experiences"]],
+ ["Mock interviews",["Mock Interview Booking","AI Interview Simulator","Voice Interview","Interview Panel","AI Interview Room","Advanced Interview Practice"]],
+ ["Review",["Interview Recorder","AI Interview Coach","Interview Reports"]]
+];
+const interviewRoutes=new Set(interviewGroups.flatMap(([,items])=>items));
+function interviewWorkspaceNav(){
+ if(admin)return;
+ const view=document.getElementById("view");
+ view?.querySelector(":scope > .interview-workspace-nav")?.remove();
+ if(!view||!interviewRoutes.has(page))return;
+ const available=interviewGroups.map(([name,items])=>[name,items.filter(item=>pages.includes(item)&&visiblePage(item))]).filter(([,items])=>items.length);
+ const current=available.find(([,items])=>items.includes(page));
+ if(!current)return;
+ document.getElementById("title").textContent="Interview Workspace";
+ const nav=node("nav",null,"interview-workspace-nav");nav.setAttribute("aria-label","Interview workspace");
+ const heading=node("div",null,"iw-nav-heading");
+ heading.append(node("small","STUDENT WORKSPACE"),node("h2","Interview tools"),node("p","Prepare, practice and review in one place."));
+ const groups=node("div",null,"iw-group-nav"),tools=node("div",null,"iw-tool-nav");
+ groups.setAttribute("aria-label","Interview categories");tools.setAttribute("aria-label","Interview tools");
+ for(const [name,items] of available){
+  const button=node("button",name);button.type="button";
+  button.classList.toggle("active",name===current[0]);
+  button.setAttribute("aria-pressed",String(name===current[0]));
+  button.onclick=()=>{if(name!==current[0])navigate(items[0])};groups.append(button);
+ }
+ for(const name of current[1]){
+  const button=node("button",tr(name==="Interview prep"?"Interview prep":name));button.type="button";
+  if(name===page||(page==="Company Questions"&&name==="Company Questions")){
+   button.classList.add("active");button.setAttribute("aria-current","page")
+  }
+  button.onclick=()=>navigate(name);tools.append(button);
+ }
+ nav.append(heading,groups,tools);view.prepend(nav);
+}
 function studentNav(){
   const nav=document.getElementById("nav");
-  const groups=new Map(categories.map(([name,entries])=>[name,entries.filter(n=>pages.includes(n)&&visiblePage(n)&&(n!=="Company Questions"||!visiblePage("Interview Questions")))]));
+  const groups=new Map(categories.map(([name,entries])=>{
+    const visible=entries.filter(n=>pages.includes(n)&&visiblePage(n)&&(n!=="Company Questions"||!visiblePage("Interview Questions")));
+    return [name,name==="Interview"?visible.slice(0,1):visible]
+  }));
   nav.replaceChildren();
   const favorites=state.favouritePages||=[];
   const saved=node("details");saved.open=favorites.some(visiblePage);
@@ -1989,7 +2028,7 @@ function studentNav(){
   for(const [name,members] of groups){
     if(!members.length)continue;
     const section=node("details");section.className="fde-section";section.dataset.section=name;
-    section.open=members.includes(page);
+    section.open=members.includes(page)||(name==="Interview"&&interviewRoutes.has(page));
     const heading=node("summary");
     heading.append(window.fdeMenu.icon(name),node("span",tr(name)));
     section.append(heading);
@@ -1997,7 +2036,7 @@ function studentNav(){
       if(!section.open)return;
       for(const other of nav.querySelectorAll(".fde-section[open]"))if(other!==section)other.open=false;
     };
-    const dividers=name==="Interview"?{"Interview prep":"Preparation","Mock Interview Booking":"Mock interviews","Interview Recorder":"Review"}:{};
+    const dividers={};
     const primary=name==="Placement"?["Placement Readiness","AI Analyzer","Placement Drives","Application Tracker","Offer Tracker"]:[];
     const ordered=name==="Placement"?[...primary.filter(x=>members.includes(x)),...members.filter(x=>!primary.includes(x))]:members;
     let more=null;
@@ -2008,10 +2047,10 @@ function studentNav(){
     }
     for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
-      const button=node("button",name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
+      const button=node("button",name==="Interview"?"Interview Workspace":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
       button.dataset.route=title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title);};
-      if(title===page||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
+      if(title===page||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
       if(more&&!primary.includes(title))more.append(button);else section.append(button);
     }
     if(more)section.append(more);
@@ -2204,6 +2243,7 @@ function mount(){
   if(!admin){
     document.documentElement.dataset.dashboardAccent=state.dashboardAccent||"Teal";
     studentNav();
+    interviewWorkspaceNav();
     if(page!=="Dashboard"||account)dashboardLayout();
   }
   const host=admin||document.getElementById("placement-tools");
