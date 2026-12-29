@@ -1,5 +1,5 @@
 
-import {interviewStudio} from "./interview-studio.js?v=4";
+import {interviewStudio} from "./interview-studio.js?v=5";
 import {insightPages,academyPages} from "./feature-pages.js";
 import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
@@ -2021,7 +2021,7 @@ function studentNav(){
     }
     for(const title of ordered){
       if(Object.hasOwn(dividers,title))section.append(node("small",dividers[title],"nav-divider"));
-      const button=node("button",name==="Interview"?"Interview Studio":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
+      const button=node("button",name==="Interview"?"Interview Lab":name==="Roadmap"&&title==="Placement Roadmap"?"Roadmaps":tr(title),(page===title||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))?"active":"");
       button.dataset.route=name==="Interview"?"Interview prep":title;
       button.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(name==="Interview"?"Interview prep":title);};
       if(title===page||(name==="Interview"&&interviewRoutes.has(page))||(page==="Company Questions"&&title==="Interview Questions"))button.setAttribute("aria-current","page");
@@ -2032,7 +2032,7 @@ function studentNav(){
   }
   const controls=nav.querySelector('[data-route="Student Profile"]')?.parentElement||nav;
   if(!favorites.some(visiblePage)&&visiblePage(page))controls.append(pin);
-  document.getElementById("title").textContent=page==="Interview prep"?"Interview Studio":page==="Placement Roadmap"?"Roadmaps":tr(page);
+  document.getElementById("title").textContent=page==="Interview prep"?"Interview Lab":page==="Placement Roadmap"?"Roadmaps":tr(page);
 }
 const refreshKey="fde.refresh.student";
 function refreshDestination(){
@@ -2224,7 +2224,7 @@ function mount(){
     const host=document.getElementById("placement-tools");
     if(!host)return;
     host.replaceChildren();
-    if(!account){host.append(node("p","Sign in to use Interview Studio."));return;}
+    if(!account){host.append(node("p","Sign in to use Interview Lab."));return;}
     interviewStudio(host,{account,generateLocal});return;
   }
   const host=admin||document.getElementById("placement-tools");
