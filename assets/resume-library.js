@@ -39,12 +39,14 @@ async function mount(root,admin){
   root.innerHTML='<div class="fr-library">'+
     (admin?'':'<section class="fr-card"><h2>Add resume</h2><p>Upload a PDF for your own account. Only you and authorized administrators can view it.</p>'+
     '<form class="fr-form"><label>Resume title<input name="title" maxlength="120" value="Java Full Stack Resume" required></label>'+
-    '<label>Track<input name="track" maxlength="80" value="Java Full Stack" required></label>'+
+    '<label>Track<input name="track" maxlength="80" value="Java Full Stack" list="fde-resume-roles" required></label><datalist id="fde-resume-roles"></datalist>'+
     '<label>Resume PDF<input name="file" type="file" accept=".pdf,application/pdf" required></label>'+
     '<small>PDF only, maximum 5 MB.</small><button type="submit">Upload resume</button></form></section>')+
     '<section class="fr-card"><h2>'+(admin?'Student resumes':'My resumes')+'</h2><p>'+(admin?'Review resumes submitted by all students.':'Your private resume uploads.')+'</p>'+
     (admin?'<label class="fr-search">Search student or track<input type="search" placeholder="Search resumes"></label>':'')+
     '<div class="fr-list"></div></section><p class="fr-status" role="status" aria-live="polite"></p></div>';
+  const roleList=root.querySelector("#fde-resume-roles");
+  if(roleList)for(const role of window.FDECareerRoles?.roles||[]){const option=document.createElement("option");option.value=role.name;roleList.append(option)}
   const status=root.querySelector(".fr-status"),list=root.querySelector(".fr-list");let rows=[];
   function draw(){
    const q=(root.querySelector(".fr-search input")?.value||"").toLowerCase();
