@@ -1947,7 +1947,7 @@ function studentNav(){
   if(visiblePage(page))saved.append(pin);if(favorites.some(visiblePage))nav.append(saved);
   for(const [name,members] of groups){
     if(!members.length)continue;
-    const section=node("details");section.className="fde-section";
+    const section=node("details");section.className="fde-section";section.dataset.section=name;
     section.open=members.includes(page);
     const heading=node("summary");
     heading.append(window.fdeMenu.icon(name),node("span",tr(name)));
