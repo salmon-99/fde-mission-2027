@@ -9,6 +9,7 @@
     "Frontend Developer": ["HTML","CSS","JavaScript","TypeScript","React","Git","Testing","REST APIs"],
     "Forward Deployed Engineer": ["Python","Java","SQL","REST APIs","System Design","RAG","Docker","Communication"]
   };
+  for(const r of window.FDECareerRoles?.roles||[])if(!roles[r.name])roles[r.name]=r.skills;
   const clean = s => String(s || "").trim().replace(/\s+/g," ").slice(0,60);
   const key = s => clean(s).toLowerCase();
   const escape = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
