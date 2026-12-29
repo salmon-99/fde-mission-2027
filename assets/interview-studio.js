@@ -2,6 +2,13 @@
 export function interviewStudio(root,{account,generateLocal}) {
   if(!account||!root.isConnected)return;
   const key="fde.interview.questions.v1."+account;
+  const reportKey="fde.interview.reports.v1."+account;
+  let history=[];try{const a=JSON.parse(localStorage.getItem(reportKey)||"[]");if(Array.isArray(a))history=a.filter(r=>Array.isArray(r.answers))}catch{}
+  function saveReport(){
+    const entry={...report,date:new Date().toISOString(),id:Date.now().toString(36)+Math.random().toString(36).slice(2)};
+    history=[entry,...history].slice(0,50);
+    try{localStorage.setItem(reportKey,JSON.stringify(history));return true}catch{return false}
+  }
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
   const btn=(text,fn,primary=false)=>{const b=el("button",text,primary?"nis-primary":"nis-button");b.type="button";b.onclick=fn;return b};
   const field=(parent,label,type="input",values=[])=>{const l=el("label",label),n=el(type);values.forEach(v=>n.append(el("option",v)));l.append(n);parent.append(l);return n};
@@ -56,7 +63,7 @@ export function interviewStudio(root,{account,generateLocal}) {
     if(!question.value.trim()){notice.textContent="Enter a question.";return}
     const q={id:editing>=0?questions[editing].id:Date.now().toString(36)+Math.random().toString(36).slice(2),question:question.value.trim(),hint:hint.value.trim(),topic:"Technical",level:level.value,role:role.value};
     if(editing>=0)questions[editing]=q;else questions.unshift(q);
-    persist();reset();drawList();notice.textContent="Question saved in this browser.";
+    const saved=persist();reset();drawList();notice.textContent=saved?"Question saved and added to My Reports.":"Browser storage is unavailable.";
   },true);
   const cancel=btn("Cancel edit",reset);cancel.hidden=true;
   const ai=btn("Generate with Ollama",async()=>{
@@ -86,10 +93,10 @@ export function interviewStudio(root,{account,generateLocal}) {
   }
   function draw(){
     tabs.replaceChildren();body.replaceChildren();body.className="nis-body";status.textContent=report?"Report ready":run?"Interview active":"Setup ready";
-    for(const [i,t] of ["Interview Setup","Interview Room","Performance Report"].entries()){
+    for(const [i,t] of ["Interview Setup","Interview Room","Performance Report","My Reports"].entries()){
       const b=btn(t,()=>{if(t==="Interview Room"&&!run){notice.textContent="Start an interview first.";return}
         if(t==="Performance Report"&&!report){notice.textContent="Finish an interview first.";return}go(t)});
-      b.prepend(el("span",["☷","▣","▥"][i],"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
+      b.prepend(el("span",["☷","▣","▥","▤"][i],"nis-step"));b.classList.toggle("selected",view===t);b.setAttribute("aria-current",view===t?"page":"false");tabs.append(b);
     }
     if(view==="Interview Setup"){drawList();body.append(setup);return}
     if(view==="Interview Room"&&run){
@@ -114,7 +121,10 @@ export function interviewStudio(root,{account,generateLocal}) {
         const score=a?Math.round((coverage*7+Math.min(words.length/50,1)*3)*10)/10:0;
         run.answers.push({...q,answer:a,score,matched});run.index++;run.draft="";
         stopMedia();clearClip();
-        if(run.index===run.questions.length){report=run;run=null;go("Performance Report")}else draw();
+        if(run.index===run.questions.length){
+          report=run;run=null;const saved=saveReport();go("Performance Report");
+          notice.textContent=saved?"Interview questions and results saved to My Reports.":"Report is available in this session. Browser storage is unavailable.";
+        }else draw();
       };
       roomActions.append(read,voice,btn("Skip",()=>next(true)),btn(run.index===run.questions.length-1?"Finish interview":"Save & continue",()=>next(false),true));body.append(roomActions);
       const camera=el("details",null,"nis-card");camera.append(el("summary","Optional camera practice"),el("p","Camera and recordings stay in this tab. No facial scoring is performed."));
@@ -140,6 +150,24 @@ export function interviewStudio(root,{account,generateLocal}) {
       const halt=btn("Stop recording",()=>{if(recording&&recorder?.state==="recording")recorder.stop();halt.disabled=true;record.disabled=!stream});
       off.disabled=record.disabled=halt.disabled=true;cam.append(enable,record,halt,off);camera.append(preview,cam,playback);body.append(camera);return;
     }
+    if(view==="My Reports"){
+      body.append(el("h3","My Reports"),el("p","Your questions and completed interview records are saved in this browser for your account."));
+      const own=el("section",null,"nis-report-group"),given=el("section",null,"nis-report-group");
+      own.append(el("h3","My added questions"),el("p","Questions you saved in Interview Setup appear here automatically."));
+      if(!questions.length)own.append(el("p","No saved questions yet."));
+      questions.forEach((q,i)=>{const card=el("article",null,"nis-card");card.append(el("strong","Q"+(i+1)+" · "+q.question),el("p","Expected answer: "+(q.hint||"Not provided")));own.append(card)});
+      given.append(el("h3","Questions given in interviews"),el("p","Completed sessions are listed separately from your question library."));
+      if(!history.length)given.append(el("p","Finish an interview to see its questions and results here."));
+      history.forEach((r,i)=>{
+        const card=el("details",null,"nis-card"),date=new Date(r.date);
+        card.append(el("summary",(Number.isNaN(date.getTime())?"Session":date.toLocaleDateString())+" · "+(r.role||"Interview")+" · "+r.answers.length+" questions"));
+        r.answers.forEach((a,n)=>card.append(el("h4","Q"+(n+1)+" · "+a.question),
+          el("p",a.custom?"Source: My added question":"Source: Interview question bank"),
+          el("p","Your answer: "+(a.answer||"Skipped")),el("p","Score: "+a.score+"/10")));
+        card.append(btn("Open performance report",()=>{report=r;go("Performance Report")}));given.append(card);
+      });
+      body.append(own,given);return;
+    }
     if(view==="Performance Report"&&report){
       const avg=report.answers.reduce((s,a)=>s+a.score,0)/report.answers.length;
       const banner=el("div",null,"nis-report");banner.append(el("small","INTERVIEW COMPLETED"),el("h3",report.name+"'s Performance Report"),
@@ -148,7 +176,7 @@ export function interviewStudio(root,{account,generateLocal}) {
       report.answers.forEach((a,i)=>{const card=el("details",null,"nis-card");card.append(el("summary","Q"+(i+1)+" · "+a.question+" · "+a.score+"/10"),
         el("p","Your answer: "+(a.answer||"Skipped")),el("p","Ideal answer: "+(a.hint||"Not provided")),
         el("p",a.matched.length?"Matched terms: "+a.matched.join(", "):"Review relevant details and concrete examples."));body.append(card)});
-      const row=el("div",null,"nis-actions");row.append(btn("New interview",()=>go("Interview Setup"),true),btn("Download report",()=>{
+      const row=el("div",null,"nis-actions");row.append(btn("New interview",()=>go("Interview Setup"),true),btn("My Reports",()=>go("My Reports")),btn("Download report",()=>{
         const text=[report.name+" · "+report.role,"Average "+avg.toFixed(1)+"/10",...report.answers.map((a,i)=>"Q"+(i+1)+": "+a.question+"\nAnswer: "+(a.answer||"Skipped")+"\nIdeal: "+(a.hint||"Not provided")+"\nScore: "+a.score+"/10")].join("\n\n");
         const url=URL.createObjectURL(new Blob([text],{type:"text/plain"})),a=el("a");a.href=url;a.download="interview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
       }));body.append(row);
