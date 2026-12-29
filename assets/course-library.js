@@ -1,5 +1,7 @@
+import {roleCourses} from "./role-courses.js?v=1";
 import {courseTabs} from "./course-resources.js?v=private4";
 import {courses as original,tracks} from "./course-catalog.js";
+if(!tracks.includes("Role-based courses"))tracks.push("Role-based courses");
 import {careerDoc} from "./career-doc.js";
 
 const symbols=["<html>","{ css }","B","JS","TS","React","Next.js","Spring","Boot","REST","JPA","ORM","SQL","PG","Design","AI","ML","NN","DL","CV","LLM"];
@@ -49,6 +51,8 @@ export async function library(root,selected){
    }
   }catch{offline=true}
  }
+ const supplemental=roleCourses();
+ const ids=new Set(courses.map(c=>c.id));courses=[...courses,...supplemental.filter(c=>!ids.has(c.id))];
  if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
 
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
@@ -79,7 +83,7 @@ export async function library(root,selected){
    pathList.replaceChildren();const role=roleData.roles.find(r=>r.name===rolePicker.value);
    if(!role){pathList.append(el("p","Choose a role to see relevant courses and skills."));return}
    pathList.append(el("p","Skills · "+role.skills.join(", ")));
-   const ids=roleData.courseIds(role.name),matches=courses.filter(c=>ids.includes(c.id));
+   const ids=roleData.courseIds(role.name),matches=courses.filter(c=>ids.includes(c.id)||c.title===role.name+" Course");
    pathList.append(el("h3","Available courses"));
    if(!matches.length)pathList.append(el("p","No matching course is currently in the catalog."));
    for(const c of matches)pathList.append(btn(c.title,()=>open(c),"cl-role-course"));
@@ -196,7 +200,11 @@ export async function library(root,selected){
   const overview=el("section",null,"cl-syllabus"),practice=el("div");
   detail.append(back,info);
   const list=el("ol");
-  for(const unit of c.units)list.append(el("li",unit));
+  for(const unit of c.units){
+   const item=el("li",unit);
+   if(c.id.startsWith("role-"))item.append(document.createTextNode(" · "),link("Find lessons","https://www.youtube.com/results?search_query="+encodeURIComponent(c.title+" "+unit)));
+   list.append(item)
+  }
   overview.append(el("h3","Syllabus"),list);
   practice.append(lessons,room,project,quiz,finish);
   if(ctx&&c.lessons)classroom(room,c,ctx);
