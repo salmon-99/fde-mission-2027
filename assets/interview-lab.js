@@ -1,4 +1,4 @@
-import {interviewStudio} from "./interview-studio.js?v=1";
+import {interviewStudio} from "./interview-studio.js?v=2";
 // Advanced practice for the existing Interview Workspace.
 export function interviewLab(root,{account,navigate,generateLocal}) {
   if (!account || !root.isConnected) return;
