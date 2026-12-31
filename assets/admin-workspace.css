@@ -224,3 +224,6 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
  .admin-ui #placement-analytics .placement-admin-panels > details > div{padding:12px;overflow-x:auto}
  .admin-ui #placement-analytics .placement-admin-heading{padding:16px}
 }
+
+/* Simplified admin navigation keeps learning essentials visible. */
+.admin-ui .admin-advanced-panel{display:none!important}
