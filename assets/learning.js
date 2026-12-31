@@ -472,6 +472,14 @@ export async function courseAdmin(root,{db,table}){
  }
  const editor=panel(root,"Create, edit or delete a course"),pick=select(editor,"New course"),form=node("div");
  editor.dataset.manage="full";
+ const addCourse=node("button","＋ Add course","course-admin-add");
+ addCourse.type="button";
+ addCourse.onclick=()=>{
+  if(pick.selectedIndex>0&&!confirm("Open a new course? Unsaved edits will be lost."))return;
+  pick.selectedIndex=0;pick.dispatchEvent(new Event("change"));
+  editor.open=true;editor.scrollIntoView({block:"start"});pick.focus({preventScroll:true});
+ };
+ intro.append(addCourse);
  editor.append(node("p","Deleting removes a course from the catalogue and preserves records for existing certificates. Archived courses can be restored. Each course has five chapters."),form);
  async function reload(message){root.replaceChildren();await courseAdmin(root,{db,table});root.prepend(node("p",message))}
  let rev=0;
