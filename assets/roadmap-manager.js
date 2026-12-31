@@ -82,6 +82,12 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null,gene
   const grid=el("div",null,"pr-grid");workspace.append(grid);host.append(workspace);
   const editor=el("section",null,"pr-surface pr-add"),library=el("section",null,"pr-surface pr-library");
   grid.append(editor,library);
+  if(host.id==="admin-roadmaps"){
+   const addRoadmap=btn("＋ Add roadmap",()=>{
+    editor.scrollIntoView({block:"start"});title.focus({preventScroll:true});
+   });
+   addRoadmap.className="pr-add-shortcut";workspace.insertBefore(addRoadmap,grid);
+  }
   editor.append(sectionTitle("Add Roadmap","add"),el("p","Create a learning roadmap with your goals and milestones.","pr-muted"));
   const form=el("form",null,"pr-form");editor.append(form);
   const title=el("input"),desc=el("textarea");
