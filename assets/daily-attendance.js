@@ -71,7 +71,7 @@ function paint(){
   grid.append(b);
  }
  cal.append(grid);
- const legend=el("div",undefined,"fa-legend");["Present","Absent","Pending"].forEach(s=>{const x=el("span");x.append(el("i",undefined,"fa-dot "+s.toLowerCase()),document.createTextNode(s));legend.append(x)});cal.append(legend);
+ const legend=el("div",undefined,"fa-legend");["Present","Absent","Excused","Pending"].forEach(s=>{const x=el("span");x.append(el("i",undefined,"fa-dot "+s.toLowerCase()),document.createTextNode(s));legend.append(x)});cal.append(legend);
  const present=records.filter(r=>r.status==="Present").length,absent=records.filter(r=>r.status==="Absent").length,tracked=present+absent;
  const stats=el("div",undefined,"fa-stats");
  [[tracked?Math.round(present/tracked*100)+"%":"—","Attendance"],[present,"Present"],[absent,"Absent"]].forEach(([v,l])=>{const x=el("div");x.append(el("strong",String(v)),el("small",l));stats.append(x)});cal.append(stats);
@@ -176,3 +176,5 @@ setInterval(()=>{
   fetchMonth();
  }
 },60000);
+
+/* Admin-corrected attendance statuses */
