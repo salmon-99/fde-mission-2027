@@ -26,9 +26,9 @@
  toggle.onclick=()=>{const open=side.classList.toggle("is-open");toggle.setAttribute("aria-expanded",String(open))};
  function show(){
   const key=route(),r=routes[key];
-  if(current!==key){current=key;opened=null;window.scrollTo({top:0,behavior:"instant"})}
+  if(current!==key){current=key;opened=null;window.scrollTo({top:0,behavior:"auto"})}
   document.body.dataset.adminView=key;
-  title.textContent=r.title;
+  if(title.textContent!==r.title)title.textContent=r.title;
   for(const child of parent.children){
    if(child===heading)continue;
    child.classList.toggle("admin-page-hidden",!r.selectors.some(s=>child.matches(s)));
@@ -47,10 +47,12 @@
   if(!a)return;
   const key=a.hash.slice(1);if(!routes[key])return;
   e.preventDefault();close();
-  if(location.hash!==a.hash)location.hash=a.hash;else show();
+  if(location.hash!==a.hash)history.pushState(null,"",a.hash);show();
  });
- window.addEventListener("hashchange",show);
- new MutationObserver(show).observe(parent,{childList:true,subtree:true});
+ window.addEventListener("hashchange",show);window.addEventListener("popstate",show);
+ new MutationObserver(changes=>{
+  if(changes.some(m=>m.target===parent||[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches?.("#admin-courses,#admin-attendance-tools")||n.querySelector?.("#admin-courses,#admin-attendance-tools")))))show()
+ }).observe(parent,{childList:true,subtree:true});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
  show();
 })();
