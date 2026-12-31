@@ -2272,7 +2272,11 @@ function mount(){
     heading.append(copy);
     if(view!==simulator){const refresh=action(tr("Refresh"),mount);refresh.className="interview-refresh";heading.append(refresh)}
     root.append(heading);
-  }else root.append(node("h2",admin?"Placement analytics":page==="Placement Roadmap"?"Roadmaps":tr(page)));
+  }else if(admin){
+    const hero=node("header",null,"placement-admin-heading");
+    hero.append(node("small","ADMIN WORKSPACE"),node("h2","Placement analytics"),node("p","Manage courses, attendance, student activity and placement tools."));
+    root.append(hero);
+  }else root.append(node("h2",page==="Placement Roadmap"?"Roadmaps":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
     root.append(node("p","Sign in to access this page."));return;
   }
@@ -2281,14 +2285,36 @@ function mount(){
   if(admin){
     const shortcuts=node("div",null,"manage-shortcuts"),destinations=new Map();
     root.append(shortcuts);
-    const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div");
-    root.append(node("p","Drag a heading or focus it and press Alt + Up or Down to reorder."),panels,action("Restore panel order",()=>{localStorage.removeItem(storageKey);mount()}));
+    const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div",null,"placement-admin-panels");
+    const controls=node("div",null,"placement-admin-controls"),search=node("input"),category=node("select"),countLabel=node("p");
+    search.type="search";search.placeholder="Search admin tools";search.setAttribute("aria-label","Search admin tools");
+    category.setAttribute("aria-label","Filter tool category");
+    for(const name of ["All tools","Learning","People","Placement","System"])category.add(new Option(name,name));
+    function toolCategory(title){
+      if(/course|syllabus|certificate|learning|study|roadmap|exam|quiz/i.test(title))return "Learning";
+      if(/student|user|attendance|mentor|faculty|recruiter|interview|access|activity|inactivity/i.test(title))return "People";
+      if(/system|health|database|audit|security|backup|notification|announcement/i.test(title))return "System";
+      return "Placement";
+    }
+    function filterPanels(){
+      let shown=0;
+      for(const p of panels.children){
+       const match=(!search.value||p.dataset.title.toLowerCase().includes(search.value.trim().toLowerCase()))&&(category.value==="All tools"||p.dataset.category===category.value);
+       p.hidden=!match;if(match)shown++;
+      }
+      countLabel.textContent=shown+" tools";
+    }
+    search.oninput=filterPanels;category.onchange=filterPanels;
+    controls.append(search,category,countLabel);
+    const reorder=node("div",null,"placement-admin-reorder");
+    reorder.append(node("small","Drag tool headings or use Alt + Up / Down to reorder."),action("Restore order",()=>{localStorage.removeItem(storageKey);mount()}));
+    root.append(controls,panels,reorder);
     const addPanels=entries=>{
     for(const [title,renderPanel] of entries){
       if(renderPanel!==systemHealth&&!window.fdeMenu.panels.has(title))continue;
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
-      const heading=node("summary",title);heading.draggable=true;heading.style.cursor="grab";panel.dataset.title=title;
+      const heading=node("summary",title);heading.draggable=true;panel.dataset.title=title;panel.dataset.category=toolCategory(title);
       heading.ondragstart=e=>e.dataTransfer.setData("text/plain",title);
       heading.ondragover=e=>e.preventDefault();
       heading.ondrop=e=>{
@@ -2308,7 +2334,7 @@ function mount(){
        panels.insertBefore(panel,e.key==="ArrowUp"?target:target.nextSibling);
        heading.focus();localStorage.setItem(storageKey,JSON.stringify([...panels.children].map(p=>p.dataset.title)))
       };
-      panel.append(heading);panels.append(panel);
+      panel.append(heading);panels.append(panel);filterPanels();
       let loading;
       function ensureLoaded(){
         if(!loading){
@@ -2320,6 +2346,7 @@ function mount(){
       }
       panel.ontoggle=()=>{if(panel.open)ensureLoaded()};
       destinations.set(title,async target=>{
+        search.value="";category.value="All tools";filterPanels();
         panel.open=true;await ensureLoaded();
         if(!panel.isConnected)return;
         const key=target==="create"?"full":target==="all-courses"?"browse":target;
