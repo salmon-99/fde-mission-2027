@@ -349,7 +349,7 @@ export async function courseAdmin(root,{db,table}){
  // Browse the complete catalog or filter it using the same role rules as students.
  const liveIds=new Set(courses.map(c=>c.id));
  const guides=[...originals,...roleCourses(),...additionalCourses].filter(c=>!liveIds.has(c.id));
- const catalog=[...courses,...guides];
+ const catalog=[...courses,...guides],editorCourses=catalog;
  const browser=panel(root,"Browse courses by role",true);
  browser.dataset.manage="browse";
  browser.classList.add("course-admin-browser");
@@ -377,9 +377,12 @@ export async function courseAdmin(root,{db,table}){
   const ul=node("ul",null,"course-admin-catalog");
   for(const c of shown){
    const li=node("li",c.title+(c.active===false?" · Archived":liveIds.has(c.id)?" · Managed":" · Self-study guide"));
-   if(liveIds.has(c.id))li.append(button("Edit",()=>{
-    const index=catalogRows.findIndex(row=>row.id===c.id);
-    if(index>=0){picker.selectedIndex=index+1;picker.dispatchEvent(new Event("change"));content.open=true;content.scrollIntoView({block:"start"})}
+   li.append(button("Change",()=>{
+    const index=editorCourses.findIndex(row=>row.id===c.id);
+    if(index<0)return;
+    if(pick.selectedIndex>0&&!confirm("Switch courses? Unsaved edits will be lost."))return;
+    pick.selectedIndex=index+1;pick.dispatchEvent(new Event("change"));
+    editor.open=true;editor.scrollIntoView({block:"start"});pick.focus({preventScroll:true});
    }));
    ul.append(li);
   }
@@ -507,7 +510,7 @@ export async function courseAdmin(root,{db,table}){
    }))
   }
  }
- const editor=panel(root,"Create, edit or delete a course"),pick=select(editor,"New course"),form=node("div");
+ const editor=panel(root,"Create, edit or delete a course"),pick=field(editor,"Course","select",["New course",...editorCourses.map(c=>c.title+" · "+c.id)]),form=node("div");
  editor.dataset.manage="full";
  const addCourse=node("button","＋ Add course","course-admin-add");
  addCourse.type="button";
@@ -521,17 +524,17 @@ export async function courseAdmin(root,{db,table}){
  async function reload(message){root.replaceChildren();await courseAdmin(root,{db,table});root.prepend(node("p",message))}
  let rev=0;
  async function edit(){
-  const ver=++rev,selected=courses[pick.selectedIndex-1],c=selected?{...selected}:null,id=c?.id||crypto.randomUUID();
+  const ver=++rev,source=editorCourses[pick.selectedIndex-1]||null, c=source?courses.find(row=>row.id===source.id)||null:null,id=source?.id||crypto.randomUUID();
   form.replaceChildren(node("p","Loading editor…"));
   const paper=c?(await read(db.from("lms_finals").select("questions").eq("course",id).single())).questions:[];
   if(ver!==rev)return;form.replaceChildren();
   function input(b,name,value,type="text",opts=[]){const f=field(b,name,type,opts);f.value=value??"";return f}
-  const title=input(form,"Course title",c?.title),track=input(form,"Track",tracks[c?.track??0],"select",tracks),prereq=input(form,"Prerequisites",c?.prereq||"Start here"),level=input(form,"Level",c?.level||"Beginner","select",["Beginner","Intermediate","Advanced"]);
-  const video=input(form,"Main YouTube URL or ID",c?.video),channel=input(form,"Channel name",c?.channel),project=input(form,"Project",c?.project,"textarea");
+  const title=input(form,"Course title",source?.title),track=input(form,"Track",tracks[source?.track??0]||tracks[0],"select",tracks),prereq=input(form,"Prerequisites",source?.prereq||"Start here"),level=input(form,"Level",["Beginner","Intermediate","Advanced"].includes(source?.level)?source.level:"Beginner","select",["Beginner","Intermediate","Advanced"]);
+  const video=input(form,"Main YouTube URL or ID (optional)",source?.video),channel=input(form,"Channel name",source?.channel),project=input(form,"Project",source?.project,"textarea");
   const captions=input(form,"Main video transcript",c?.transcript,"textarea");importCaptions(form,captions);
   const fields=Array.from({length:5},(_,i)=>{
-   const l=c?.lessons[i]||{},b=panel(form,"Chapter "+(i+1)),data={};
-   data.unit=input(b,"Chapter objective",c?.units[i]);
+   const l=source?.lessons?.[i]||{},b=panel(form,"Chapter "+(i+1)),data={};
+   data.unit=input(b,"Chapter objective",source?.units?.[i]);
    data.term=input(b,"Correct concept",l.term);
    data.why=input(b,"Definition and quiz explanation",l.why,"textarea");
    data.ask=input(b,"Final question answered by this concept",paper[i],"textarea");
@@ -545,14 +548,15 @@ export async function courseAdmin(root,{db,table}){
    autoTranscript(b,data.file,data.transcript);importCaptions(b,data.transcript);return data
   });
   const msg=node("p");msg.setAttribute("role","status");
-  form.append(node("p","Maximum file size 50 MiB or your project’s lower limit. Saving publishes course edits immediately."),button(c?"Save edits":"Publish course",async()=>{
+  if(source&&!c)form.append(node("p","Complete the chapter concepts and final questions to turn this self-study guide into a managed course."));
+  form.append(node("p","Maximum file size 50 MiB or your project’s lower limit. Saving publishes course edits immediately."),button(c?"Save edits":source?"Save course changes":"Publish course",async()=>{
    if(fields.some(f=>f.transcript.dataset.busy))throw Error("Wait for the transcript to finish before saving.");
    const required=[title,prereq,channel,project,...fields.flatMap(f=>[f.unit,f.term,f.why,f.ask])];
    if(required.some(x=>!x.value.trim())||title.value.trim().length>120)throw Error("Fill all course, chapter and exam fields. Keep the title within 120 characters.");
    const lessons=fields.map(f=>({term:f.term.value.trim(),why:f.why.value.trim(),youtube:f.youtube.value.trim()?videoId(f.youtube.value):"",transcript:f.transcript.value.trim()}));
    const questions=fields.map(f=>f.ask.value.trim());
    if(new Set(questions).size!==5||new Set(lessons.map(l=>l.term.toLowerCase())).size!==5)throw Error("Use five distinct concepts and questions.");
-   const info={transcript:captions.value.trim(),track:track.selectedIndex,level:level.value,prereq:prereq.value,project:project.value,channel:channel.value,video:videoId(video.value),units:fields.map(f=>f.unit.value),lessons,paper:questions};
+   const info={transcript:captions.value.trim(),track:track.selectedIndex,level:level.value,prereq:prereq.value,project:project.value,channel:channel.value,video:video.value.trim()?videoId(video.value):"",units:fields.map(f=>f.unit.value),lessons,paper:questions};
    for(const f of fields)for(const kind of ["file","pdf"]){
     const file=f[kind].files[0];if(file&&(file.size>52428800||!f[kind].accept.split(",").includes(file.type)))throw Error("Check file format and size.")
    }
@@ -563,7 +567,7 @@ export async function courseAdmin(root,{db,table}){
      msg.textContent="Uploading chapter "+(i+1)+"…";
      const path=id+"/"+crypto.randomUUID()+"."+file.type.split("/")[1];
      await read(bucket(db).upload(path,file));lessons[i][kind]=path
-    }else if(!f["clear"+kind]?.checked)lessons[i][kind]=c?.lessons[i][kind]
+    }else if(!f["clear"+kind]?.checked)lessons[i][kind]=source?.lessons?.[i]?.[kind]
    }
    const payload={title:title.value.trim(),info,updated:new Date().toISOString()};
    const q=db.from("lms_courses");
