@@ -861,7 +861,7 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./learning.js?v=adminclean1").then(async m=>{
+  import("./learning.js?v=adminadd1").then(async m=>{
     const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
