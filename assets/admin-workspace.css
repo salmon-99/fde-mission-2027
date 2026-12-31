@@ -227,3 +227,15 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 
 /* Simplified admin navigation keeps learning essentials visible. */
 .admin-ui .admin-advanced-panel{display:none!important}
+
+/* Keep admin sections in sidebar order. */
+.admin-ui #admin-content > #placement-analytics{order:10}
+.admin-ui #admin-content > #admin-attendance{order:20}
+.admin-ui #admin-content > #admin-users{order:30}
+.admin-ui #admin-content > #admin-invite{order:31}
+.admin-ui #admin-content > #admin-student-learning{order:40}
+.admin-ui #admin-content > #admin-progress{order:41}
+.admin-ui #admin-content > #admin-roadmaps{order:60}
+.admin-ui #admin-content > #shared-learning-settings{order:61}
+.admin-ui #admin-courses,.admin-ui #admin-roadmaps,.admin-ui #admin-attendance,.admin-ui #admin-users,
+.admin-ui #admin-student-learning,.admin-ui #admin-progress{scroll-margin-top:18px}
