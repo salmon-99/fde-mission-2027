@@ -1,29 +1,56 @@
 (()=>{
- const side=document.querySelector(".au-sidebar"),toggle=side?.querySelector(".au-menu-toggle"),links=[...document.querySelectorAll(".au-nav a")];
- if(!side||!toggle)return;
- function close(){side.classList.remove("is-open");toggle.setAttribute("aria-expanded","false")}
- toggle.addEventListener("click",()=>{const open=side.classList.toggle("is-open");toggle.setAttribute("aria-expanded",String(open))});
- function active(link){links.forEach(a=>{if(a===link)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")})}
- links.forEach(a=>a.addEventListener("click",()=>{const target=document.getElementById(a.hash.slice(1));if(target?.tagName==="DETAILS")target.open=true;active(a);close()}));
- let scheduled=false;
- function update(){scheduled=false;const targets=links.map(a=>({a,el:document.getElementById(a.hash.slice(1))})).filter(x=>x.el&&x.el.getClientRects().length);
- let current=targets[0];for(const item of targets){if(item.el.getBoundingClientRect().top<=100)current=item}
- if(current)active(current.a);
+ const side=document.querySelector(".au-sidebar"),toggle=side?.querySelector(".au-menu-toggle"),parent=document.getElementById("admin-content");
+ if(!side||!toggle||!parent)return;
+ const links=[...document.querySelectorAll(".au-nav a")];
+ const routes={
+  "admin-overview":{title:"Overview",selectors:[".metric-grid",".charts-grid"]},
+  "admin-courses":{title:"Courses",selectors:["#placement-analytics"],target:"admin-courses"},
+  "admin-attendance":{title:"Attendance",selectors:["#admin-attendance"]},
+  "admin-class-register":{title:"Class register",selectors:["#placement-analytics"],target:"admin-attendance-tools"},
+  "admin-users":{title:"Students",selectors:["#admin-users","#admin-invite"]},
+  "admin-student-learning":{title:"Student details",selectors:["#admin-student-learning"]},
+  "admin-progress":{title:"Learning progress",selectors:["#admin-progress"]},
+  "admin-roadmaps":{title:"Roadmaps",selectors:["#admin-roadmaps","#shared-learning-settings"]},
+  "admin-help-support":{title:"Help & support",selectors:["#admin-help-support"]}
+ };
+ const heading=document.createElement("div"),kicker=document.createElement("small"),title=document.createElement("h2");
+ heading.className="admin-page-heading";kicker.textContent="ADMIN WORKSPACE";heading.append(kicker,title);parent.prepend(heading);
+ let current="",opened=null;
+ function route(){
+  const hash=location.hash.slice(1);
+  if(hash==="placement-analytics")return "admin-courses";
+  if(hash==="admin-attendance-tools")return "admin-class-register";
+  return routes[hash]?hash:"admin-overview"
  }
- window.addEventListener("scroll",()=>{if(!scheduled){scheduled=true;requestAnimationFrame(update)}},{passive:true});
- window.addEventListener("hashchange",()=>{const link=links.find(a=>a.hash===location.hash);if(link)active(link)});
- const openCurrent=()=>{const target=document.getElementById(location.hash.slice(1));if(target?.tagName==="DETAILS")target.open=true};
- window.addEventListener("hashchange",openCurrent);
- const observer=new MutationObserver(()=>{
-  if(location.hash==="#admin-courses"&&document.getElementById("admin-courses")){openCurrent();observer.disconnect()}
+ function close(){side.classList.remove("is-open");toggle.setAttribute("aria-expanded","false")}
+ toggle.onclick=()=>{const open=side.classList.toggle("is-open");toggle.setAttribute("aria-expanded",String(open))};
+ function show(){
+  const key=route(),r=routes[key];
+  if(current!==key){current=key;opened=null;window.scrollTo({top:0,behavior:"instant"})}
+  document.body.dataset.adminView=key;
+  title.textContent=r.title;
+  for(const child of parent.children){
+   if(child===heading)continue;
+   child.classList.toggle("admin-page-hidden",!r.selectors.some(s=>child.matches(s)));
+  }
+  for(const link of links){
+   const active=link.hash.slice(1)===(key==="admin-class-register"?"admin-attendance":key);
+   if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+  }
+  if(r.target){
+   const target=document.getElementById(r.target);
+   if(target&&target!==opened){target.open=true;opened=target}
+  }
+ }
+ document.addEventListener("click",e=>{
+  const a=e.target.closest("a[href^='#admin-']");
+  if(!a)return;
+  const key=a.hash.slice(1);if(!routes[key])return;
+  e.preventDefault();close();
+  if(location.hash!==a.hash)location.hash=a.hash;else show();
  });
- if(location.hash==="#admin-courses"&&!document.getElementById("admin-courses"))
-  observer.observe(document.getElementById("admin-content"),{childList:true,subtree:true});
- window.addEventListener("hashchange",()=>{
-  if(location.hash==="#admin-courses"&&!document.getElementById("admin-courses"))
-   observer.observe(document.getElementById("admin-content"),{childList:true,subtree:true});
-  else observer.disconnect();
- });
- openCurrent();
+ window.addEventListener("hashchange",show);
+ new MutationObserver(show).observe(parent,{childList:true,subtree:true});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+ show();
 })();
