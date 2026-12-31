@@ -861,7 +861,7 @@ async function advancedSearch(root){
   const input=field(root,"Search courses, materials, companies and questions","search");
   const results=node("div");root.append(results);
   const records=[...courseData,...(state.customCourses||[])].map(c=>["Course",c.name,c.note||"","Courses"]);
-  import("./learning.js?v=adminroles3").then(async m=>{
+  import("./learning.js?v=adminshortcuts4").then(async m=>{
     const courses=await m.catalogue({db});
     if(!root.isConnected)return;
     for(const c of courses)records.push(["Syllabus",c.title,c.units.join(" · "),"Courses",c.id]);
@@ -2322,21 +2322,22 @@ function mount(){
       destinations.set(title,async target=>{
         panel.open=true;await ensureLoaded();
         if(!panel.isConnected)return;
-        const key=target==="create"?"full":target;
+        const key=target==="create"?"full":target==="all-courses"?"browse":target;
         const box=panel.querySelector('[data-manage="'+key+'"]')||panel;
         if(box.tagName==="DETAILS")box.open=true;
         if(target==="create")box.querySelector("select")?.dispatchEvent(new Event("new-course"));
+        if(target==="all-courses")box.querySelector('[data-course-action="all"]')?.click();
         box.scrollIntoView({block:"start"});
         (box.querySelector("select")||heading).focus({preventScroll:true})
       });
     }
     };
     addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
-     const m=await import("./learning.js?v=adminroles3");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
+     const m=await import("./learning.js?v=adminshortcuts4");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
     }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     for(const [title,section,items] of [
       ["Attendance","Attendance records",[["Add or edit attendance","register"]]],
-      ["Courses","Course management and certificates",[["Add course","create"],["Edit content","content"],["Edit syllabus","syllabus"],["Edit course & files","full"]]]
+      ["Courses","Course management and certificates",[["Target role","browse"],["See all courses","all-courses"],["Add course","create"],["Edit content","content"],["Edit syllabus","syllabus"],["Edit course & files","full"]]]
     ]){
       const open=destinations.get(section);if(!open)continue;
       const group=node("div");group.append(node("h3",title));
