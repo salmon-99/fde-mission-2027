@@ -1,7 +1,7 @@
 import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {additionalCourses} from "./additional-courses.js?v=1";
 import {roleCourses} from "./role-courses.js?v=1";
-import {courseTabs} from "./course-resources.js?v=private4";
+import {courseTabs} from "./course-resources.js?v=roadmaptab1";
 import {courses as original,tracks} from "./course-catalog.js";
 if(!tracks.includes("Role-based courses"))tracks.push("Role-based courses");
 import {careerDoc} from "./career-doc.js";
