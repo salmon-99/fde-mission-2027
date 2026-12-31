@@ -236,6 +236,7 @@ function assessments(b,c,ctx,record){
  const units=panel(b,"Five chapter quizzes",true);units.append(progress);
  const stats=node("p");final.append(stats,exam);
  function update(){
+  b.dispatchEvent(new CustomEvent("fde-course-progress",{bubbles:true,detail:record}));
   progress.textContent=record.chapters.length+" of 5 passed";
   stats.textContent=(record.chapters.length!==5?"Pass all five chapter quizzes to unlock. ":"Answer at least four questions correctly. ")+(record.attempts?"Best score "+record.best+"% · "+record.attempts+" attempts":"");
   if(record.chapters.length===5&&!exam.children.length)timed(exam,c,ctx,terms,score=>{
@@ -258,6 +259,41 @@ function assessments(b,c,ctx,record){
  b.append(final,cert);update()
 }
 export function classroom(root,c,ctx){
+ const roadmap=node("section",null,"course-learning-roadmap");
+ const heading=node("h3",c.title+" · Learning roadmap"),summary=node("p","Enroll to track chapter progress.");
+ const progress=node("progress"),steps=node("ol");
+ progress.max=100;progress.value=0;progress.setAttribute("aria-label","Course completion");
+ const finish=node("p","Final exam · Complete chapter quizzes to unlock.");
+ roadmap.append(heading,summary,progress,steps,finish);root.append(roadmap);
+ if(!document.getElementById("course-roadmap-style")){
+  const style=node("style");style.id="course-roadmap-style";
+  style.textContent=`
+  .course-learning-roadmap{padding:20px;border:1px solid #c8dedb;border-radius:16px;background:#f3faf8;color:#17384a;margin:0 0 20px}
+  .course-learning-roadmap h3{margin:0;font-size:22px}
+  .course-learning-roadmap progress{width:100%;height:12px;accent-color:#08776d}
+  .course-learning-roadmap ol{padding:0;list-style:none;display:grid;gap:8px}
+  .course-learning-roadmap li{display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;border:1px solid #d7e5e5;border-left:4px solid #8aaeb9;border-radius:8px;padding:12px}
+  .course-learning-roadmap li span{font-size:12px;white-space:nowrap;color:#476577}
+  .course-learning-roadmap li.course-step-done{border-left-color:#08776d;background:#e1f4ed}
+  .course-learning-roadmap p{color:#385866}
+  `;document.head.append(style)
+ }
+ function drawRoadmap(record){
+  const passed=new Set(record?.chapters||[]),total=c.units.length;
+  const completed=c.units.filter((_,i)=>passed.has(i+1)).length;
+  progress.value=total?Math.round(completed*100/total):0;
+  summary.textContent=record?completed+" of "+total+" chapters passed · "+progress.value+"%":"Enroll to track chapter progress.";
+  steps.replaceChildren();
+  c.units.forEach((unit,i)=>{
+   const step=node("li",null,passed.has(i+1)?"course-step-done":"");
+   step.append(node("strong",unit),node("span",passed.has(i+1)?"Passed":"Chapter "+(i+1)));
+   steps.append(step);
+  });
+  roadmap.dataset.final=record?.passed?"passed":"pending";
+  finish.textContent=record?.passed?"Final exam passed":completed===total?"Final exam · Unlocked":"Final exam · Complete chapter quizzes to unlock.";
+ }
+ drawRoadmap(null);
+ root.addEventListener("fde-course-progress",e=>drawRoadmap(e.detail));
  const bridge={};player(root,c,ctx,bridge).catch(e=>root.append(node("p",e.message)));
  const notes=panel(root,"Reference notes and downloads");
  for(const [i,l] of c.lessons.entries()){
@@ -275,6 +311,7 @@ export function classroom(root,c,ctx){
  async function load(){
   const {db,account}=ctx;
   const record=await read(db.from("lms_enrollments").select("*").eq("course",c.id).eq("student",account).maybeSingle());
+  drawRoadmap(record);
   area.replaceChildren();
   if(!record)await enrollBox(area,c,ctx,load);
   else {
