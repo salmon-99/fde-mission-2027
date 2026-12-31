@@ -168,3 +168,48 @@
     #view *, .fde-sidebar #nav * {scroll-behavior:auto}
   }
 }
+
+
+/* Consistent spacing and accessible controls across student and admin workspaces. */
+@media screen {
+  :is(#view,.admin-ui #admin-content) :where(h1,h2,h3,h4) {
+    line-height:1.3; text-wrap:balance; letter-spacing:-.025em
+  }
+  :is(#view,.admin-ui #admin-content) :where(p,li) {line-height:1.55}
+  :is(#view,.admin-ui #admin-content) :where(input,select,textarea,button) {font:inherit}
+  :is(#view,.admin-ui #admin-content) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea) {
+    box-sizing:border-box;min-width:0;max-width:100%;border-radius:9px
+  }
+  :is(#view,.admin-ui #admin-content) :where(label:has(> input),label:has(> select),label:has(> textarea)) {
+    min-width:0;line-height:1.4
+  }
+  :is(#view,.admin-ui #admin-content) :where(button,summary,a,input,select,textarea):focus-visible {
+    outline:3px solid #239c90;outline-offset:3px
+  }
+  .course-library .cr-tabs {
+    gap:8px;padding:10px;background:var(--pd-soft);border:1px solid var(--pd-line);
+    border-radius:12px;margin:14px 0
+  }
+  .course-library .cr-tabs button {border-radius:8px;min-height:40px}
+  .course-library .cr-pane {
+    background:var(--pd-surface);color:var(--pd-ink);border:1px solid var(--pd-line);
+    border-radius:14px;padding:clamp(14px,2vw,24px);min-width:0
+  }
+  .course-library .cr-pane > h3 {margin:0 0 12px}
+  .course-library .cr-pane[hidden] {display:none!important}
+  .course-library .cl-card {border-radius:13px;overflow:hidden}
+  .course-library .cl-grid {gap:14px}
+  .course-library .cl-role-pathway {border-radius:14px}
+  .course-learning-roadmap {box-sizing:border-box}
+  .admin-ui #admin-content :is(.panel,.metric-card,.chart-card) {min-width:0}
+  .admin-ui #admin-content :is(.tool-table,.table-wrap) {max-width:100%;overflow-x:auto}
+  .admin-ui #admin-content .course-admin-clean > .study-module {scroll-margin-top:18px}
+  .admin-ui #admin-content .course-admin-clean :is(input,select,textarea) {box-sizing:border-box}
+  .admin-ui #admin-content :where(.bulk-att-controls,.aac-quick-status,.aac-actions) {gap:10px}
+  @media(max-width:600px) {
+    .course-library .cr-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}
+    .course-library .cr-tabs button {min-width:0;white-space:normal}
+    .course-library .cr-pane {padding:12px}
+    .admin-ui #admin-content :is(.panel,.metric-card,.chart-card) {max-width:100%;box-sizing:border-box}
+  }
+}
