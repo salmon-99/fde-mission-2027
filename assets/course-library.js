@@ -40,10 +40,11 @@ function set(c,i,value){
  save()
 }
 import {catalogue,classroom,recommendations} from "./learning.js?v=rolevisibility2";
-export async function library(root,selected){
+export async function library(root,selected,cached){
  const ctx=window.placementTools?.learning?.();
  let courses=original,offline=false;
- if(ctx){
+ if(cached&&cached.account===ctx?.account){courses=cached.courses;offline=cached.offline}
+ else if(ctx){
   try{
    courses=await catalogue(ctx);
    for(const c of courses)if(!c.answers){
@@ -102,14 +103,15 @@ export async function library(root,selected){
   rolePicker.value=role?.name||"";
   rolePicker.onchange=()=>{
    state.courseNotes??={};state.courseNotes.selectedCourseRole=rolePicker.value;save();
-   root.replaceChildren(el("p","Updating role courses…"));
-   library(root).then(()=>root.querySelector(".cl-role-pathway select")?.focus());
+   library(root,undefined,{courses:allCourses,offline,account:ctx?.account}).then(()=>root.querySelector(".cl-role-pathway select")?.focus());
   };
   if(role)pathway.append(el("p","Skills · "+role.skills.join(", ")));
  }else{
   rolePicker.disabled=true;pathway.append(el("p","Role list unavailable. Reload to try again."));
  }
  catalog.append(pathway);
+ // On the first visit show role selection before any course cards or tools.
+ if(!role){root.replaceChildren(catalog);return}
  catalog.append(resume,heading,tabs,summary);
  if(role&&ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing available self-study guides. Reopen Courses to retry."));
