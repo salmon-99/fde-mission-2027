@@ -308,3 +308,15 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 .check-att-row span{display:grid;min-width:0;overflow-wrap:anywhere}
 .check-att-row small{color:#526b7a}
 @media(max-width:900px){.check-att-layout{grid-template-columns:1fr}}
+
+/* Admin pages share the sidebar and show one workspace at a time. */
+.admin-ui #admin-content > .admin-page-hidden{display:none!important}
+.admin-ui #admin-content > .admin-page-heading{order:-5;padding:4px 0 8px}
+.admin-page-heading small{font-size:10px;font-weight:800;letter-spacing:.14em;color:#116e69}
+.admin-page-heading h2{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.045em;margin:4px 0;color:#142b3b}
+.admin-ui [data-admin-view="admin-courses"] #admin-attendance-tools,
+.admin-ui [data-admin-view="admin-class-register"] #admin-courses{display:none!important}
+.admin-ui [data-admin-view="admin-courses"] #placement-analytics .manage-shortcuts > div:first-child,
+.admin-ui [data-admin-view="admin-class-register"] #placement-analytics .manage-shortcuts > div:nth-child(2){display:none!important}
+.admin-ui [data-admin-view="admin-courses"] #placement-analytics .manage-shortcuts,
+.admin-ui [data-admin-view="admin-class-register"] #placement-analytics .manage-shortcuts{grid-template-columns:1fr}
