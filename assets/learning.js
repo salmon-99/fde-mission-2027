@@ -298,7 +298,10 @@ function videoId(value){
  throw Error("Enter a YouTube video link or ID.")
 }
 export async function courseAdmin(root,{db,table}){
- root.classList.add("learning-admin");
+ root.classList.add("learning-admin","course-admin-clean");
+ const intro=node("header",null,"course-admin-intro");
+ intro.append(node("small","COURSE MANAGEMENT"),node("h2","Course workspace"),node("p","Browse the catalog, maintain lessons and review student results."));
+ root.append(intro);
  const status=node("p");status.setAttribute("role","status");root.append(status);
  const [catalogRows,enroll,requests]=await Promise.all([
   read(db.from("lms_courses").select("*").order("title")),
@@ -312,6 +315,7 @@ export async function courseAdmin(root,{db,table}){
  const catalog=[...courses,...guides];
  const browser=panel(root,"Browse courses by role",true);
  browser.dataset.manage="browse";
+ browser.classList.add("course-admin-browser");
  const roleData=window.FDECareerRoles;
  const rolePicker=field(browser,"Target role","select",["Choose a role",...(roleData?.roles||[]).map(r=>r.name)]);
  const allButton=button("See all courses",()=>{rolePicker.selectedIndex=0;drawCatalog(true)});
@@ -333,7 +337,7 @@ export async function courseAdmin(root,{db,table}){
   if(!all&&!role){count.textContent="Choose a role or select See all courses.";return}
   const shown=catalog.filter(c=>all||matches(c,role)).sort((a,b)=>a.title.localeCompare(b.title));
   count.textContent=shown.length+" courses"+(all?" · Full catalog":" · "+role.name);
-  const ul=node("ul");
+  const ul=node("ul",null,"course-admin-catalog");
   for(const c of shown){
    const li=node("li",c.title+(c.active===false?" · Archived":liveIds.has(c.id)?" · Managed":" · Self-study guide"));
    if(liveIds.has(c.id))li.append(button("Edit",()=>{
@@ -348,7 +352,7 @@ export async function courseAdmin(root,{db,table}){
  drawCatalog(true);
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
- const content=panel(root,"Edit course content",true);
+ const content=panel(root,"Edit course content");
  const picker=select(content,"Select a course"),body=node("div");
  content.dataset.manage="content";content.append(body);
  picker.onchange=()=>{
@@ -402,7 +406,7 @@ export async function courseAdmin(root,{db,table}){
   body.append(node("p","Changes appear when students reopen the course. Use the full course editor for PDF and video uploads."),publish,status);
   inputs.forEach(f=>f.oninput=()=>status.textContent="Unsaved changes");
  };
- const syllabus=panel(root,"Course syllabus",true),choose=select(syllabus,"Select a course"),units=node("div");
+ const syllabus=panel(root,"Course syllabus"),choose=select(syllabus,"Select a course"),units=node("div");
  syllabus.dataset.manage="syllabus";syllabus.append(units);
  choose.onchange=()=>{
   units.replaceChildren();
@@ -430,7 +434,7 @@ export async function courseAdmin(root,{db,table}){
   }),notice)
  };
  adminHub(root,courses,{db});
- const stats=panel(root,"Enrollment and performance",true);
+ const stats=panel(root,"Enrollment and performance");
  stats.append(node("p","Completion means passing the final exam. Reports use the latest 1,000 enrollments."));
  const filter=select(stats,"All courses"),report=node("div");stats.append(report);
  function draw(){
