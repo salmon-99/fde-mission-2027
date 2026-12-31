@@ -94,3 +94,16 @@
   }
   main:has(> .mission-toolbar) .workspace-account-content :is(button,a):hover {background:var(--wh-line)}
 }
+
+/* Keep the admin entry visible beside the account menu. */
+@media screen {
+  main:has(> .mission-toolbar) .mission-toolbar > #fde-admin-dashboard-link {
+    display:inline-flex;align-items:center;justify-content:center;flex:none;
+    min-height:40px;padding:8px 12px;border:1px solid var(--wh-accent);
+    border-radius:10px;color:var(--wh-accent)!important;background:var(--wh-surface);
+    text-decoration:none;font-weight:700;white-space:nowrap;
+  }
+  main:has(> .mission-toolbar) .mission-toolbar > #fde-admin-dashboard-link:hover {
+    background:var(--wh-line);
+  }
+}
