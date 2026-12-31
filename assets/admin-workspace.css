@@ -124,3 +124,13 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
  .admin-ui :is(#drive-admin,#mock-booking-admin) form{grid-template-columns:1fr;padding:12px;gap:12px}
  .admin-ui :is(#drive-admin,#mock-booking-admin) form button:not([type=button]){width:100%;justify-self:stretch}
 }
+
+.student-learning-list{display:grid;gap:10px}
+.student-learning-card{border:1px solid var(--line,#d7e2ea);border-radius:12px;overflow:hidden}
+.student-learning-card summary{cursor:pointer;padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.student-learning-card summary span,.student-learning-stats{font-size:.9rem}
+.student-learning-body{padding:0 16px 16px}
+.student-learning-body h4{margin:18px 0 8px}
+.student-learning-item{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid #94a3b844}
+.student-learning-meter{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.student-learning-meter progress{width:min(220px,70%);accent-color:#078777}
