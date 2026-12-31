@@ -320,3 +320,27 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 .admin-ui[data-admin-view="admin-class-register"] #placement-analytics .manage-shortcuts > div:nth-child(2){display:none!important}
 .admin-ui[data-admin-view="admin-courses"] #placement-analytics .manage-shortcuts,
 .admin-ui[data-admin-view="admin-class-register"] #placement-analytics .manage-shortcuts{grid-template-columns:1fr}
+
+
+/* Course management */
+.admin-ui[data-admin-view="admin-courses"] #placement-analytics {max-width:1440px;width:100%;box-sizing:border-box}
+.admin-ui[data-admin-view="admin-courses"] #placement-analytics .manage-shortcuts {display:none}
+.admin-ui[data-admin-view="admin-courses"] #admin-courses {border:0;background:transparent;padding:0}
+.admin-ui[data-admin-view="admin-courses"] #admin-courses > summary {display:none}
+.course-admin-clean {color:#193348;display:grid;gap:14px;min-width:0}
+.course-admin-clean .course-admin-intro {padding:22px 24px;border-radius:16px;background:linear-gradient(110deg,#12334b,#086d68);color:#fff}
+.course-admin-intro small {font-weight:750;letter-spacing:.13em;font-size:11px;color:#a9e7da}
+.course-admin-intro h2 {margin:5px 0;font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;color:inherit}
+.course-admin-intro p {margin:4px 0;color:#d6eeeb}
+.course-admin-clean > .study-module {border:1px solid #d4e0e7;border-radius:14px;background:#fff;padding:16px 20px;margin:0;min-width:0;box-shadow:0 2px 8px #19334808}
+.course-admin-clean summary {cursor:pointer;font-weight:700;color:#17384a;padding:8px 0}
+.course-admin-clean > .study-module > summary {font-size:18px;line-height:1.5}
+.course-admin-clean .study-module[open] > summary {margin-bottom:12px;border-bottom:1px solid #e0e8ed}
+.course-admin-clean label {display:grid;gap:6px;font-size:14px;font-weight:650;margin:10px 0;color:#28465a;min-width:0}
+.course-admin-clean :is(input:not([type=checkbox]),select,textarea) {box-sizing:border-box;width:100%;max-width:100%;min-height:40px;border:1px solid #bfced8;border-radius:8px;padding:9px 11px;background:#fff;color:#193348;font:inherit}
+.course-admin-clean :is(button,summary,input,select,textarea):focus-visible {outline:3px solid #24a898;outline-offset:2px}
+.course-admin-clean button {border:1px solid #b6d7d1;border-radius:8px;background:#e5f4f0;color:#075f56;padding:9px 14px;font-weight:650;cursor:pointer;min-height:38px}
+.course-admin-clean .course-admin-catalog {list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:9px;max-height:480px;overflow:auto}
+.course-admin-catalog li {display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px;border:1px solid #dce6eb;border-radius:9px;background:#f5f8fa;font-size:14px;overflow-wrap:anywhere}
+.course-admin-clean > p:empty {display:none}
+@media(max-width:600px){.course-admin-clean > .study-module,.course-admin-clean .course-admin-intro{padding:13px}}
