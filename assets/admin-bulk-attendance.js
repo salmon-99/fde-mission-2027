@@ -2,84 +2,89 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 const cfg=window.FDE_SUPABASE||{},db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 const host=document.getElementById("admin-bulk-attendance"),parent=document.getElementById("admin-content");
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-const button=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b};
+const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b};
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kolkata"}).format(new Date());
+const utc=s=>new Date(s+"T12:00:00Z"),iso=d=>d.toISOString().slice(0,10);
 if(host&&parent&&db){
- let rows=[],draft=new Map(),date=today(),ready=false,busy=false,seq=0;
- const heading=el("h3","Mark attendance for all students"),intro=el("p","Choose a date, mark everyone or adjust individual students, then save.");
- const controls=el("div",null,"bulk-att-controls"),dateLabel=el("label","Attendance date"),dateInput=el("input");
- dateInput.type="date";dateInput.value=date;dateInput.max=date;dateLabel.append(dateInput);
+ let date=today(),month=date.slice(0,7),rows=[],present=new Map(),ready=false,busy=false,seq=0,dirty=false;
+ const head=el("h3","Daily attendance checklist"),intro=el("p","Click a date. Tick Present for students who attended. Unticked students will be saved as Absent.");
+ const layout=el("div",null,"check-att-layout"),calendar=el("section",null,"check-att-calendar"),roster=el("section",null,"check-att-roster");
  const searchLabel=el("label","Find student"),search=el("input");search.type="search";search.placeholder="Search email";searchLabel.append(search);
- controls.append(dateLabel,searchLabel);
- const actions=el("div",null,"bulk-att-actions"),notice=el("p"),counts=el("p"),list=el("div",null,"bulk-att-list");
+ const actions=el("div",null,"bulk-att-actions"),notice=el("p"),count=el("p"),list=el("div",null,"bulk-att-list");
  notice.setAttribute("role","status");
- const present=button("Mark all Present",()=>markAll("Present")),absent=button("Mark all Absent",()=>markAll("Absent"));
- const save=button("Save attendance",async()=>{
-  if(busy||!draft.size)return;
-  if(!confirm("Save "+draft.size+" attendance changes for "+date+"?"))return;
-  busy=true;syncButtons();notice.textContent="Saving attendance…";
+ const all=btn("Tick all",()=>setAll(true)),none=btn("Untick all",()=>setAll(false));
+ const save=btn("Save attendance",async()=>{
+  if(busy||!rows.length)return;
+  const entries=rows.filter(r=>r.status!=="Not enrolled").map(r=>({user_id:r.user_id,status:present.get(r.user_id)?"Present":"Absent"}));
+  const countPresent=entries.filter(r=>r.status==="Present").length;
+  if(!entries.length||!confirm("Save "+countPresent+" Present and "+(entries.length-countPresent)+" Absent for "+date+"?"))return;
+  busy=true;render();notice.textContent="Saving attendance…";
   try{
-   const entries=[...draft].map(([user_id,status])=>({user_id,status}));
-   const result=await db.rpc("admin_save_attendance_roster",{p_date:date,p_entries:entries});
-   if(result.error)throw result.error;
-   draft.clear();await load();notice.textContent=result.data+" attendance records saved.";
+   const {data,error}=await db.rpc("admin_save_attendance_roster",{p_date:date,p_entries:entries});
+   if(error)throw error;dirty=false;await load();notice.textContent=data+" attendance records saved.";
   }catch(e){notice.textContent=e.message||"Could not save attendance."}
-  finally{busy=false;syncButtons()}
+  finally{busy=false;render()}
  });
- const reset=button("Discard changes",()=>{draft.clear();draw();notice.textContent="Changes discarded."});
- actions.append(present,absent,save,reset);
- host.append(heading,intro,controls,actions,notice,counts,list);
- const help=el("details",null,"bulk-att-help");help.append(el("summary","Help & support"));
- const tips=el("ul");
- for(const text of [
-  "Choose a date up to today. Students who had not registered on that date cannot be marked.",
-  "Mark all Present or Absent creates a draft for every eligible student, including students outside the search filter.",
-  "Change any individual status in the table before saving. Save attendance publishes the corrections to students' calendars.",
-  "Discard changes restores the loaded values. Use the individual calendar to restore automatic status or remove a date from the summary.",
-  "If saving fails, check your connection and admin sign-in, then retry. Original sign-in logs are preserved."
- ])tips.append(el("li",text));
- help.append(tips);host.append(help);
- function syncButtons(){
-  for(const b of [present,absent])b.disabled=busy||!rows.some(r=>r.status!=="Not enrolled");
-  save.disabled=reset.disabled=busy||!draft.size;dateInput.disabled=busy;
+ actions.append(all,none,save);
+ roster.append(el("h4","Student checklist"),searchLabel,actions,count,list);
+ layout.append(calendar,roster);host.replaceChildren(head,intro,notice,layout);
+ function choose(d){
+  if(busy||d>today()||d===date)return;
+  if(dirty&&!confirm("Discard unsaved attendance changes and switch date?"))return;
+  date=d;month=d.slice(0,7);dirty=false;load()
  }
- function markAll(status){
+ function shift(n){
+  const d=utc(month+"-01");d.setUTCMonth(d.getUTCMonth()+n);
+  const m=iso(d).slice(0,7);if(m>today().slice(0,7)||busy)return;
+  choose(m===today().slice(0,7)?today():m+"-01")
+ }
+ function setAll(value){
   if(busy)return;
-  for(const r of rows)if(r.status!=="Not enrolled"){
-   if(r.status===status)draft.delete(r.user_id);else draft.set(r.user_id,status)
-  }
-  draw();notice.textContent="Draft updated. Review the roster and save when ready.";
+  for(const r of rows)if(r.status!=="Not enrolled")present.set(r.user_id,value);
+  dirty=true;render();notice.textContent="Checklist changed. Save attendance to publish."
  }
- function draw(){
-  list.replaceChildren();const q=search.value.trim().toLowerCase();
-  const shown=rows.filter(r=>r.user_email.toLowerCase().includes(q));
-  counts.textContent=rows.length+" students · "+draft.size+" unsaved changes";
-  for(const r of shown){
-   const row=el("label",null,"bulk-att-row"),select=el("select");
-   row.append(el("strong",r.user_email),el("small",r.status+(r.corrected?" · Corrected":"")));
-   const options=["Present","Absent","Excused","No record"];
-   if(!options.includes(r.status))select.add(new Option(r.status,r.status));
-   for(const s of options)select.add(new Option(s,s));
-   select.value=draft.get(r.user_id)||r.status;select.disabled=busy||r.status==="Not enrolled";
-   select.setAttribute("aria-label","Attendance for "+r.user_email);
-   select.onchange=()=>{if(select.value===r.status)draft.delete(r.user_id);else draft.set(r.user_id,select.value);counts.textContent=rows.length+" students · "+draft.size+" unsaved changes";syncButtons()};
-   row.append(select);list.append(row)
+ function render(){
+  calendar.replaceChildren();
+  const nav=el("div",null,"aac-nav"),prev=btn("‹",()=>shift(-1)),next=btn("›",()=>shift(1));
+  prev.setAttribute("aria-label","Previous month");next.setAttribute("aria-label","Next month");next.disabled=busy||month>=today().slice(0,7);prev.disabled=busy;
+  const first=utc(month+"-01"),label=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",month:"long",year:"numeric"}).format(first);
+  nav.append(prev,el("strong",label),next);calendar.append(nav);
+  const grid=el("div",null,"aac-grid");
+  for(const w of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(el("small",w));
+  for(let i=0;i<first.getUTCDay();i++)grid.append(el("span"));
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  for(let i=1;i<=last;i++){
+   const d=month+"-"+String(i).padStart(2,"0"),b=btn(String(i),()=>choose(d));
+   b.className="check-att-date";b.setAttribute("aria-pressed",String(d===date));b.disabled=busy||d>today();grid.append(b)
   }
-  if(!shown.length)list.append(el("p","No matching students."));
-  syncButtons()
+  calendar.append(grid,el("p","Selected date · "+date));
+  roster.querySelector("h4").textContent="Students · "+date;
+  list.replaceChildren();const q=search.value.trim().toLowerCase();
+  const eligible=rows.filter(r=>r.status!=="Not enrolled");
+  const n=eligible.filter(r=>present.get(r.user_id)).length;
+  count.textContent=n+" Present · "+(eligible.length-n)+" Absent on checklist · "+eligible.length+" eligible students";
+  for(const r of rows.filter(r=>r.user_email.toLowerCase().includes(q))){
+   const row=el("label",null,"check-att-row"),box=el("input");box.type="checkbox";box.checked=!!present.get(r.user_id);
+   box.disabled=busy||r.status==="Not enrolled";box.setAttribute("aria-label","Mark "+r.user_email+" present");
+   const info=el("span");info.append(el("strong",r.user_email),el("small",r.status==="Not enrolled"?"Not enrolled on this date":box.checked?"Present":"Absent"));
+   box.onchange=()=>{present.set(r.user_id,box.checked);dirty=true;info.querySelector("small").textContent=box.checked?"Present":"Absent";const p=eligible.filter(x=>present.get(x.user_id)).length;count.textContent=p+" Present · "+(eligible.length-p)+" Absent on checklist · "+eligible.length+" eligible students";notice.textContent="Unsaved changes."};
+   row.append(box,info);list.append(row)
+  }
+  if(!list.children.length)list.append(el("p","No matching students."));
+  all.disabled=none.disabled=save.disabled=busy||!eligible.length;
  }
  async function load(){
-  const id=++seq;rows=[];list.replaceChildren();counts.textContent="";notice.textContent="Loading roster…";busy=true;syncButtons();
+  const id=++seq;busy=true;rows=[];present.clear();render();notice.textContent="Loading students…";
   try{
-   const all=[];
+   const result=[];
    for(let offset=0;;offset+=500){
     const {data,error}=await db.rpc("admin_attendance_roster",{p_date:date}).range(offset,offset+499);
-    if(error)throw error;all.push(...(data||[]));if(!data||data.length<500)break
+    if(error)throw error;result.push(...(data||[]));if(!data||data.length<500)break
    }
    if(id!==seq||parent.hidden)return;
-   rows=all;notice.textContent="";draw();
-  }catch(e){if(id===seq)notice.textContent=e.message||"Could not load attendance roster."}
-  finally{if(id===seq){busy=false;syncButtons()}}
+   rows=result;present=new Map(rows.map(r=>[r.user_id,r.status==="Present"]));dirty=false;notice.textContent="Unticked students will be marked Absent when saved.";
+  }catch(e){notice.textContent=e.message||"Could not load attendance."}
+  finally{if(id===seq){busy=false;render()}}
  }
  async function init(){
   if(parent.hidden||ready)return;
@@ -87,13 +92,8 @@ if(host&&parent&&db){
   if(a.error||!access?.is_admin||!access.is_enabled){notice.textContent="Admin access required.";return}
   ready=true;await load()
  }
- dateInput.onchange=()=>{
-  if(!dateInput.value||dateInput.value>today()){dateInput.value=date;return}
-  if(draft.size&&!confirm("Discard unsaved changes and change date?")){dateInput.value=date;return}
-  draft.clear();date=dateInput.value;load()
- };
- search.oninput=draw;
- new MutationObserver(()=>{if(parent.hidden){ready=false;seq++;draft.clear();rows=[];list.replaceChildren()}else init()}).observe(parent,{attributes:true,attributeFilter:["hidden"]});
- db.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){ready=false;seq++;draft.clear();rows=[];list.replaceChildren()}else setTimeout(init,0)});
+ search.oninput=render;
+ new MutationObserver(()=>{if(parent.hidden){ready=false;seq++;rows=[];present.clear();list.replaceChildren()}else init()}).observe(parent,{attributes:true,attributeFilter:["hidden"]});
+ db.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT"){ready=false;seq++;rows=[];present.clear();list.replaceChildren()}else setTimeout(init,0)});
  init()
 }
