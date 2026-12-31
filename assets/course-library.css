@@ -141,3 +141,12 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
 .cl-role-pathway select{padding:10px;border:1px solid var(--pd-line,#d9e4ee);border-radius:9px;background:var(--pd-surface,#fff);color:var(--pd-ink,#182c43)}
 .cl-role-course{margin:4px;background:var(--pd-accent-soft,#e1f4ee);color:var(--pd-accent,#08796f);border:1px solid var(--pd-line,#d9e4ee)}
 .cl-role-pathway a{color:var(--pd-accent,#08796f);display:inline-block;margin:3px}
+
+.cl-personal-dialog{width:min(540px,calc(100vw - 28px));max-height:85vh;overflow:auto;border:1px solid var(--cl-line,#d7e2ed);border-radius:16px;padding:20px;background:var(--pd-surface,#fff);color:var(--pd-ink,#17324a);box-sizing:border-box}
+.cl-personal-dialog::backdrop{background:#10243888}
+.cl-personal-dialog form,.cl-personal-dialog label{display:grid;gap:8px}
+.cl-personal-dialog label{font-weight:650}
+.cl-personal-dialog :is(input,textarea){width:100%;box-sizing:border-box;border:1px solid var(--pd-line,#cbd8e3);border-radius:8px;padding:9px;font:inherit;background:var(--pd-surface,#fff);color:inherit}
+.cl-personal-dialog textarea{min-height:54px;resize:vertical}
+.cl-personal-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cl-personal-plan{margin-top:16px;padding:12px;border:1px solid var(--pd-line,#d7e2ed);border-radius:10px}
