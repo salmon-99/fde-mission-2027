@@ -16,6 +16,7 @@
       <a href="#admin-attendance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Attendance</span></a>
       <a href="#admin-roadmaps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Placement roadmaps</span></a>
       <a href="#admin-users"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span>Users & access</span></a>
+      <a href="#admin-student-learning"><span>All student progress</span></a>
       <a href="#admin-progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h17M8 16v-4m5 4V8m5 8V5"/></svg><span>Learning progress</span></a>
       <a href="#placement-analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/></svg><span>Placement</span></a>
       <a href="#admin-security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-5"/></svg><span>Security</span></a>
@@ -70,6 +71,12 @@
         <p id="add-user-message" class="empty-state" aria-live="polite"></p>
       </section>
       <section class="panel" id="admin-resumes"><div id="admin-resume-root"></div></section>
+      <section class="panel" id="admin-student-learning">
+       <div class="activity-heading"><div><span class="eyebrow">STUDENT LEARNING</span><h2>All student progress</h2><p>Review saved course and roadmap milestones for each student.</p></div>
+       <div class="panel-actions"><button type="button">Refresh progress</button></div></div>
+       <div class="filters"><label class="search-field"><span>Search student email</span><input type="search" placeholder="Filter students"></label></div>
+       <p class="student-learning-stats"></p><p role="status"></p><div class="student-learning-list"></div>
+      </section>
       <section class="panel" id="admin-progress">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">LEARNING OVERVIEW</span><h2>User progress</h2><p>Completion totals from synced checklist data. Personal notes are not shown.</p></div><div class="panel-actions"><button id="export-progress" type="button">↓ Export CSV</button><button id="print-report" type="button">Print / Save PDF</button></div></div>
         <div class="filters"><label class="search-field"><span>Search email</span><input id="progress-search" type="search" placeholder="Filter progress by email"></label></div>
@@ -129,5 +136,6 @@
   <script type="module" src="assets/placement-drives.js"></script>
   <script type="module" src="assets/interview-experiences.js"></script>
   <script type="module" src="assets/mock-interview-booking.js"></script>
-<link rel="stylesheet" href="assets/placement-tools.css?v=signin3"><script type="module" src="assets/placement-tools.js?v=signin3"></script><script src="assets/admin-workspace.js?v=1" defer></script><script type="module" src="assets/dashboard-video-links.js?v=5"></script><script type="module" src="assets/admin-roadmaps.js?v=shared9"></script><link rel="stylesheet" href="assets/resume-library.css?v=1"><script type="module" src="assets/resume-library.js?v=1"></script><link rel="stylesheet" href="assets/portal-design.css?v=10"></body>
+<link rel="stylesheet" href="assets/placement-tools.css?v=signin3"><script type="module" src="assets/placement-tools.js?v=signin3"></script><script src="assets/admin-workspace.js?v=1" defer></script><script type="module" src="assets/dashboard-video-links.js?v=5"></script><script type="module" src="assets/admin-roadmaps.js?v=shared9"></script><link rel="stylesheet" href="assets/resume-library.css?v=1"><script type="module" src="assets/resume-library.js?v=1"></script><link rel="stylesheet" href="assets/portal-design.css?v=10"><script type="module" src="assets/admin-student-learning.js?v=1"></script>
+</body>
 </html>
