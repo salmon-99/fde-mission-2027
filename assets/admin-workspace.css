@@ -344,3 +344,7 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 .course-admin-catalog li {display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px;border:1px solid #dce6eb;border-radius:9px;background:#f5f8fa;font-size:14px;overflow-wrap:anywhere}
 .course-admin-clean > p:empty {display:none}
 @media(max-width:600px){.course-admin-clean > .study-module,.course-admin-clean .course-admin-intro{padding:13px}}
+
+.course-admin-intro .course-admin-add,.admin-ui .pr-add-shortcut{background:#08776d;color:white;border:1px solid #08776d;border-radius:9px;padding:10px 17px;font:inherit;font-weight:700;cursor:pointer}
+.course-admin-intro .course-admin-add{margin-top:12px;background:#fff;color:#075f56;border-color:#fff}
+.admin-ui .pr-add-shortcut{margin:0 0 14px}
