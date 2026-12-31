@@ -177,4 +177,4 @@ setInterval(()=>{
  }
 },60000);
 
-/* Admin-corrected attendance statuses */
+style.textContent += ".fa-dot.excused,.fa-date-status.excused{background:#ffe7aa;color:#805417}";
