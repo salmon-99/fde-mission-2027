@@ -39,7 +39,7 @@ function set(c,i,value){
  }
  save()
 }
-import {catalogue,classroom,recommendations} from "./learning.js?v=syllabus1";
+import {catalogue,classroom,recommendations} from "./learning.js?v=rolevisibility2";
 export async function library(root,selected){
  const ctx=window.placementTools?.learning?.();
  let courses=original,offline=false;
@@ -59,6 +59,21 @@ export async function library(root,selected){
  for(const c of [...roleCourses(),...additionalCourses])if(!merged.has(c.id))merged.set(c.id,c);
  courses=[...merged.values()];
  if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
+ const allCourses=courses,roleData=window.FDECareerRoles;
+ const roleName=state.courseNotes?.selectedCourseRole||"";
+ const role=roleData?.roles.find(r=>r.name===roleName);
+ const normalize=s=>String(s||"").toLowerCase().replace(/\+\+/g,"plusplus").replace(/[^a-z0-9]/g,"");
+ const aliases={"react.js":"React","next.js":"Next.js","natural language processing":"NLP","large language models":"LLMs","retrieval augmented generation":"RAG","data engineering":"Data Pipelines","software testing":"Testing","computer networking":"Networking","cloud computing":"Cloud","ui design":"UI Design"};
+ function matchesRole(c,r){
+  if(!r)return false;
+  const ids=roleData.courseIds(r.name);
+  if(ids.includes(c.id)||c.title===r.name+" Course")return true;
+  const skills=new Set(r.skills.map(normalize));
+  const title=c.title.replace(/ Course$/i,"");
+  return skills.has(normalize(title))||skills.has(normalize(aliases[title.toLowerCase()]||""));
+ }
+ courses=role?allCourses.filter(c=>matchesRole(c,role)):[];
+
 
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
  root.className="course-library";
@@ -74,9 +89,9 @@ export async function library(root,selected){
  });
  heading.append(search,filter);
  const pathway=el("section",null,"cl-role-pathway");
- const rolePicker=el("select"),roleLabel=el("label","Target role for course recommendations"),pathList=el("div");
- roleLabel.append(rolePicker);pathway.append(el("h2","Role learning paths"),roleLabel,pathList);
- const roleData=window.FDECareerRoles;
+ const rolePicker=el("select"),roleLabel=el("label","Your target role");
+ roleLabel.append(rolePicker);
+ pathway.append(el("h2","Your role courses"),el("p","Choose one target role to see only courses relevant to it."),roleLabel);
  if(roleData){
   rolePicker.append(new Option("Choose a role",""));
   const groups=new Map();
@@ -84,28 +99,22 @@ export async function library(root,selected){
    if(!groups.has(r.group)){const g=el("optgroup");g.label=r.group;groups.set(r.group,g);rolePicker.append(g)}
    groups.get(r.group).append(new Option(r.name,r.name));
   }
-  function drawPath(){
-   pathList.replaceChildren();const role=roleData.roles.find(r=>r.name===rolePicker.value);
-   if(!role){pathList.append(el("p","Choose a role to see relevant courses and skills."));return}
-   pathList.append(el("p","Skills · "+role.skills.join(", ")));
-   const ids=roleData.courseIds(role.name),matches=courses.filter(c=>ids.includes(c.id)||c.title===role.name+" Course");
-   pathList.append(el("h3","Available courses"));
-   if(!matches.length)pathList.append(el("p","No matching course is currently in the catalog."));
-   for(const c of matches)pathList.append(btn(c.title,()=>open(c),"cl-role-course"));
-   const covered=new Set(matches.flatMap(c=>roleData.courseSkills[c.id]||[]).map(x=>x.toLowerCase()));
-   const missing=role.skills.filter(x=>!covered.has(x.toLowerCase()));
-   if(missing.length){
-    pathList.append(el("h3","Additional topics"));
-    for(const skill of missing){const a=link("Find "+skill+" lessons","https://www.youtube.com/results?search_query="+encodeURIComponent(skill+" tutorial"));pathList.append(a,document.createTextNode(" · "))}
-   }
-  }
-  rolePicker.onchange=drawPath;drawPath();catalog.append(pathway);
+  rolePicker.value=role?.name||"";
+  rolePicker.onchange=()=>{
+   state.courseNotes??={};state.courseNotes.selectedCourseRole=rolePicker.value;save();
+   root.replaceChildren(el("p","Updating role courses…"));
+   library(root).then(()=>root.querySelector(".cl-role-pathway select")?.focus());
+  };
+  if(role)pathway.append(el("p","Skills · "+role.skills.join(", ")));
+ }else{
+  rolePicker.disabled=true;pathway.append(el("p","Role list unavailable. Reload to try again."));
  }
+ catalog.append(pathway);
  catalog.append(resume,heading,tabs,summary);
- if(ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
+ if(role&&ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing available self-study guides. Reopen Courses to retry."));
  catalog.append(grid);
- if(ctx&&!offline&&window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
+ if(role&&ctx&&!offline&&window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  detail.hidden=true;root.replaceChildren(catalog,detail);
  function draw(){
   [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(group===i)));
@@ -116,7 +125,7 @@ export async function library(root,selected){
    const text=[c.title,c.id,subject(c),...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
    return (exact?c===exact:text.includes(term))&&(filter.value==="-1"||Number(filter.value)===c.track)&&(group===0||group===1&&count(c)>0&&count(c)<7||group===2&&count(c)===7||group===3&&state.checks[key(c,"star")])
   }).sort((a,b)=>count(b)-count(a));
-  summary.textContent=list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed · Highest progress first";
+  summary.textContent=!role?"Choose a target role to view your courses.":list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed · Highest progress first";
   const active=courses.filter(c=>count(c)>0&&count(c)<7);
   const next=active.find(c=>c.id===state.courseNotes?.lastCourseId)||active[0];
   resume.hidden=!next||!!term||group!==0||filter.value!=="-1";
@@ -141,6 +150,7 @@ export async function library(root,selected){
    foot.append(star,link("▶︎ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
    row.append(card,foot);grid.append(row)
   }
+  if(!role)return;
   if(!list.length)grid.append(el("p",group===3&&!term?"No favourites here yet. Use the star on a course to save it.":"No matching courses."),btn("Clear filters",()=>{group=0;filter.value="-1";search.value="";draw();search.focus()}))
  }
  function open(c){
