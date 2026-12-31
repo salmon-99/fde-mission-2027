@@ -1,3 +1,4 @@
+import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {additionalCourses} from "./additional-courses.js?v=1";
 import {roleCourses} from "./role-courses.js?v=1";
 import {courseTabs} from "./course-resources.js?v=private4";
@@ -67,8 +68,12 @@ export async function library(root,selected,cached){
   try{const {data,error}=await ctx.db.rpc("is_fde_admin");isAdmin=!error&&data===true}catch{}
  }
  if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
+ let catalogSettings=cached?.catalogSettings||null;
+ if(!cached&&ctx){try{catalogSettings=await readCatalogSettings(ctx.db)}catch{}}
+ if(!root.isConnected||ctx?.account!==window.placementTools?.learning?.()?.account)return;
+ const allowAll=isAdmin||catalogSettings?.all_courses===true;
  const allCourses=courses,roleData=window.FDECareerRoles;
- const roleName=isAdmin?(cached?.adminRole||""):(state.courseNotes?.selectedCourseRole||"");
+ const roleName=isAdmin?(cached?.adminRole||""):(allowAll&&state.courseNotes?.catalogAllCourses!==false?"":(state.courseNotes?.selectedCourseRole||""));
  const role=roleData?.roles.find(r=>r.name===roleName);
  const normalize=s=>String(s||"").toLowerCase().replace(/\+\+/g,"plusplus").replace(/[^a-z0-9]/g,"");
  const aliases={"react.js":"React","next.js":"Next.js","natural language processing":"NLP","large language models":"LLMs","retrieval augmented generation":"RAG","data engineering":"Data Pipelines","software testing":"Testing","computer networking":"Networking","cloud computing":"Cloud","ui design":"UI Design"};
@@ -80,7 +85,7 @@ export async function library(root,selected,cached){
   const title=c.title.replace(/ Course$/i,"");
   return skills.has(normalize(title))||skills.has(normalize(aliases[title.toLowerCase()]||""));
  }
- courses=role?allCourses.filter(c=>matchesRole(c,role)):isAdmin?allCourses:[];
+ courses=role?allCourses.filter(c=>matchesRole(c,role)):allowAll?allCourses:[];
 
 
  const heading=el("div",null,"cl-heading"),search=el("input"),tabs=el("div",null,"cl-tabs"),grid=el("div",null,"cl-grid"),summary=el("p"),catalog=el("div"),detail=el("div");
@@ -99,22 +104,22 @@ export async function library(root,selected,cached){
  const pathway=el("section",null,"cl-role-pathway");
  const rolePicker=el("select"),roleLabel=el("label","Your target role");
  roleLabel.append(rolePicker);
- pathway.append(el("h2",isAdmin?"Course catalog":"Your role courses"),el("p",isAdmin?"All courses are shown. Optionally filter by target role.":"Choose one target role to see only courses relevant to it."),roleLabel);
+ pathway.append(el("h2",allowAll?"Course catalog":"Your role courses"),el("p",allowAll?"Browse all courses or filter by target role.":"Choose one target role to see only courses relevant to it."),roleLabel);
  if(roleData){
-  rolePicker.append(new Option(isAdmin?"All courses":"Choose a role",""));
+  rolePicker.append(new Option(allowAll?"All courses":"Choose a role",""));
   const groups=new Map();
   for(const r of roleData.roles){
    if(!groups.has(r.group)){const g=el("optgroup");g.label=r.group;groups.set(r.group,g);rolePicker.append(g)}
    groups.get(r.group).append(new Option(r.name,r.name));
   }
-   if(isAdmin){
+   if(allowAll){
    const all=btn("See all courses",()=>{rolePicker.value="";rolePicker.onchange()});
    pathway.append(all);
   }
   rolePicker.value=role?.name||"";
   rolePicker.onchange=()=>{
-   if(!isAdmin){state.courseNotes??={};state.courseNotes.selectedCourseRole=rolePicker.value;save()}
-   library(root,undefined,{courses:allCourses,offline,account:ctx?.account,isAdmin,adminRole:isAdmin?rolePicker.value:""}).then(()=>root.querySelector(".cl-role-pathway select")?.focus());
+   if(!isAdmin){state.courseNotes??={};state.courseNotes.selectedCourseRole=rolePicker.value;state.courseNotes.catalogAllCourses=!rolePicker.value;save()}
+   library(root,undefined,{courses:allCourses,offline,account:ctx?.account,isAdmin,catalogSettings,adminRole:isAdmin?rolePicker.value:""}).then(()=>root.querySelector(".cl-role-pathway select")?.focus());
   };
   if(role)pathway.append(el("p","Skills · "+role.skills.join(", ")));
  }else{
@@ -122,7 +127,7 @@ export async function library(root,selected,cached){
  }
  catalog.append(pathway);
  // On the first visit show role selection before any course cards or tools.
- if(!role&&!isAdmin){root.replaceChildren(catalog);return}
+ if(!role&&!allowAll){root.replaceChildren(catalog);return}
  catalog.append(resume,heading,tabs,summary);
  if(role&&ctx&&!offline&&!window.fdeMenu?.compact)recommendations(catalog,courses,ctx);
  if(offline)catalog.append(el("p","Live courses unavailable. Showing available self-study guides. Reopen Courses to retry."));
@@ -138,7 +143,7 @@ export async function library(root,selected,cached){
    const text=[c.title,c.id,subject(c),...c.units,c.project].join(" ").toLowerCase().replace(/[^a-z0-9]+/g,"");
    return (exact?c===exact:text.includes(term))&&(filter.value==="-1"||Number(filter.value)===c.track)&&(group===0||group===1&&count(c)>0&&count(c)<7||group===2&&count(c)===7||group===3&&state.checks[key(c,"star")])
   }).sort((a,b)=>count(b)-count(a));
-  summary.textContent=!role&&!isAdmin?"Choose a target role to view your courses.":list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed · Highest progress first";
+  summary.textContent=!role&&!allowAll?"Choose a target role to view your courses.":list.length+" of "+courses.length+" courses · "+courses.filter(c=>count(c)===7).length+" completed · Highest progress first";
   const active=courses.filter(c=>count(c)>0&&count(c)<7);
   const next=active.find(c=>c.id===state.courseNotes?.lastCourseId)||active[0];
   resume.hidden=!next||!!term||group!==0||filter.value!=="-1";
@@ -163,7 +168,7 @@ export async function library(root,selected,cached){
    foot.append(star,link("▶︎ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
    row.append(card,foot);grid.append(row)
   }
-  if(!role&&!isAdmin)return;
+  if(!role&&!allowAll)return;
   if(!list.length)grid.append(el("p",group===3&&!term?"No favourites here yet. Use the star on a course to save it.":"No matching courses."),btn("Clear filters",()=>{group=0;filter.value="-1";search.value="";draw();search.focus()}))
  }
  function open(c){
