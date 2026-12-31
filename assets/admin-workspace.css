@@ -239,3 +239,31 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 .admin-ui #admin-content > #shared-learning-settings{order:61}
 .admin-ui #admin-courses,.admin-ui #admin-roadmaps,.admin-ui #admin-attendance,.admin-ui #admin-users,
 .admin-ui #admin-student-learning,.admin-ui #admin-progress{scroll-margin-top:18px}
+
+.aac-workspace{margin:18px 0;color:var(--au-ink,#142b3b)}
+.aac-heading{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.aac-heading h3,.aac-detail h3{margin:0 0 4px;font-size:20px}
+.aac-heading p,.aac-detail p{margin:4px 0;color:#526b7a}
+.aac-heading label,.aac-detail label{display:grid;gap:5px;font-weight:650;font-size:14px}
+.aac-heading select,.aac-detail select{min-height:42px;padding:8px 12px;max-width:100%;border:1px solid #cbd9e2;border-radius:9px;background:white;color:#142b3b}
+.aac-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);gap:14px;margin-top:14px}
+.aac-calendar,.aac-detail{border:1px solid #dce5eb;background:#f8fbfc;border-radius:14px;padding:16px;min-width:0}
+.aac-nav,.aac-actions,.aac-stats{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.aac-nav button,.aac-detail button,.aac-day{border:1px solid #d4e2e8;background:#fff;color:#17384a;border-radius:9px;cursor:pointer;padding:8px 12px;font:inherit}
+.aac-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0}
+.aac-grid > small{text-align:center;color:#526b7a;font-size:12px}
+.aac-day{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:5px;min-height:58px;padding:7px;min-width:0}
+.aac-day[aria-pressed=true]{outline:2px solid #08776d;outline-offset:0}
+.aac-day:disabled{opacity:.45;cursor:default}
+.aac-status{font-size:10px;padding:2px 5px;border-radius:8px;background:#edf2f5;color:#526b7a;overflow-wrap:anywhere}
+.aac-status.present{background:#d6f3e6;color:#08634c}
+.aac-status.absent{background:#ffe1e4;color:#982b3b}
+.aac-status.excused,.aac-status.pending{background:#fff0d1;color:#805417}
+.aac-stats > div{flex:1;text-align:center;padding:8px;border-top:1px solid #dce5eb}
+.aac-stats strong,.aac-stats small{display:block}
+.aac-detail form{display:grid;gap:10px;margin:14px 0}
+.aac-detail form button{background:#08776d;color:white;border-color:#08776d}
+.aac-detail button:disabled{opacity:.5;cursor:default}
+.aac-actions{justify-content:flex-start}
+@media(max-width:850px){.aac-layout{grid-template-columns:1fr}}
+@media(max-width:480px){.aac-calendar,.aac-detail{padding:9px}.aac-grid{gap:2px}.aac-day{padding:3px;min-height:48px}.aac-status{font-size:8px}}
