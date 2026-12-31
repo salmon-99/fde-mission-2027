@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101a31">
   <title>Admin Dashboard — FDE Mission 2027</title>
   <link rel="stylesheet" href="assets/admin-dashboard.css">
-<link rel="stylesheet" href="assets/mission-shell.css"><link rel="stylesheet" href="assets/insights.css?v=nav4"><link rel="stylesheet" href="assets/hiring.css"><link rel="stylesheet" href="assets/admin-workspace.css?v=cleanadmin4"><link rel="stylesheet" href="assets/roadmap-manager.css?v=color7"></head>
+<link rel="stylesheet" href="assets/mission-shell.css"><link rel="stylesheet" href="assets/insights.css?v=nav4"><link rel="stylesheet" href="assets/hiring.css"><link rel="stylesheet" href="assets/admin-workspace.css?v=essentialadmin5"><link rel="stylesheet" href="assets/roadmap-manager.css?v=color7"></head>
 <body class="admin-ui">
   <aside class="au-sidebar" aria-label="Admin navigation">
     <div class="au-brand"><span class="au-brand-mark">F</span><div><strong>FDE Mission</strong><small>Admin workspace</small></div></div>
@@ -18,10 +18,10 @@
       <a href="#admin-users"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span>Users & access</span></a>
       <a href="#admin-student-learning"><span>All student progress</span></a>
       <a href="#admin-progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h17M8 16v-4m5 4V8m5 8V5"/></svg><span>Learning progress</span></a>
-      <a href="#placement-analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/></svg><span>Placement</span></a>
-      <a href="#admin-security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-5"/></svg><span>Security</span></a>
-      <a href="#admin-announcements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20h4"/></svg><span>Announcements</span></a>
-      <a href="#admin-activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Activity log</span></a>
+      <a href="#placement-analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/></svg><span>Course &amp; attendance tools</span></a>
+      
+      
+      
     </nav>
     <a class="au-site-link" href="./">← Student website</a>
   </aside>
@@ -38,9 +38,9 @@
         <a class="back-link" href="./#attendance">Open attendance calendar →</a>
       </section>
       <p><a class="back-link" href="./#study-materials">Review study material submissions →</a></p>
-      <section class="panel placement-tools" id="placement-analytics"></section><section id="drive-admin" class="panel"></section>
-      <section id="experience-admin" class="panel"></section>
-      <section id="mock-booking-admin" class="panel"></section>
+      <section class="panel placement-tools" id="placement-analytics"></section><section id="drive-admin" class="panel admin-advanced-panel" ></section>
+      <section id="experience-admin" class="panel admin-advanced-panel" ></section>
+      <section id="mock-booking-admin" class="panel admin-advanced-panel" ></section>
       <div class="metric-grid">
         <article class="metric-card"><span class="metric-icon">♙</span><div><p>Registered users</p><strong id="user-total">—</strong><small>Supabase accounts</small></div></article>
         <article class="metric-card"><span class="metric-icon active">●</span><div><p>Active in last 7 days</p><strong id="active-total">—</strong><small>Unique users signed in</small></div></article>
@@ -70,7 +70,7 @@
         </form>
         <p id="add-user-message" class="empty-state" aria-live="polite"></p>
       </section>
-      <section class="panel" id="admin-resumes"><div id="admin-resume-root"></div></section>
+      <section class="panel admin-advanced-panel" id="admin-resumes" ><div id="admin-resume-root"></div></section>
       <section class="panel" id="admin-student-learning">
        <div class="activity-heading"><div><span class="eyebrow">STUDENT LEARNING</span><h2>All student progress</h2><p>Review saved course and roadmap milestones for each student.</p></div>
        <div class="panel-actions"><button type="button">Refresh progress</button></div></div>
@@ -84,26 +84,26 @@
         <p id="progress-empty" class="empty-state" hidden>No synced progress matches that email.</p><section id="progress-trend-panel" class="progress-trend-panel" hidden><div class="section-heading"><h3 id="progress-trend-title">Progress trend</h3><button id="close-progress-trend" type="button">Close</button></div><div id="progress-trend-chart" class="bar-chart single"></div></section>
         <p id="progress-error" class="error-state" hidden></p>
       </section>
-      <section class="panel" id="admin-security">
+      <section class="panel admin-advanced-panel" id="admin-security" >
         <div class="panel-heading"><div><span class="eyebrow">SECURITY MONITOR</span><h2>Unusual activity alerts</h2><p>Flags rapid successful sign-ins and high activity bursts.</p></div><span id="security-count" class="count-label"></span></div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Alert</th><th>Details</th><th>Date and time</th></tr></thead><tbody id="security-rows"></tbody></table></div>
         <p id="security-empty" class="empty-state" hidden>No unusual activity was flagged in the last 7 days.</p>
         <p id="security-error" class="error-state" hidden></p>
         <p class="admin-note">These alerts are heuristic and cover activity recorded by this website. Failed password attempts require trusted Supabase server-side auth logs and are not inferred from browser reports.</p>
       </section>
-      <section class="panel" id="admin-overdue">
+      <section class="panel admin-advanced-panel" id="admin-overdue" >
         <div class="panel-heading activity-heading"><div><span class="eyebrow">TASK FOLLOW-UP</span><h2>Overdue daily checklist items</h2><p>Uncompleted daily study-plan items from synced user progress.</p></div><label class="compact-filter">Look back<select id="overdue-days"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select></label></div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Overdue items</th><th>Oldest due date</th></tr></thead><tbody id="overdue-rows"></tbody></table></div>
         <p id="overdue-empty" class="empty-state" hidden>No overdue daily items in this range.</p>
         <p id="overdue-error" class="error-state" hidden></p>
       </section>
-      <section class="panel" id="admin-inactive">
+      <section class="panel admin-advanced-panel" id="admin-inactive" >
         <div class="panel-heading activity-heading"><div><span class="eyebrow">RETENTION</span><h2>Inactive users</h2><p>Accounts without a recent sign-in or progress sync.</p></div><label class="compact-filter">Inactive for<select id="inactive-days"><option value="7">7+ days</option><option value="14" selected>14+ days</option><option value="30">30+ days</option></select></label></div>
         <div class="table-wrap"><table><thead><tr><th>User</th><th>Last sign-in</th><th>Last progress sync</th><th>Inactive days</th></tr></thead><tbody id="inactive-rows"></tbody></table></div>
         <p id="inactive-empty" class="empty-state" hidden>No inactive accounts for this range.</p>
         <p id="inactive-error" class="error-state" hidden></p>
       </section>
-      <section class="panel" id="admin-announcements">
+      <section class="panel admin-advanced-panel" id="admin-announcements" >
         <div class="panel-heading"><div><span class="eyebrow">ANNOUNCEMENTS</span><h2>Post an update</h2><p>Active announcements appear to signed-in users on the website.</p></div></div>
         <form id="announcement-form" class="announcement-form">
           <input id="announcement-title" maxlength="120" required placeholder="Announcement title">
@@ -115,7 +115,7 @@
         <p id="announcement-empty" class="empty-state" hidden>No announcements yet.</p>
         <p id="announcement-error" class="error-state" hidden></p>
       </section>
-      <section class="panel" id="admin-activity">
+      <section class="panel admin-advanced-panel" id="admin-activity" >
         <div class="panel-heading activity-heading"><div><span class="eyebrow">AUDIT LOG</span><h2>Recent account activity</h2><p>Events are recorded after the admin SQL is installed.</p></div><button id="refresh-activity" type="button">↻ Refresh</button></div>
         <div class="filters activity-filters">
           <label class="search-field"><span>User email</span><input id="activity-user-search" type="search" placeholder="Filter activity by email"></label>
@@ -136,6 +136,6 @@
   <script type="module" src="assets/placement-drives.js"></script>
   <script type="module" src="assets/interview-experiences.js"></script>
   <script type="module" src="assets/mock-interview-booking.js"></script>
-<link rel="stylesheet" href="assets/placement-tools.css?v=signin3"><script type="module" src="assets/placement-tools.js?v=cleanadmin17"></script><script src="assets/admin-workspace.js?v=1" defer></script><script type="module" src="assets/dashboard-video-links.js?v=5"></script><script type="module" src="assets/admin-roadmaps.js?v=shared9"></script><link rel="stylesheet" href="assets/resume-library.css?v=1"><script type="module" src="assets/resume-library.js?v=1"></script><link rel="stylesheet" href="assets/portal-design.css?v=10"><script type="module" src="assets/admin-student-learning.js?v=1"></script>
+<link rel="stylesheet" href="assets/placement-tools.css?v=signin3"><script type="module" src="assets/placement-tools.js?v=essentialadmin18"></script><script src="assets/admin-workspace.js?v=1" defer></script><script type="module" src="assets/dashboard-video-links.js?v=5"></script><script type="module" src="assets/admin-roadmaps.js?v=shared9"></script><link rel="stylesheet" href="assets/resume-library.css?v=1"><script type="module" src="assets/resume-library.js?v=1"></script><link rel="stylesheet" href="assets/portal-design.css?v=10"><script type="module" src="assets/admin-student-learning.js?v=1"></script>
 </body>
 </html>
