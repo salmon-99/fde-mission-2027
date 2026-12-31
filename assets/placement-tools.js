@@ -2316,6 +2316,7 @@ function mount(){
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
       if(title==="Course management and certificates")panel.id="admin-courses";
+      if(title==="Attendance records")panel.id="admin-attendance-tools";
       const heading=node("summary",title);heading.draggable=true;panel.dataset.title=title;panel.dataset.category=toolCategory(title);
       heading.ondragstart=e=>e.dataTransfer.setData("text/plain",title);
       heading.ondragover=e=>e.preventDefault();
