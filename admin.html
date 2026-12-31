@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101a31">
   <title>Admin Dashboard — FDE Mission 2027</title>
   <link rel="stylesheet" href="assets/admin-dashboard.css">
-<link rel="stylesheet" href="assets/mission-shell.css"><link rel="stylesheet" href="assets/insights.css?v=nav4"><link rel="stylesheet" href="assets/hiring.css"><link rel="stylesheet" href="assets/admin-workspace.css?v=bulk10"><link rel="stylesheet" href="assets/roadmap-manager.css?v=color7"></head>
+<link rel="stylesheet" href="assets/mission-shell.css"><link rel="stylesheet" href="assets/insights.css?v=nav4"><link rel="stylesheet" href="assets/hiring.css"><link rel="stylesheet" href="assets/admin-workspace.css?v=support11"><link rel="stylesheet" href="assets/roadmap-manager.css?v=color7"></head>
 <body class="admin-ui">
   <aside class="au-sidebar" aria-label="Admin navigation">
     <div class="au-brand"><span class="au-brand-mark">F</span><div><strong>FDE Mission</strong><small>Admin workspace</small></div></div>
@@ -19,7 +19,8 @@
 <a href="#admin-student-learning"><span>Student details</span></a>
 <a href="#admin-progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h17M8 16v-4m5 4V8m5 8V5"/></svg><span>Learning progress</span></a>
 <a href="#admin-roadmaps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Roadmaps</span></a>
-</nav>
+<a href="#admin-help-support"><span>Help &amp; support</span></a>
+    </nav>
     <a class="au-site-link" href="./">← Student website</a>
   </aside>
   <main class="admin-shell">
@@ -75,6 +76,17 @@
        <div class="panel-actions"><button type="button">Refresh progress</button></div></div>
        <div class="filters"><label class="search-field"><span>Search student email</span><input type="search" placeholder="Filter students"></label></div>
        <p class="student-learning-stats"></p><p role="status"></p><div class="student-learning-list"></div>
+      </section>
+      <section class="panel" id="admin-help-support">
+       <div class="panel-heading"><div><span class="eyebrow">ADMIN HELP</span><h2>Help &amp; support</h2><p>Guides and student support tickets.</p></div></div>
+       <details class="bulk-att-help"><summary>Admin quick guide</summary><ul>
+        <li><strong>Attendance</strong> — Choose a date, mark everyone, adjust individual rows and save. Use the calendar to restore automatic status.</li>
+        <li><strong>Courses</strong> — Open Courses to browse, add or edit managed course content.</li>
+        <li><strong>Students</strong> — Search the directory to manage access. Student details show synced learning progress.</li>
+        <li><strong>Roadmaps</strong> — Publish a copy for students and control shared catalog visibility.</li>
+        <li><strong>Support</strong> — Review tickets below, change their status and save a reply.</li>
+       </ul></details>
+       <div id="admin-support-body"></div>
       </section>
       <section class="panel" id="admin-progress">
         <div class="panel-heading activity-heading"><div><span class="eyebrow">LEARNING OVERVIEW</span><h2>User progress</h2><p>Completion totals from synced checklist data. Personal notes are not shown.</p></div><div class="panel-actions"><button id="export-progress" type="button">↓ Export CSV</button><button id="print-report" type="button">Print / Save PDF</button></div></div>
@@ -138,5 +150,6 @@
 <link rel="stylesheet" href="assets/placement-tools.css?v=signin3"><script type="module" src="assets/placement-tools.js?v=orderedadmin19"></script><script src="assets/admin-workspace.js?v=ordered3" defer></script><script type="module" src="assets/dashboard-video-links.js?v=5"></script><script type="module" src="assets/admin-roadmaps.js?v=shared9"></script><link rel="stylesheet" href="assets/resume-library.css?v=1"><script type="module" src="assets/resume-library.js?v=1"></script><link rel="stylesheet" href="assets/portal-design.css?v=10"><script type="module" src="assets/admin-student-learning.js?v=1"></script>
 <script type="module" src="assets/admin-attendance-calendar.js?v=quick2"></script>
 <script type="module" src="assets/admin-bulk-attendance.js?v=1"></script>
+<script type="module" src="assets/admin-help-support.js?v=1"></script>
 </body>
 </html>
