@@ -65,7 +65,7 @@ if(host&&parent&&db){
   const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   for(let i=1;i<=last;i++){
    const date=month+"-"+String(i).padStart(2,"0"),record=records.get(date),status=record?.status||"No record";
-   const b=btn("",()=>{day=date;draw()});b.className="aac-day";b.setAttribute("aria-pressed",String(date===day));b.disabled=date>today();
+   const b=btn("",()=>{day=date;draw()});b.className="aac-day";b.setAttribute("aria-pressed",String(date===day));b.disabled=date>today()||date<(users.find(u=>u.user_id===user)?.created_at||"").slice(0,10);
    b.append(el("strong",String(i)),el("span",status,"aac-status "+status.toLowerCase().replaceAll(" ","-")));grid.append(b)
   }
   calendar.append(grid);
@@ -86,7 +86,7 @@ if(host&&parent&&db){
   remove.disabled=!valid||status==="No record";
   const restore=btn("Restore automatic status",()=>write(null));restore.disabled=!overridden;
   const actions=el("div",null,"aac-actions");actions.append(remove,restore);detail.append(form,actions);
-  for(const b of [...form.querySelectorAll("button,select"),remove,restore])if(day>today())b.disabled=true;
+  for(const b of [...form.querySelectorAll("button,select"),remove,restore])if(day>today()||day<(users.find(u=>u.user_id===user)?.created_at||"").slice(0,10))b.disabled=true;
   async function write(value){
    if(busy||!user)return;
    busy=true;detail.querySelectorAll("button,select").forEach(b=>b.disabled=true);notice.textContent="Saving…";
