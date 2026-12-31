@@ -296,3 +296,15 @@ body.admin-ui{--au-ink:#142b3b;--au-muted:#526b7a;--au-line:#dce5eb;--au-accent:
 .support-ticket form{display:grid;gap:10px}.support-ticket label{display:grid;gap:5px;font-weight:600}
 .support-ticket :is(select,textarea){padding:9px;border:1px solid #cbd9e2;border-radius:8px;font:inherit}
 .support-ticket button{justify-self:start}
+
+.check-att-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(280px,1.4fr);gap:14px;margin-top:14px}
+.check-att-calendar,.check-att-roster{background:white;border:1px solid #dce5eb;border-radius:12px;padding:14px;min-width:0}
+.check-att-roster h4{margin:0 0 10px;font-size:18px}
+.check-att-roster > label{display:grid;gap:5px;font-weight:650}
+.check-att-date{min-height:36px!important;padding:4px!important}
+.check-att-date[aria-pressed=true]{background:#08776d!important;color:white!important;border-color:#08776d!important}
+.check-att-row{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #dce5eb;border-radius:9px;background:#f9fbfc;cursor:pointer}
+.check-att-row input[type=checkbox]{width:20px;height:20px;min-height:20px;accent-color:#08776d;flex:none}
+.check-att-row span{display:grid;min-width:0;overflow-wrap:anywhere}
+.check-att-row small{color:#526b7a}
+@media(max-width:900px){.check-att-layout{grid-template-columns:1fr}}
