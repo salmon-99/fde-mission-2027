@@ -311,9 +311,11 @@ export async function courseAdmin(root,{db,table}){
  const guides=[...originals,...roleCourses(),...additionalCourses].filter(c=>!liveIds.has(c.id));
  const catalog=[...courses,...guides];
  const browser=panel(root,"Browse courses by role",true);
+ browser.dataset.manage="browse";
  const roleData=window.FDECareerRoles;
  const rolePicker=field(browser,"Target role","select",["Choose a role",...(roleData?.roles||[]).map(r=>r.name)]);
  const allButton=button("See all courses",()=>{rolePicker.selectedIndex=0;drawCatalog(true)});
+ allButton.dataset.courseAction="all";
  const list=node("div"),count=node("p");count.setAttribute("role","status");
  browser.append(allButton,count,list);
  const normalize=s=>String(s||"").toLowerCase().replaceAll("++","plusplus").replace(/[^a-z0-9]/g,"");
