@@ -2274,7 +2274,7 @@ function mount(){
     root.append(heading);
   }else if(admin){
     const hero=node("header",null,"placement-admin-heading");
-    hero.append(node("small","ADMIN WORKSPACE"),node("h2","Placement analytics"),node("p","Manage courses, attendance, student activity and placement tools."));
+    hero.append(node("small","ADMIN WORKSPACE"),node("h2","Learning management"),node("p","Manage courses and attendance. Student progress and roadmaps are available in the admin navigation."));
     root.append(hero);
   }else root.append(node("h2",page==="Placement Roadmap"?"Roadmaps":tr(page)));
   if(view!==heatmap&&view!==simulator&&!account){
@@ -2308,9 +2308,10 @@ function mount(){
     controls.append(search,category,countLabel);
     const reorder=node("div",null,"placement-admin-reorder");
     reorder.append(node("small","Drag tool headings or use Alt + Up / Down to reorder."),action("Restore order",()=>{localStorage.removeItem(storageKey);mount()}));
-    root.append(controls,panels,reorder);
+    root.append(panels);
     const addPanels=entries=>{
     for(const [title,renderPanel] of entries){
+      if(!["Course management and certificates","Attendance records"].includes(title))continue;
       if(renderPanel!==systemHealth&&!window.fdeMenu.panels.has(title))continue;
       const panel=node("details");
       if(renderPanel===systemHealth)panel.id="mission-health";
