@@ -1,3 +1,5 @@
+import {roleCourses} from "./role-courses.js?v=1";
+import {additionalCourses} from "./additional-courses.js?v=1";
 import {studyHub,adminHub,enrollBox,offline} from "./study-hub.js?v=learn2";
 import {autoTranscript,exercise,leaderboard,timed,transcript,importCaptions,issue,downloadAward} from "./course-plus.js";
 import {chapters} from "./course-chapters.js";
@@ -304,6 +306,14 @@ export async function courseAdmin(root,{db,table}){
   read(db.from("lms_certificates").select("*").order("status"))
  ]);
  const courses=catalogRows.map(merge);
+ // Administrators can inspect the complete catalog regardless of a student's role.
+ const guides=panel(root,"Full catalog · self-study guides",false);
+ const liveIds=new Set(courses.map(c=>c.id));
+ const selfStudy=[...originals,...roleCourses(),...additionalCourses].filter(c=>!liveIds.has(c.id));
+ guides.append(node("p","These guides are available in role-based student views. Live course records are managed below."));
+ const guideList=node("ul");
+ for(const c of selfStudy.sort((a,b)=>a.title.localeCompare(b.title)))guideList.append(node("li",c.title));
+ guides.append(guideList);
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
  const content=panel(root,"Edit course content",true);
