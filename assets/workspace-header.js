@@ -14,10 +14,12 @@ function arrangeWorkspaceHeader() {
       if(child!==content && child.tagName!=="SUMMARY")content.append(child);
     }
   }
-  for(const id of ["fde-auth-identity","fde-admin-dashboard-link"]){
+  for(const id of ["fde-auth-identity"]){
     const item=document.getElementById(id);
     if(item && item.parentElement!==content)content.prepend(item);
   }
+  const adminLink=document.getElementById("fde-admin-dashboard-link");
+  if(adminLink && adminLink.parentElement!==toolbar)toolbar.insertBefore(adminLink,menu);
 }
 const observer=new MutationObserver(arrangeWorkspaceHeader);
 observer.observe(document.body,{childList:true,subtree:true});
