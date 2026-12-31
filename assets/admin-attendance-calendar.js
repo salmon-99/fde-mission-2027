@@ -94,7 +94,7 @@ if(host&&parent&&db){
   remove.disabled=!valid||status==="No record";
   const restore=btn("Restore automatic status",()=>write(null));restore.disabled=!overridden;
   const actions=el("div",null,"aac-actions");actions.append(remove,restore);detail.append(form,actions);
-  for(const b of [...form.querySelectorAll("button,select"),remove,restore])if(day>today()||day<(users.find(u=>u.user_id===user)?.created_at||"").slice(0,10))b.disabled=true;
+  for(const b of [...form.querySelectorAll("button,select"),...quick.querySelectorAll("button"),remove,restore])if(day>today()||day<(users.find(u=>u.user_id===user)?.created_at||"").slice(0,10))b.disabled=true;
   async function write(value){
    if(busy||!user)return;
    busy=true;detail.querySelectorAll("button,select").forEach(b=>b.disabled=true);notice.textContent="Saving…";
