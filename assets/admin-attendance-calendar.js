@@ -76,6 +76,14 @@ if(host&&parent&&db){
   const record=records.get(day),status=record?.status||"No record",overridden=overrides.has(day);
   detail.append(el("h3",label(day)),el("p",status+(overridden?" · Admin correction":" · Automatic attendance"),"aac-current"));
   detail.append(el("p","First sign-in · "+time(record?.first_sign_in)+" · Last sign-in · "+time(record?.last_sign_in)));
+  const quick=el("div",null,"aac-quick-status");
+  for(const value of ["Present","Absent"]){
+   const mark=btn("Mark "+value,()=>write(value));
+   mark.className="aac-mark-"+value.toLowerCase();
+   mark.disabled=status===value;
+   quick.append(mark);
+  }
+  detail.append(quick);
   const form=el("form"),l=el("label","Attendance status"),select=el("select");
   for(const s of ["Present","Absent","Excused"])select.add(new Option(s,s));
   select.value=["Present","Absent","Excused"].includes(status)?status:"Present";
