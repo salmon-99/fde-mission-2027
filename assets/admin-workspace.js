@@ -14,7 +14,16 @@
  window.addEventListener("hashchange",()=>{const link=links.find(a=>a.hash===location.hash);if(link)active(link)});
  const openCurrent=()=>{const target=document.getElementById(location.hash.slice(1));if(target?.tagName==="DETAILS")target.open=true};
  window.addEventListener("hashchange",openCurrent);
- new MutationObserver(openCurrent).observe(document.getElementById("admin-content"),{childList:true,subtree:true});
+ const observer=new MutationObserver(()=>{
+  if(location.hash==="#admin-courses"&&document.getElementById("admin-courses")){openCurrent();observer.disconnect()}
+ });
+ if(location.hash==="#admin-courses"&&!document.getElementById("admin-courses"))
+  observer.observe(document.getElementById("admin-content"),{childList:true,subtree:true});
+ window.addEventListener("hashchange",()=>{
+  if(location.hash==="#admin-courses"&&!document.getElementById("admin-courses"))
+   observer.observe(document.getElementById("admin-content"),{childList:true,subtree:true});
+  else observer.disconnect();
+ });
  openCurrent();
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 })();
