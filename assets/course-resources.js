@@ -132,13 +132,25 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
    buttons[key].setAttribute("aria-pressed",String(key===name))
   }
  }
- for(const name of ["Overview",...groups,"Practice"]){
+ for(const name of ["Overview","Roadmap",...groups,"Practice"]){
   buttons[name]=action(name,()=>select(name));tabs.append(buttons[name]);
   if(panes[name])continue;
   const pane=panes[name]=node("section",null,"cr-pane");
   pane.append(node("h3",name));detail.append(pane)
  }
  select("Overview");
+ const roadmap=panes.Roadmap,live=room.querySelector(".course-learning-roadmap");
+ if(live)roadmap.append(live);
+ else{
+  const list=node("ol"),status=node("p");
+  roadmap.append(status,list);
+  function refreshRoadmap(){
+   const completed=c.units.filter((_,i)=>!!state.checks["learn-"+c.id+"-"+i]).length;
+   status.textContent=completed+" of "+c.units.length+" topics completed";
+   list.replaceChildren(...c.units.map((unit,i)=>node("li",unit+(state.checks["learn-"+c.id+"-"+i]?" · Completed":""))));
+  }
+  buttons.Roadmap.addEventListener("click",refreshRoadmap);refreshRoadmap();
+ }
  const tools=[...info.querySelectorAll("button")];
  panes.PDFs.append(tools[0]);panes.Videos.append(info.querySelector("a"),tools[1]);
  const channels=new Map([["freeCodeCamp.org","freecodecamp"],["Programming with Mosh","programmingwithmosh"],["Telusko","Telusko"],["Amigoscode","amigoscode"],["ByteByteGo","ByteByteGo"],["3Blue1Brown","3blue1brown"],["Andrej Karpathy","AndrejKarpathy"]]);
