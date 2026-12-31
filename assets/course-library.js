@@ -157,7 +157,7 @@ export async function library(root,selected,cached){
    card.dataset.id=c.id;card.setAttribute("aria-label","Open "+c.title+" syllabus");
    const stats=el("span",count(c)===7?"Completed":count(c)+" of 7 steps");
    stats.append(el("b",percent(c)+"%"));
-   body.append(el("strong",c.title),stats,meter(c));
+   body.append(el("strong",personal(c)?.name||c.title),stats,meter(c));
    card.append(cover(c),body);
    const foot=el("div",null,"cl-foot");
    const star=btn(state.checks[key(c,"star")]?"★":"☆",()=>{
@@ -165,11 +165,46 @@ export async function library(root,selected,cached){
     (Array.from(grid.querySelectorAll(".cl-card")).find(n=>n.dataset.id===c.id)?.closest("article").querySelector(".lesson-star")||tabs.children[group]).focus({preventScroll:true})
    },"lesson-star");
    star.setAttribute("aria-label","Favourite "+c.title);star.setAttribute("aria-pressed",String(!!state.checks[key(c,"star")]));
-   foot.append(star,link("▶︎ YouTube",video(c)),btn("Syllabus →",()=>open(c)));
+   foot.append(star,link("▶︎ YouTube",video(c)),btn("Change",()=>editPersonal(c)),btn("Syllabus →",()=>open(c)));
    row.append(card,foot);grid.append(row)
   }
   if(!role&&!allowAll)return;
   if(!list.length)grid.append(el("p",group===3&&!term?"No favourites here yet. Use the star on a course to save it.":"No matching courses."),btn("Clear filters",()=>{group=0;filter.value="-1";search.value="";draw();search.focus()}))
+ }
+ function personal(c){return state.courseNotes?.["personal-plan-"+c.id]||null}
+ function editPersonal(c){
+  const existing=personal(c),dialog=el("dialog",null,"cl-personal-dialog"),form=el("form");
+  const heading=el("h2","Change personal course plan");heading.id="personal-plan-heading";
+  dialog.setAttribute("aria-labelledby",heading.id);
+  form.append(heading,el("p","Customize your own study plan. Official lessons, assessments and other students’ courses stay unchanged."));
+  function input(label,value,multi=false){
+   const l=el("label",label),f=el(multi?"textarea":"input");
+   f.value=value||"";f.maxLength=500;l.append(f);form.append(l);return f
+  }
+  const name=input("Personal course name",existing?.name||c.title);
+  name.required=true;name.maxLength=120;
+  const goals=c.units.map((u,i)=>{const f=input("Milestone "+(i+1),existing?.units?.[i]||u,true);f.required=true;return f});
+  const project=input("Personal project goal",existing?.project||c.project,true);
+  const actions=el("div",null,"cl-personal-actions"),submit=el("button","Save changes");submit.type="submit";
+  const cancel=btn("Cancel",()=>dialog.close());
+  actions.append(submit,cancel);
+  if(existing)actions.append(btn("Restore default plan",()=>{
+   if(!confirm("Remove your personal plan for this course?"))return;
+   delete state.courseNotes["personal-plan-"+c.id];save();dialog.close();
+   if(root.dataset.course===c.id)open(c);else draw()
+  }));
+  form.append(actions);dialog.append(form);root.append(dialog);
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!name.value.trim()||goals.some(f=>!f.value.trim()))return;
+   state.courseNotes??={};state.courseNotes["personal-plan-"+c.id]={
+    name:name.value.trim(),units:goals.map(f=>f.value.trim()),project:project.value.trim()
+   };
+   save();dialog.close();
+   if(root.dataset.course===c.id)open(c);else draw()
+  };
+  dialog.showModal();name.focus()
  }
  function open(c){
   root.dataset.course=c.id;
@@ -179,7 +214,7 @@ export async function library(root,selected,cached){
    detail.hidden=true;detail.replaceChildren();catalog.hidden=false;draw();
    (grid.querySelector('[data-id="'+c.id+'"]')||search).focus()
   });
-  const title=el("h2",c.title),info=el("section",null,"cl-info"),progress=meter(c),result=el("p");
+  const title=el("h2",personal(c)?.name||c.title),info=el("section",null,"cl-info"),progress=meter(c),result=el("p");
   title.tabIndex=-1;result.setAttribute("role","status");
   info.append(el("small",subject(c)+" · "+c.level),title,link(c.video?"▶ Watch on YouTube · "+c.channel:"Search YouTube lessons",video(c)));
   info.append(btn("Download syllabus PDF",()=>careerDoc("FDE-"+c.id+"-syllabus",c.title,"FDE Mission 2027 · "+subject(c),[
@@ -187,6 +222,7 @@ export async function library(root,selected,cached){
   ].join("\n"),"Coastal"))," ",btn("Copy video link",async button=>{
    const target=button.currentTarget;try{await navigator.clipboard.writeText(video(c));target.textContent="Link copied"}catch{window.prompt("Copy the YouTube link",video(c))}
   }));
+  info.append(btn("Change personal plan",()=>editPersonal(c))); 
   const lessons=el("section"),project=el("section"),quiz=el("section"),finish=el("section"),notes=el("textarea");
   lessons.append(el("h3","Practice checklist"),result,progress,el("p","Prerequisites · "+c.prereq),el("p","Check off each topic after practising it. Each lesson search opens YouTube in a new tab."));
   function step(parent,text,i){
@@ -242,6 +278,14 @@ export async function library(root,selected,cached){
   practice.append(lessons,room,project,quiz,finish);
   if(ctx&&c.lessons)classroom(room,c,ctx);
   courseTabs(detail,c,ctx,overview,room,info,practice);
+  const plan=personal(c),roadmap=[...detail.querySelectorAll(".cr-pane")].find(p=>p.querySelector("h3")?.textContent==="Roadmap");
+  if(plan&&roadmap){
+   const section=el("section",null,"cl-personal-plan"),list=el("ol");
+   section.append(el("h4","My personal milestones"));
+   for(const unit of plan.units)list.append(el("li",unit));
+   section.append(list,el("p","Project goal · "+plan.project),btn("Change personal plan",()=>editPersonal(c)));
+   roadmap.append(section)
+  }
   update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
  }
  search.oninput=draw;draw();
