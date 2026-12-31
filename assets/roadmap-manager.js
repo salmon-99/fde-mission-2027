@@ -1,3 +1,4 @@
+import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {courses as originalCourses} from "./course-catalog.js";
 // Owner-only placement roadmaps shared by student and admin interfaces.
 const templates=[
@@ -42,7 +43,7 @@ const columns="id,client_key,title,description,stages,checks";
 export async function mountRoadmaps(host,{db,account,state={},navigate=null,generateLocal=null}){
  if(!host.isConnected||!account)return;
  host.replaceChildren(el("p","Loading private roadmaps…"));
- let rows=[],selected="java-fullstack-core",busy=false,editingKey=null;
+ let rows=[],sharedRows=[],settings=null,isAdmin=false,selected="java-fullstack-core",busy=false,editingKey=null;
  const selectionKey="fde.roadmap.selected."+account;
  try{selected=localStorage.getItem(selectionKey)||"java-fullstack-core"}catch{}
  function remember(){try{localStorage.setItem(selectionKey,selected)}catch{}}
@@ -287,6 +288,33 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null,gene
     });
     edit.className="pr-edit-button";edit.setAttribute("aria-label","Edit "+t.title);
     card.append(edit);
+    if(isAdmin){
+     const published=sharedRows.find(r=>r.source_owner===account&&r.source_key===t.client_key);
+     const share=btn(published?"Update shared copy":"Publish to students",async()=>{
+      if(busy||!confirm("Share this roadmap's title, description and milestones with all students? Personal progress stays private."))return;
+      busy=true;share.disabled=true;
+      try{
+       const {data,error}=await db.from("fde_shared_roadmaps").upsert({
+        source_owner:account,source_key:t.client_key,title:t.title,description:t.description||"",
+        stages:t.stages.map(s=>({label:s.label,description:s.description||"",page:s.page||""})),updated_at:new Date().toISOString()
+       },{onConflict:"source_owner,source_key"}).select("*").single();
+       if(error)throw error;
+       sharedRows=sharedRows.filter(r=>r.id!==data.id);sharedRows.push(data);build();
+      }catch(e){share.textContent=e.message||"Could not publish.";share.disabled=false}
+      finally{busy=false}
+     });
+     card.append(share);
+     if(published)card.append(btn("Remove shared copy",async()=>{
+      if(busy||!confirm("Remove this shared copy? Students' personal copies will remain."))return;
+      busy=true;
+      try{
+       const {error}=await db.from("fde_shared_roadmaps").delete().eq("id",published.id).eq("source_owner",account);
+       if(error)throw error;
+       sharedRows=sharedRows.filter(r=>r.id!==published.id);build();
+      }catch(e){window.alert(e.message||"Could not remove shared copy.")}
+      finally{busy=false}
+     }));
+    }
     if(editingKey===t.client_key){card.append(editForm(t));list.append(card);continue}
 
     if(active){
@@ -359,9 +387,44 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null,gene
     finally{busy=false}
    }))
   }
+  if(settings?.shared_roadmaps){
+   const shared=el("section",null,"pr-surface pr-shared");
+   shared.append(sectionTitle("Shared roadmaps","layers"),el("p","Published plans are available to everyone. Start a private copy to track your progress.","pr-muted"));
+   const available=sharedRows.slice().sort((a,b)=>a.title.localeCompare(b.title));
+   if(!available.length)shared.append(el("p","No additional roadmaps have been published yet."));
+   for(const r of available){
+    const card=el("article",null,"pr-road-card"),key="shared-"+r.id;
+    card.append(el("h4",r.title),el("p",r.description||""),el("p",r.stages.length+" milestones"));
+    const existing=rows.find(x=>x.client_key===key);
+    card.append(btn(existing?"Open my copy":"Start private copy",async()=>{
+     if(busy)return;
+     if(existing){selected=key;remember();drawList();library.scrollIntoView({block:"start"});return}
+     busy=true;
+     try{
+      await saveRow({client_key:key,title:r.title,description:r.description,stages:r.stages},r.stages.map(()=>false));
+      selected=key;remember();build();host.querySelector(".pr-library")?.scrollIntoView({block:"start"});
+     }catch(e){window.alert(e.message||"Could not start roadmap.")}
+     finally{busy=false}
+    }));shared.append(card);
+   }
+   workspace.append(shared);
+  }
   drawList()
  }
- try{await reload()}catch(e){
+ try{
+  try{
+   settings=await readCatalogSettings(db);
+   const access=await db.rpc("get_my_account_access");
+   const a=Array.isArray(access.data)?access.data[0]:access.data;
+   isAdmin=!access.error&&a?.is_admin===true&&a?.is_enabled===true;
+   if(settings.shared_roadmaps||isAdmin){
+    const shared=await db.from("fde_shared_roadmaps").select("*").order("title");
+    if(shared.error)throw shared.error;
+    sharedRows=shared.data||[];
+   }
+  }catch(e){console.warn("Shared catalog unavailable",e)}
+  await reload()
+ }catch(e){
   if(host.isConnected)host.replaceChildren(el("p",e.message||"Could not load private roadmaps."),btn("Retry",()=>mountRoadmaps(host,{db,account,state,navigate,generateLocal})))
  }
 }
