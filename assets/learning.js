@@ -345,7 +345,7 @@ export async function courseAdmin(root,{db,table}){
   list.append(ul);
  }
  rolePicker.onchange=()=>drawCatalog();
- drawCatalog();
+ drawCatalog(true);
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
  const content=panel(root,"Edit course content",true);
