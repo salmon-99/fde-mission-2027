@@ -306,14 +306,44 @@ export async function courseAdmin(root,{db,table}){
   read(db.from("lms_certificates").select("*").order("status"))
  ]);
  const courses=catalogRows.map(merge);
- // Administrators can inspect the complete catalog regardless of a student's role.
- const guides=panel(root,"Full catalog · self-study guides",false);
+ // Browse the complete catalog or filter it using the same role rules as students.
  const liveIds=new Set(courses.map(c=>c.id));
- const selfStudy=[...originals,...roleCourses(),...additionalCourses].filter(c=>!liveIds.has(c.id));
- guides.append(node("p","These guides are available in role-based student views. Live course records are managed below."));
- const guideList=node("ul");
- for(const c of selfStudy.sort((a,b)=>a.title.localeCompare(b.title)))guideList.append(node("li",c.title));
- guides.append(guideList);
+ const guides=[...originals,...roleCourses(),...additionalCourses].filter(c=>!liveIds.has(c.id));
+ const catalog=[...courses,...guides];
+ const browser=panel(root,"Browse courses by role",true);
+ const roleData=window.FDECareerRoles;
+ const rolePicker=field(browser,"Target role","select",["Choose a role",...(roleData?.roles||[]).map(r=>r.name)]);
+ const allButton=button("See all courses",()=>{rolePicker.selectedIndex=0;drawCatalog(true)});
+ const list=node("div"),count=node("p");count.setAttribute("role","status");
+ browser.append(allButton,count,list);
+ const normalize=s=>String(s||"").toLowerCase().replaceAll("++","plusplus").replace(/[^a-z0-9]/g,"");
+ const aliases={"react.js":"React","next.js":"Next.js","natural language processing":"NLP","large language models":"LLMs","retrieval augmented generation":"RAG","data engineering":"Data Pipelines","software testing":"Testing","computer networking":"Networking","cloud computing":"Cloud","ui design":"UI Design"};
+ function matches(c,role){
+  if(!role)return false;
+  if(roleData.courseIds(role.name).includes(c.id)||c.title===role.name+" Course")return true;
+  const skills=new Set(role.skills.map(normalize)),title=c.title.replace(/ Course$/i,"");
+  return skills.has(normalize(title))||skills.has(normalize(aliases[title.toLowerCase()]||""));
+ }
+ function drawCatalog(all=false){
+  list.replaceChildren();
+  const role=roleData?.roles.find(r=>r.name===rolePicker.value);
+  allButton.setAttribute("aria-pressed",String(all));
+  if(!all&&!role){count.textContent="Choose a role or select See all courses.";return}
+  const shown=catalog.filter(c=>all||matches(c,role)).sort((a,b)=>a.title.localeCompare(b.title));
+  count.textContent=shown.length+" courses"+(all?" · Full catalog":" · "+role.name);
+  const ul=node("ul");
+  for(const c of shown){
+   const li=node("li",c.title+(c.active===false?" · Archived":liveIds.has(c.id)?" · Managed":" · Self-study guide"));
+   if(liveIds.has(c.id))li.append(button("Edit",()=>{
+    const index=catalogRows.findIndex(row=>row.id===c.id);
+    if(index>=0){picker.selectedIndex=index+1;picker.dispatchEvent(new Event("change"));content.open=true;content.scrollIntoView({block:"start"})}
+   }));
+   ul.append(li);
+  }
+  list.append(ul);
+ }
+ rolePicker.onchange=()=>drawCatalog();
+ drawCatalog();
  const names=courses.map(c=>(c.active?"":"[Archived] ")+c.title+" · "+c.id);
  function select(b,first){const f=field(b,"Course","select",[first,...names]);return f}
  const content=panel(root,"Edit course content",true);
