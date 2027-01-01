@@ -1,3 +1,4 @@
+import {mountRoadmapImport} from "./roadmap-import.js?v=1";
 import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {courses as originalCourses} from "./course-catalog.js";
 // Owner-only placement roadmaps shared by student and admin interfaces.
@@ -180,6 +181,7 @@ export async function mountRoadmaps(host,{db,account,state={},navigate=null,gene
    labels.forEach(addRow);renumber();builderStatus.textContent="Draft ready. Review the milestones and select Save Roadmap to save it.";
    return true
   }
+  mountRoadmapImport(editor,form,fillDraft);
   const draftActions=el("div",null,"pr-builder-actions");
   draftActions.append(btn("Build from selected courses",()=>{
    const picks=chosen();if(!picks.length){builderStatus.textContent="Select at least one course.";return}
