@@ -276,3 +276,28 @@
 .daily-schedule-editor label{display:grid;gap:4px}
 .daily-schedule-editor :is(input,textarea){box-sizing:border-box;width:100%;border:1px solid var(--pd-line,#cbd9e5);border-radius:8px;padding:9px;background:var(--pd-surface,#fff);color:inherit;font:inherit}
 .daily-schedule-editor .daily-plan-actions{position:sticky;bottom:0;padding:10px 0;background:var(--pd-surface,#fff)}
+
+/* Daily schedule editor: independently scrolling blocks and persistent actions. */
+.daily-schedule-editor{width:min(1000px,calc(100vw - 32px));max-width:none;max-height:92vh;padding:0;overflow:hidden;box-shadow:0 18px 60px #1024383b}
+.daily-schedule-editor form{display:flex;flex-direction:column;max-height:90vh;margin:0;min-height:0}
+.daily-schedule-editor .daily-editor-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px;margin:0;background:var(--pd-soft,#edf4f9);border-bottom:1px solid var(--pd-line,#cbd9e5)}
+.daily-editor-header small{color:var(--pd-accent,#08796f);font-weight:750;letter-spacing:.12em;font-size:11px}
+.daily-editor-header h2{font-size:clamp(20px,2.4vw,28px);margin:3px 0;line-height:1.25}
+.daily-editor-header p{font-size:14px;margin:4px 0;color:var(--pd-muted,#52677d)}
+.daily-schedule-editor .daily-editor-close{border:1px solid var(--pd-line,#cbd9e5);background:var(--pd-surface,#fff);color:inherit;font-size:20px;line-height:1;padding:8px 12px}
+.daily-schedule-editor .daily-editor-blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 20px;overflow:auto;min-height:0;align-content:start}
+.daily-schedule-editor .daily-editor-blocks fieldset{display:grid;grid-template-columns:minmax(85px,.8fr) minmax(0,1.2fr);gap:8px;margin:0;padding:12px;background:var(--pd-surface,#fff)}
+.daily-editor-blocks legend{font-size:13px;padding:0 5px;color:var(--pd-accent,#08796f)}
+.daily-editor-blocks label{font-size:13px;min-width:0}
+.daily-editor-blocks .daily-editor-content{grid-column:1/-1}
+.daily-editor-blocks textarea{resize:vertical;min-height:62px}
+.daily-schedule-editor .daily-plan-actions{position:static;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0;padding:12px 20px;border-top:1px solid var(--pd-line,#cbd9e5)}
+.daily-plan-actions button[type=button],.daily-schedule-editor .daily-plan-actions button[type=button]{background:var(--pd-surface,#fff);color:var(--pd-ink,#182c43);border:1px solid var(--pd-line,#cbd9e5)}
+.daily-schedule-editor :focus-visible{outline:3px solid #239c90;outline-offset:2px}
+@media(max-width:700px){
+ .daily-schedule-editor{width:calc(100vw - 16px)}
+ .daily-schedule-editor .daily-editor-blocks{grid-template-columns:1fr;padding:10px}
+ .daily-schedule-editor .daily-editor-header,.daily-schedule-editor .daily-plan-actions{padding:12px}
+ .daily-schedule-editor .daily-plan-actions{justify-content:flex-start}
+}
+@media(max-width:380px){.daily-schedule-editor .daily-editor-blocks fieldset{grid-template-columns:1fr}}
