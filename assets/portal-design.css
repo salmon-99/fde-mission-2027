@@ -213,3 +213,25 @@
     .admin-ui #admin-content :is(.panel,.metric-card,.chart-card) {max-width:100%;box-sizing:border-box}
   }
 }
+
+
+/* Let the student workspace use the available laptop and desktop viewport. */
+@media screen and (min-width:901px) {
+  body > main:not(.admin-shell) {
+    width:auto;max-width:none;min-width:0;box-sizing:border-box;
+  }
+  body > main:not(.admin-shell) > #view {
+    width:100%;max-width:none;min-width:0;box-sizing:border-box;
+  }
+  body > main:not(.admin-shell) > .mission-toolbar,
+  body > main:not(.admin-shell) > header {
+    width:100%;max-width:none;box-sizing:border-box;
+  }
+  #view .resource-workspace .rl-layout {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    gap:clamp(14px,1.5vw,24px);
+  }
+  #view .resource-workspace .rl-field {
+    grid-template-columns:minmax(85px,.55fr) minmax(0,2fr);
+  }
+}
