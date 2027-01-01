@@ -1,3 +1,4 @@
+import {courseProjects} from "./mission-plan.js";
 import {roleCourses} from "./role-courses.js?v=1";
 import {additionalCourses} from "./additional-courses.js?v=1";
 import {studyHub,adminHub,enrollBox,offline} from "./study-hub.js?v=learn2";
@@ -259,6 +260,7 @@ function assessments(b,c,ctx,record){
  b.append(final,cert);update()
 }
 export function classroom(root,c,ctx){
+ courseProjects(root,c);
  const roadmap=node("section",null,"course-learning-roadmap");
  const heading=node("h3",c.title+" · Learning roadmap"),summary=node("p","Enroll to track chapter progress.");
  const progress=node("progress"),steps=node("ol");
