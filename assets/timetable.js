@@ -49,12 +49,15 @@ function mount(host,{db,account,admin}){
    shared=result[0];personal=result[1]||[];status.textContent=shared.length||personal.length?"":"No classes scheduled for these dates.";draw()
   }catch(e){if(rev===request){status.textContent="Could not load timetable. "+(e.message||"Try again.");body.replaceChildren(btn("Retry",load))}}
  }
+ function isBlankDay(d){return d>="2027-01-01"&&d<="2027-05-31"&&[2,3,4].includes(new Date(d+"T12:00:00Z").getUTCDay())}
  function draw(){
   const days=Array.from({length:daysShown},(_,i)=>add(week,i));
   // A personal override replaces its shared class for this student only.
   const overrides=new Map(personal.filter(x=>x.shared_id).map(x=>[x.shared_id,x]));
   const entries=shared.map(x=>overrides.get(x.id)||x).concat(personal.filter(x=>!x.shared_id));
-  const times=[...new Set([...(entries.length?[]:slots.map(x=>x.join("|"))),...entries.map(x=>short(x.start_time)+"|"+short(x.end_time))])].sort();
+  const hasDaytimeBlank=days.some(d=>isBlankDay(d));
+  const daytimeSlots=Array.from({length:7},(_,i)=>String(9+i).padStart(2,"0")+":00|"+String(10+i).padStart(2,"0")+":00");
+  const times=[...new Set([...(entries.length?[]:slots.map(x=>x.join("|"))),...(hasDaytimeBlank?daytimeSlots:[]),...entries.map(x=>short(x.start_time)+"|"+short(x.end_time))])].sort();
   const table=el("table",null,"tt-table"),thead=el("thead"),tr=el("tr"),first=el("th","Time slot");
   first.scope="col";tr.append(first);
   for(const d of days){const h=el("th",null,d===selected?"tt-selected":"");h.scope="col";h.append(el("strong",new Date(d+"T12:00:00Z").toLocaleDateString("en-IN",{weekday:"long",timeZone:"UTC"})),el("small",d.split("-").reverse().join("-")));tr.append(h)}
@@ -74,6 +77,7 @@ function mount(host,{db,account,admin}){
      if(item.room)card.append(el("small","["+item.room+"]"));
      cell.append(card)
     }
+    if(!items.length&&isBlankDay(d)&&start>="09:00"&&end<="16:00"){row.append(cell);continue}
     if(!items.length)cell.append(btn("＋",()=>edit({class_date:d,start_time:start,end_time:end,subject:"",content:"",room:"",instructor:""},null)));
     if(!items.length)cell.firstElementChild.setAttribute("aria-label","Add block on "+dayLabel(d)+" at "+formatTime(start));
     row.append(cell)
