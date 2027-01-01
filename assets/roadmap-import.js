@@ -94,7 +94,7 @@ export function mountRoadmapImport(editor,form,onDraft){
   help=el("p","Choose an image, PDF or video to create an editable draft. OCR and English transcription run on this device after downloading tools. Maximum 50 MB, 20 PDF pages or 30 minutes of video."),
   label=el("label","Choose file"),file=el("input"),status=el("p");
  file.type="file";file.accept="image/*,.pdf,application/pdf,video/*,.vtt,.srt,.txt";
- status.setAttribute("role","status");label.append(file);box.append(heading,help,label,status);editor.insertBefore(box,editor.querySelector(".pr-builder")||form);
+ status.setAttribute("role","status");label.append(file);box.append(heading,help,label,status);editor.insertBefore(box,form);
  file.onchange=async()=>{
   const f=file.files[0];if(!f)return;
   file.disabled=true;
