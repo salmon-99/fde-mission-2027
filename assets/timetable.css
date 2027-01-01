@@ -42,3 +42,23 @@
 .tt-table tbody th span,.tt-table tbody th small{display:block;line-height:1.35}.tt-table tbody th small{font-size:.7rem;font-weight:500}
 .tt-title .tt-range{display:block;font-size:.72rem;font-weight:500;color:var(--tt-ink);text-align:left}
 @media(min-width:761px){.tt-title{grid-column:1}.tt-controls{grid-column:2;grid-row:2;justify-content:flex-end}}
+
+/* Reference timetable colours */
+.tt-workspace{--tt-line:#303030;--tt-head:#e6e6e6;--tt-paper:#f8f9fa;--tt-alt:#ededed;--tt-ink:#4b5053;--tt-teal:#009f8a;background:#fafafa!important;color:var(--tt-ink);border-radius:4px}
+.tt-top{border-bottom:1px solid #dedede}
+.tt-brand,.tt-class,.tt-future{color:var(--tt-teal)}
+.tt-scroll{border:1px solid var(--tt-line);border-radius:0;background:var(--tt-paper)}
+.tt-table th,.tt-table td{border-right:1px solid var(--tt-line);border-bottom:1px solid var(--tt-line)}
+.tt-table thead th,.tt-table tbody th,.tt-table th:first-child{background:var(--tt-head);color:var(--tt-ink)}
+.tt-table td{background:var(--tt-paper)}
+.tt-table tbody tr:nth-child(even) td{background:#f1f1f1}
+.tt-table .tt-selected{box-shadow:none}
+.tt-class .tt-class-link{color:inherit}
+.tt-personal{color:#3566a7}
+.tt-key-scheduled{background:#009f8a;color:#fff}
+.tt-key-personal{background:#3566a7;color:#fff}
+.tt-key-future{background:#e6e6e6;color:#4b5053}
+.tt-legend span{border-radius:0}
+.tt-table td>button:only-child{color:#67777a}
+.tt-controls input,.tt-controls select,.tt-workspace button:not(.tt-class-link){color:#4b5053}
+.tt-workspace>.tt-tools button{background:#009f8a;color:#fff;border-color:#009f8a}
