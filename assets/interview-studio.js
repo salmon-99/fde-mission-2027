@@ -94,6 +94,8 @@ export function interviewStudio(root,{account,generateLocal}) {
       ["Project Manager","How would you manage a slipping delivery schedule?","Dependencies, risks, communication, recovery plan"]
     ],
     "Career and leadership":[
+      ["Placement Aptitude","What is the percentage increase from 80 to 100?","25 percent; difference divided by original value"],
+      ["Communication Practice","Explain one of your projects in 60 seconds.","Problem, contribution, approach, outcome"],
       ["Software Architect","How would you select an architecture for a growing product?","Constraints, tradeoffs, scalability, evolution"],
       ["Engineering Manager","How would you support a team facing delivery problems?","Listen, blockers, priorities, coaching"],
       ["Solutions Architect","How would you propose a customer integration architecture?","Requirements, interfaces, security, tradeoffs"],
@@ -102,6 +104,11 @@ export function interviewStudio(root,{account,generateLocal}) {
       ["Fresher / Graduate","How would you explain a project you built?","Goal, contribution, challenges, result"]
     ]
   };
+  bank["Java Developer"]=[
+    ["How would you design a secure order API for an e-commerce app?","Validation, authentication, transactions, error handling"],
+    ["How would you enforce student and admin permissions in a placement portal?","Role checks, backend authorization, tests"],
+    ...bank["Java Developer"]
+  ];
   const discipline={
     "Software engineering":[["How would you test a feature before release?","Unit tests, integration tests, edge cases"],["How do you investigate a production bug?","Reproduce, logs, isolate, verify"],["How would you design a maintainable API?","Contracts, validation, errors, versioning"],["Describe a technical tradeoff you made.","Options, constraints, decision, outcome"]],
     "Web and mobile":[["How would you make an interface accessible?","Keyboard, labels, contrast, testing"],["How would you handle a failed network request?","Error state, retry, user feedback"],["How would you improve application performance?","Measure, profiling, loading, optimization"],["How would you test a user flow?","Components, integration, end to end"]],
@@ -115,6 +122,14 @@ export function interviewStudio(root,{account,generateLocal}) {
     for(const [roleName,question,hint] of roles)bank[roleName]=[[question,hint],...discipline[group]];
   }
 
+  const projectQuestions={
+   "Full Stack Developer":[["How would you connect a React cart to a Spring Boot order API?","API contract, state, validation, failure handling"],["How would you test a placement portal's role permissions?","Authorization, student and admin cases, integration tests"]],
+   "NLP Engineer":[["How would you split a sentiment dataset to avoid leakage?","Holdout split, deduplication, training-only preprocessing"],["How would you inspect sentiment classification errors?","Confusion matrix, class metrics, examples"]],
+   "Computer Vision Engineer":[["How would you prepare and split an image classification dataset?","Labels, train validation test, leakage, augmentation"],["How would you assess a CNN on a held-out test set?","Accuracy, per-class metrics, error analysis"]],
+   "Placement Aptitude":[["A price rises 20% then falls 20%. What is the net change?","1.2 × 0.8 = 0.96, a 4 percent decrease"],["Two workers finish a task in 6 and 12 days. How long together?","Combined rate 1/6 + 1/12 = 1/4, so 4 days"]],
+   "Communication Practice":[["Describe a project challenge using STAR.","Situation, task, action, result"],["Explain an API to a nontechnical stakeholder.","Plain language, example, check understanding"]]
+  };
+  for(const [role,qs] of Object.entries(projectQuestions))bank[role]=[...qs,...(bank[role]||discipline["Career and leadership"])];
   const setup=el("div",null,"nis-setup"), config=el("section",null,"nis-config"), grid=el("div",null,"nis-grid");
   config.append(el("h3","Session settings"),el("p","Choose your role and practice level."),grid);setup.append(config);
   const name=field(grid,"Candidate name");name.placeholder="Enter your name";name.maxLength=80;
