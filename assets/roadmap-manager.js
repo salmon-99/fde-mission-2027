@@ -1,8 +1,9 @@
+import {projectTemplates} from "./mission-plan.js";
 import {mountRoadmapImport} from "./roadmap-import.js?v=top2";
 import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {courses as originalCourses} from "./course-catalog.js";
 // Owner-only placement roadmaps shared by student and admin interfaces.
-const templates=[
+const baseTemplates=[
  {client_key:"java-fullstack-core",title:"Java Full Stack Roadmap",description:"Learn Java, Spring Boot and React, integrate the stack, and prepare for placement.",stages:[
   ["Java Fundamentals","Core Java, OOP, collections, exception handling and JDBC basics."],
   ["Backend Development with Spring Boot","Build REST APIs with Spring Boot and Spring Data JPA, and connect a database."],
@@ -20,6 +21,7 @@ const templates=[
   ["Week 12 · Company preparation and applications","Opportunity Finder"]
  ]}
 ].map(t=>({...t,stages:t.stages.map(([label,page])=>t.client_key==="java-fullstack-core"?({label,description:page,page:"Courses"}):({label,page}))}));
+const templates=[...baseTemplates,...projectTemplates()];
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;return n}
 function icon(kind){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
