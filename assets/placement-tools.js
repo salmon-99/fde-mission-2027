@@ -2001,6 +2001,14 @@ function studentNav(){
   if(visiblePage(page))saved.append(pin);if(favorites.some(visiblePage))nav.append(saved);
   for(const [name,members] of groups){
     if(!members.length)continue;
+    if(name==="Roadmap"&&members.length===1){
+      const title=members[0],direct=node("button",null,"fde-direct"+(page===title?" active":""));
+      direct.type="button";direct.dataset.route=title;
+      direct.append(window.fdeMenu.icon(name),node("span","Roadmaps"));
+      if(page===title)direct.setAttribute("aria-current","page");
+      direct.onclick=()=>{document.body.classList.remove("drawer-visible");navigate(title)};
+      nav.append(direct);continue;
+    }
     const section=node("details");section.className="fde-section";section.dataset.section=name;
     section.open=members.includes(page)||(name==="Interview"&&interviewRoutes.has(page));
     const heading=node("summary");
