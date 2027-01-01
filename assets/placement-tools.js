@@ -817,31 +817,48 @@ function pipeline(root){
   }
 }
 function performanceView(root){
-  root.append(action("Performance Comparison",()=>navigate("Performance Comparison")));
-  root.append(action("Monthly comparison",()=>navigate("Monthly Comparison")));
+  root.classList.add("performance-workspace");
+  const header=node("header",null,"perf-header"),copy=node("div"),actions=node("div",null,"perf-actions");
+  copy.append(node("span","LEARNING ANALYTICS","perf-kicker"),node("h2","Activity overview"),
+    node("p","Compare your saved practice activity over the last seven days with the preceding seven."));
+  actions.append(action("Performance Comparison",()=>navigate("Performance Comparison")),
+    action("Monthly comparison",()=>navigate("Monthly Comparison")));
+  header.append(copy,actions);root.append(header);
   const recent=new Set(),prior=new Set();
   for(let i=0;i<14;i++){
     const date=new Date();date.setDate(date.getDate()-i);(i<7?recent:prior).add(day(date));
   }
   const activity=state.codingActivity||{};
   const metrics=[
-    ["Problems practiced across days",days=>[...days].reduce((n,key)=>n+(activity[key]?.length||0),0)],
+    ["Problems practiced",days=>[...days].reduce((n,key)=>n+(activity[key]?.length||0),0)],
     ["Daily challenges",days=>[...days].filter(key=>state.challengeDays?.[key]).length],
     ["Timed mocks",days=>(state.codingMock?.history||[]).filter(item=>days.has(day(new Date(item.finishedAt)))).length],
     ["AI interview reports",days=>(state.interviewReports||[]).filter(item=>days.has(item.date)).length]
   ];
-  root.append(node("p","Last seven days including today compared with the preceding seven. Counts use saved practice history."));
+  const legend=node("div",null,"perf-legend");
+  legend.append(node("span","Last 7 days","perf-current-key"),node("span","Previous 7 days","perf-previous-key"));
+  root.append(legend);
+  const grid=node("div",null,"perf-grid");
   for(const [title,count] of metrics){
-    const current=count(recent),previous=count(prior);
-    const card=node("article");card.append(node("strong",title));
-    for(const [label,value] of [["Current",current],["Previous",previous]]){
-      const meter=node("progress");meter.max=Math.max(1,current,previous);meter.value=value;
-      meter.setAttribute("aria-label",label+" "+title);
-      card.append(node("p",label+" · "+value),meter);
+    const current=count(recent),previous=count(prior),change=current-previous,scale=Math.max(1,current,previous);
+    const card=node("article",null,"perf-card"),top=node("div",null,"perf-card-top");
+    top.append(node("h3",title),node("span",change>0?"+"+change:change===0?"No change":String(change),
+      "perf-change "+(change>0?"up":change<0?"down":"flat")));
+    const value=node("p",null,"perf-value");value.append(node("strong",current),node("span","in the last 7 days"));
+    card.append(top,value);
+    for(const [label,n,cls] of [["Last 7 days",current,"current"],["Previous 7 days",previous,"previous"]]){
+      const row=node("div",null,"perf-bar-row"),caption=node("div",null,"perf-bar-label"),track=node("div",null,"perf-track");
+      caption.append(node("span",label),node("strong",n));
+      const bar=node("span",null,"perf-bar "+cls);bar.style.width=(100*n/scale)+"%";
+      track.setAttribute("aria-hidden","true");track.append(bar);row.append(caption,track);card.append(row);
     }
-    root.append(card);
+    if(!current&&!previous)card.append(node("small","No saved activity in these periods.","perf-empty"));
+    grid.append(card);
   }
-  root.append(action("Weekly printable report",()=>navigate("Weekly Progress")));
+  root.append(grid);
+  const footer=node("div",null,"perf-footer");
+  footer.append(node("p","Counts are based on saved practice history."),action("Weekly printable report",()=>navigate("Weekly Progress")));
+  root.append(footer);
 }
 function reports(root){
   const history=state.interviewReports||[];
