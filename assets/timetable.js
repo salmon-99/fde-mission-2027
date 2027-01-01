@@ -12,30 +12,33 @@ const dayLabel=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-IN",{timeZone:
 async function read(q){const {data,error}=await q;if(error)throw error;return data}
 function mount(host,{db,account,admin}){
  if(host.dataset.mounted)return;host.dataset.mounted="1";host.classList.add("tt-workspace");
- let selected=(!admin&&document.getElementById("day")?.value)||today(),week=monday(selected),request=0,shared=[],personal=[],weekends=false;
- const head=el("header",null,"tt-header"),copy=el("div"),controls=el("div",null,"tt-controls"),date=el("input"),status=el("p",null,"tt-status"),body=el("div",null,"tt-scroll");
- copy.append(el("small",admin?"ADMIN TIMETABLE":"STUDENT TIMETABLE"),el("h2",admin?"Class timetable":"Weekly class timetable"),
- el("p",admin?"Publish and edit class times, rooms and study content for students.":"View classes by date. Personal changes are visible only to you."));
- date.type="date";date.value=selected;date.setAttribute("aria-label","Choose timetable date");
- const range=el("strong",null,"tt-range");
- const weekendLabel=el("label","Show weekends"),weekendCheck=el("input");
- weekendCheck.type="checkbox";weekendCheck.checked=new Date(selected+"T12:00:00Z").getUTCDay()%6===0;weekends=weekendCheck.checked;
- weekendCheck.onchange=()=>{weekends=weekendCheck.checked;load()};weekendLabel.prepend(weekendCheck);
- controls.append(btn("‹ Previous",()=>move(-7)),date,btn("Next ›",()=>move(7)),weekendLabel,range);
- head.append(copy,controls);status.setAttribute("role","status");
+ let selected=(!admin&&document.getElementById("day")?.value)||today(),week=selected,request=0,shared=[],personal=[];
+ const head=el("header",null,"tt-header"),brand=el("div",null,"tt-brand"),title=el("div",null,"tt-title"),controls=el("div",null,"tt-controls"),date=el("input"),status=el("p",null,"tt-status"),body=el("div",null,"tt-scroll");
+ let daysShown=3;
+ brand.append(el("small","FDE MISSION 2027"),el("strong","Study timetable"));
+ title.append(el("h2",admin?"Class timetable":"Weekly study timetable"),el("p",admin?"Manage shared classes":"Student timetable · Personal edits stay private"));
+ date.type="date";date.value=selected;date.setAttribute("aria-label","Choose first timetable date");
+ const range=el("strong",null,"tt-range");title.append(range);
+ const view=el("select");view.setAttribute("aria-label","Number of days shown");
+ for(const n of [3,5,7]){const o=el("option",n+" days");o.value=n;view.append(o)}
+ view.onchange=()=>{daysShown=Number(view.value);load()};
+ controls.append(btn("‹ Previous",()=>move(-daysShown)),date,btn("Next ›",()=>move(daysShown)),view);
+ const top=el("div",null,"tt-top"),legend=el("div",null,"tt-legend");
+ legend.append(el("span","Scheduled","tt-key-scheduled"),el("span","Personal","tt-key-personal"),el("span","Future","tt-key-future"));
+ top.append(brand,legend);head.append(top,title,controls);status.setAttribute("role","status");
  host.replaceChildren(head,status,body);
  const tools=el("div",null,"tt-tools");
  tools.append(btn(admin?"＋ Add class":"＋ Add personal block",()=>edit({class_date:selected,start_time:"08:00",end_time:"08:55",subject:"",content:"",room:"",instructor:""},null)));
  host.insertBefore(tools,status);
- function includeWeekend(){if([0,6].includes(new Date(selected+"T12:00:00Z").getUTCDay())){weekends=true;weekendCheck.checked=true}}
- function move(n){selected=add(selected,n);week=monday(selected);date.value=selected;includeWeekend();load()}
- date.onchange=()=>{if(!date.value)return;selected=date.value;week=monday(selected);includeWeekend();load()};
+
+ function move(n){selected=add(selected,n);week=selected;date.value=selected;load()}
+ date.onchange=()=>{if(!date.value)return;selected=date.value;week=selected;load()};
  if(!admin)document.addEventListener("change",e=>{
   if(!host.isConnected)return;
-  if(e.target.id==="day"&&e.target.value){selected=e.target.value;date.value=selected;week=monday(selected);load()}
+  if(e.target.id==="day"&&e.target.value){selected=e.target.value;date.value=selected;week=selected;load()}
  });
  async function load(){
-  const rev=++request,end=add(week,weekends?6:4);
+  const rev=++request,end=add(week,daysShown-1);
   range.textContent=dayLabel(week)+" – "+dayLabel(end);
   status.textContent="Loading timetable…";
   try{
@@ -43,34 +46,32 @@ function mount(host,{db,account,admin}){
    if(!admin)queries.push(db.from("fde_timetable_personal").select(FIELDS+",shared_id").eq("owner_id",account).gte("class_date",week).lte("class_date",end));
    const result=await Promise.all(queries.map(read));
    if(rev!==request||!host.isConnected)return;
-   shared=result[0];personal=result[1]||[];status.textContent=shared.length||personal.length?"":"No classes scheduled this week yet.";draw()
+   shared=result[0];personal=result[1]||[];status.textContent=shared.length||personal.length?"":"No classes scheduled for these dates.";draw()
   }catch(e){if(rev===request){status.textContent="Could not load timetable. "+(e.message||"Try again.");body.replaceChildren(btn("Retry",load))}}
  }
  function draw(){
-  const days=Array.from({length:weekends?7:5},(_,i)=>add(week,i));
+  const days=Array.from({length:daysShown},(_,i)=>add(week,i));
   // A personal override replaces its shared class for this student only.
   const overrides=new Map(personal.filter(x=>x.shared_id).map(x=>[x.shared_id,x]));
   const entries=shared.map(x=>overrides.get(x.id)||x).concat(personal.filter(x=>!x.shared_id));
-  const times=[...new Set([...slots.map(x=>x.join("|")),...entries.map(x=>short(x.start_time)+"|"+short(x.end_time))])].sort();
+  const times=[...new Set([...(entries.length?[]:slots.map(x=>x.join("|"))),...entries.map(x=>short(x.start_time)+"|"+short(x.end_time))])].sort();
   const table=el("table",null,"tt-table"),thead=el("thead"),tr=el("tr"),first=el("th","Time slot");
   first.scope="col";tr.append(first);
-  for(const d of days){const h=el("th",dayLabel(d),d===selected?"tt-selected":"");h.scope="col";tr.append(h)}
+  for(const d of days){const h=el("th",null,d===selected?"tt-selected":"");h.scope="col";h.append(el("strong",new Date(d+"T12:00:00Z").toLocaleDateString("en-IN",{weekday:"long",timeZone:"UTC"})),el("small",d.split("-").reverse().join("-")));tr.append(h)}
   thead.append(tr);table.append(thead);
   const tbody=el("tbody");
   for(const slot of times){
-   const [start,end]=slot.split("|"),row=el("tr"),h=el("th",formatTime(start)+" – "+formatTime(end));h.scope="row";row.append(h);
+   const [start,end]=slot.split("|"),row=el("tr"),h=el("th");h.scope="row";h.append(el("span",formatTime(start)),el("small","to"),el("span",formatTime(end)));row.append(h);
    for(const d of days){
     const cell=el("td"),items=entries.filter(x=>x.class_date===d&&short(x.start_time)===start&&short(x.end_time)===end);
     for(const item of items){
-     const card=el("article",null,"tt-class"),label=item.shared_id||personal.some(p=>p.id===item.id)?"Personal":"Class";
-     card.append(el("small",label),el("strong",item.subject));
-     if(item.content)card.append(el("p",item.content));
-     if(item.instructor||item.room)card.append(el("small",[item.instructor,item.room].filter(Boolean).join(" · ")));
-     card.append(btn("Edit",()=>edit(item,item.shared_id?{personal:item}:personal.some(p=>p.id===item.id)?{personal:item}:{shared:item})));
-     if(!admin)card.append(btn("Add to daily plan",()=>{
-      if(typeof window.addTimetableToDailyPlan!=="function"){status.textContent="Daily planner is unavailable.";return}
-      const added=window.addTimetableToDailyPlan(d,item);status.textContent=added?"Added to the daily planner for "+dayLabel(d)+".":"Already in the daily planner."
-     }));
+     const card=el("article",null,"tt-class"),isPersonal=!!item.shared_id||personal.some(p=>p.id===item.id);
+     if(isPersonal)card.classList.add("tt-personal");else if(d>today())card.classList.add("tt-future");
+     const source=isPersonal?{personal:item}:{shared:item};
+     const open=btn(item.subject,()=>details(item,source,d));open.className="tt-class-link";open.setAttribute("aria-label","View "+item.subject+" details");
+     card.append(open);
+     if(item.instructor)card.append(el("small","{"+item.instructor+"}"));
+     if(item.room)card.append(el("small","["+item.room+"]"));
      cell.append(card)
     }
     if(!items.length)cell.append(btn("＋",()=>edit({class_date:d,start_time:start,end_time:end,subject:"",content:"",room:"",instructor:""},null)));
@@ -80,6 +81,21 @@ function mount(host,{db,account,admin}){
    tbody.append(row)
   }
   table.append(tbody);body.replaceChildren(table)
+ }
+ function details(item,source,d){
+  const dialog=el("dialog",null,"tt-dialog"),content=el("div",null,"tt-detail"),heading=el("h2",item.subject);
+  heading.id="tt-detail-title";dialog.setAttribute("aria-labelledby",heading.id);
+  content.append(heading,el("p",dayLabel(d)+" · "+formatTime(item.start_time)+" – "+formatTime(item.end_time)));
+  if(item.content)content.append(el("p",item.content));
+  if(item.instructor||item.room)content.append(el("p",[item.instructor,item.room].filter(Boolean).join(" · ")));
+  const actions=el("div",null,"tt-tools");
+  actions.append(btn("Edit",()=>{dialog.close();edit(item,source)}));
+  if(!admin)actions.append(btn("Add to daily plan",()=>{
+   if(typeof window.addTimetableToDailyPlan!=="function"){status.textContent="Daily planner is unavailable.";return}
+   const added=window.addTimetableToDailyPlan(d,item);status.textContent=added?"Added to daily planner.":"Already in daily planner.";dialog.close()
+  }));
+  actions.append(btn("Close",()=>dialog.close()));content.append(actions);dialog.append(content);document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();dialog.showModal()
  }
  function edit(item,source){
   const dialog=el("dialog",null,"tt-dialog"),form=el("form"),title=el("h2",source?"Edit timetable block":"Add timetable block"),status=el("p");
@@ -116,7 +132,7 @@ function mount(host,{db,account,admin}){
      if(source?.personal)await read(q.update(values).eq("id",source.personal.id).eq("owner_id",account).select("id").single());
      else await read(q.insert({...values,owner_id:account,shared_id:sharedId}).select("id").single())
     }
-    selected=values.class_date;week=monday(selected);date.value=selected;includeWeekend();dialog.close();load()
+    selected=values.class_date;week=selected;date.value=selected;dialog.close();load()
    }catch(e){status.textContent=e.message||"Could not save."}finally{save.disabled=false}
   }
  }
