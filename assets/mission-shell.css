@@ -76,3 +76,10 @@ button[aria-busy=true]::after{display:inline-block;content:"";border:2px solid c
 #nav .fde-more-placement{margin:4px 0 6px 12px;border-left:1px solid #ffffff2b;padding-left:6px}
 #nav .fde-more-placement>summary{font-size:12px;color:#9fc3d1;padding:8px 9px;cursor:pointer}
 #nav .fde-more-placement button{font-size:13px;padding:8px 10px 8px 16px}
+
+/* Single-destination sections are direct links in the sidebar. */
+#nav .fde-direct{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:11px 12px;margin:2px 0;border:1px solid transparent;border-radius:10px;background:transparent;color:#d3e4ed;font:inherit;font-weight:650;cursor:pointer}
+#nav .fde-direct svg{flex:none;width:19px;height:19px}
+#nav .fde-direct:hover{background:#ffffff12;color:#fff}
+#nav .fde-direct.active,#nav .fde-direct[aria-current=page]{background:#136f67;color:#fff;border-color:#45aa98;box-shadow:none}
+#nav .fde-direct:focus-visible{outline:2px solid #6ee7cd;outline-offset:2px}
