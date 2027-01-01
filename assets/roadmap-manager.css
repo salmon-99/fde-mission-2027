@@ -237,3 +237,10 @@ html[data-theme=dark] .private-roadmap-host .pr-road-card[data-color=indigo] {
 .private-roadmap-host .pr-course-list label{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
 .private-roadmap-host .pr-builder-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .private-roadmap-host .pr-builder-actions button{font-size:14px;border-radius:8px}
+
+.pr-import{border:1px solid #b5d9d2;border-radius:12px;padding:14px;margin:14px 0;background:#eaf6f2;color:#173d40;display:grid;gap:8px}
+.pr-import h3,.pr-import p{margin:0;line-height:1.5}
+.pr-import label{display:grid;gap:6px;font-weight:650}
+.pr-import input{max-width:100%;font:inherit;background:white;color:#17384a;border:1px solid #b5ccc9;border-radius:8px;padding:8px;box-sizing:border-box}
+.pr-import [role=status]{font-size:13px;overflow-wrap:anywhere}
+html[data-theme=dark] .pr-import{background:#203b40;color:#e0f4ef;border-color:#40645f}
