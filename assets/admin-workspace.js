@@ -5,6 +5,7 @@
  const routes={
   "admin-overview":{title:"Overview",selectors:[".metric-grid",".charts-grid"]},
   "admin-courses":{title:"Courses",selectors:["#placement-analytics"],target:"admin-courses"},
+  "admin-timetable":{title:"Timetable",selectors:["#admin-timetable"]},
   "admin-attendance":{title:"Attendance",selectors:["#admin-attendance"]},
   "admin-class-register":{title:"Class register",selectors:["#placement-analytics"],target:"admin-attendance-tools"},
   "admin-users":{title:"Students",selectors:["#admin-users","#admin-invite"]},
