@@ -37,3 +37,7 @@ YouTube captions are requested when playback starts. YouTube does not supply ful
 Approval automatically generates a QR PDF in private storage. An admin can retry generation from the approved record. Students can download from the verified certificate panel. Revoking disables verification and new storage access but cannot recall a previously downloaded PDF.
 
 Run node tests/course-plus.mjs from the project root for chapter and caption checks.
+
+## Roadmap links in Study Materials
+
+After `public.course_resource_links` exists, run [supabase/roadmap-course-resources.sql](supabase/roadmap-course-resources.sql) once in the Supabase SQL Editor. It enables the Roadmap link category and grants the Study Materials form access to creator metadata for existing projects.
