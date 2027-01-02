@@ -75,13 +75,13 @@ export async function materialForm(root,db,admin,owner){
  const form=root.querySelector("#sb-upload-form"),kind=form.elements.kind,file=form.elements.file,url=form.elements.url;
  const creatorLabel=node("label","Person name (optional)"),creator=node("input");
  creator.type="text";creator.maxLength=100;creator.placeholder="Creator or channel owner";creatorLabel.append(creator);form.prepend(creatorLabel);
- const shareLabel=node("label","Share link with signed-in students"),share=node("input");
- share.type="checkbox";shareLabel.prepend(share);form.prepend(shareLabel);
+ const shareLabel=node("label","Share link with signed-in students and show in course"),share=node("input");
+ share.type="checkbox";share.checked=true;shareLabel.prepend(share);form.prepend(shareLabel);
  const cancel=action("Cancel edit",()=>finish());
  cancel.hidden=true;form.append(cancel);
  function finish(){
   delete form.dataset.editFile;delete form.dataset.editLink;
-  cancel.hidden=true;kind.disabled=false;share.checked=false;form.elements.title.value=url.value=file.value=creator.value="";
+  cancel.hidden=true;kind.disabled=false;share.checked=true;form.elements.title.value=url.value=file.value=creator.value="";
   form.querySelector(".cr-status").textContent="";change()
  }
  function edit(x,isFile=false){
@@ -116,7 +116,7 @@ export async function materialForm(root,db,admin,owner){
    }
    list.append(row)
   }
-  status.textContent=list.childElementCount?"":"No private links found for your account."
+  status.textContent=list.childElementCount?"":"No course links found."
  }
  async function load(){try{links=await rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id");show()}catch{status.textContent="Unable to load course links. Reopen Study Materials to retry."}}
  root.querySelector("#sb-search").addEventListener("input",show);
