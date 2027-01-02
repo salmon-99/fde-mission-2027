@@ -3,7 +3,7 @@ create table public.course_resource_links (
  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
  title text not null check(length(trim(title)) between 1 and 140),
  subject text not null check(length(trim(subject)) between 1 and 80),
- category text not null check(category in ('Channels','Notebooks','PDFs','Videos','Links')),
+ category text not null check(category in ('Channels','Notebooks','PDFs','Videos','Links','Roadmap')),
  url text not null check(length(url)<=2048 and url ~ '^https://[^[:space:]/@]+(/[^[:space:]]*)?$'),
  approved boolean not null default false,
  created_at timestamptz not null default now()
