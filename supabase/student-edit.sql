@@ -11,7 +11,7 @@ create policy personal_only on public.personal_attendance to authenticated
 
 alter table public.study_materials add column owner_shared boolean not null default false;
 alter table public.course_resource_links add column owner_shared boolean not null default false;
-grant insert(owner_shared),update(title,subject,category,url,owner_shared) on public.course_resource_links to authenticated;
+grant insert(owner_shared,creator_name),update(title,subject,category,url,owner_shared,creator_name) on public.course_resource_links to authenticated;
 grant update(title,subject,category,file_size,content_type,storage_path,owner_shared) on public.study_materials to authenticated;
 create policy shared_files on public.study_materials for select to authenticated using(owner_shared and (select public.fde_session_ready()));
 create policy shared_links on public.course_resource_links for select to authenticated using(owner_shared and (select public.fde_session_ready()));
