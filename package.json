@@ -1,0 +1,12 @@
+{
+  "name": "fde-mission-2027",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test tests/*.mjs && node tools/test-learning-paths.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  },
+  "type": "module"
+}

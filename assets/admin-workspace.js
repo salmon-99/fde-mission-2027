@@ -12,7 +12,8 @@
   "admin-student-learning":{title:"Student details",selectors:["#admin-student-learning"]},
   "admin-progress":{title:"Learning progress",selectors:["#admin-progress"]},
   "admin-roadmaps":{title:"Roadmaps",selectors:["#admin-roadmaps","#shared-learning-settings"]},
-  "admin-help-support":{title:"Help & support",selectors:["#admin-help-support"]}
+  "admin-help-support":{title:"Help & support",selectors:["#admin-help-support"]},
+  "admin-system-health":{title:"System health",selectors:["#admin-system-health"],target:"mission-health"}
  };
  const heading=document.createElement("div"),kicker=document.createElement("small"),title=document.createElement("h2");
  heading.className="admin-page-heading";kicker.textContent="ADMIN WORKSPACE";heading.append(kicker,title);parent.prepend(heading);

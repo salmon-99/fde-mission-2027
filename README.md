@@ -29,6 +29,8 @@ Then open http://localhost:8000.
 
 No environment variables are required.
 
+Run `npm ci && npm test` before deploying. The deploy workflow runs the same checks.
+
 ## Data and privacy
 Progress saves in browser localStorage. After applying `supabase/readiness-progress.sql`, signed-in users can sync progress across devices using an RLS-protected Supabase table. Browser notifications require permission and only appear while the site is open. This is a static study portal.
 
@@ -51,7 +53,7 @@ The older `firebase/` rules and `assets/materials.js` remain for reference but a
 
 The **Study Materials** page now supports private Supabase email/password login and direct PDF/image/video uploads, previews, downloads, deletion, and subject/search filters. The **Free Link Library** continues to provide Google Drive/YouTube/GitHub links without cloud configuration.
 
-Supabase must be configured before uploads function. Follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md): create a free Supabase project; fill the public URL/key in `assets/supabase-config.js`; run `supabase/setup.sql` in its SQL Editor; and create your own login account. Never commit service role keys or passwords. Free-plan limits apply.
+Supabase must be configured before uploads function. Follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md): create a free Supabase project; fill the public URL/key in `assets/supabase-config.js`; run `supabase/setup.sql` in its SQL Editor; and create your initial admin login account. Apply the approval migration before refreshing admin study-material policies; do not rerun initial setup on a live database. Never commit service role keys or passwords. Free-plan limits apply.
 
 ## Local AI Assistant (Ollama)
 
@@ -61,7 +63,7 @@ See [LOCAL_AI_SETUP.md](LOCAL_AI_SETUP.md) for Windows installation, model downl
 
 ## Full-site Supabase login (current)
 
-All website pages now display a Supabase email/password login gate before the normal navigation is visible, including Dashboard, Roadmap, DSA Tracker, Courses, Study Materials, Free Link Library, and Local AI Assistant. The login restores the saved Supabase browser session, supports password reset, and adds a **Sign out** button. No public sign-up option appears on this page: create and confirm your own account in Supabase Authentication → Users before logging in.
+All website pages now display a Supabase email/password login gate before the normal navigation is visible, including Dashboard, Roadmap, DSA Tracker, Courses, Study Materials, Free Link Library, and Local AI Assistant. The login restores the saved Supabase browser session, supports password reset, and adds a **Sign out** button. No public sign-up option appears on this page. Create and confirm the initial administrator in Supabase Authentication → Users; invite subsequent accounts from the admin dashboard and keep public sign-ups disabled.
 
 The browser config is set in `assets/supabase-config.js`. Confirm Email authentication is enabled, and add the website's exact URL to Supabase Authentication → URL Configuration allowed redirects.
 

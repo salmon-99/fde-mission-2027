@@ -2,6 +2,18 @@
 -- Users can access their own material metadata and files. The designated admin can view all and delete any.
 -- Do not disable RLS; do not use service_role credentials in the browser.
 
+-- Bootstrap only: rerunning the legacy initial policies would overwrite the
+-- approval model on an existing installation. Fail before touching any policy.
+do $$
+begin
+  if exists (
+     select 1 from information_schema.columns
+     where table_schema='public' and table_name='study_materials' and column_name='approved_at'
+  ) then
+    raise exception 'Existing approval-enabled installation: use admin-study-materials.sql to refresh permissions.';
+  end if;
+end $$;
+
 create extension if not exists pgcrypto;
 
 create table if not exists public.study_materials (

@@ -1,17 +1,35 @@
 import {addLearningLinks} from "./course-learning-links.js";
 import {courses} from "./course-catalog.js";
-const groups=["Channels","Notebooks","PDFs","Videos","Links","Instagram","Roadmap"];
+import {additionalCourses} from "./additional-courses.js?v=1";
+import {roleCourses} from "./role-courses.js?v=1";
+export const groups=["Channels","Notebooks","PDFs","Videos","Links","Instagram","Roadmap"];
 const aliases={js:["js","java script"],ts:["ts","type script"],react:["react","reactjs"],next:["nextjs"],spring:["spring"],rest:["rest api","restful api"],jpa:["jpa"],postgres:["postgres"],ai:["ai"],ml:["ml"],dl:["dl"],nn:["neural network"],llm:["llm","llms","large language model"],cv:["cv"]};
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g," ").trim();
 export function matches(c,item){
  const subject=norm(item.subject);
  const names=[c.title,courses.find(x=>x.id===c.id)?.title,...(aliases[c.id]||[])].map(norm).filter(Boolean);
  if(names.includes(subject))return true;
- if(courses.some(x=>norm(x.title)===subject))return false;
+ // A selected course is authoritative; title-based matching is only for
+ // unassigned legacy records, not resources explicitly tagged to another course.
+ if(subject&&!["other","general","uncategorized","unassigned"].includes(subject))return false;
  let text=" "+norm(item.title)+" ";
  if(c.id==="spring")text=text.replaceAll(" spring boot "," ").replaceAll(" spring data "," ");
  if(c.id==="js")text=text.replace(/ (react|next|node|vue) js /g," ");
  return names.some(n=>text.includes(" "+n+" "))
+}
+export function groupCourseResources(course,files=[],links=[]){
+ const result=Object.fromEntries(groups.map(name=>[name,[]]));
+ for(const x of links)if(matches(course,x)&&groups.includes(x.category))result[x.category].push({type:"link",item:x});
+ for(const x of files)if(matches(course,x)){
+  const category=x.category==="Video"?"Videos":x.category==="PDF"?"PDFs":"Notebooks";
+  result[category].push({type:"file",item:x});
+ }
+ return result;
+}
+export const resourceChanged=()=>window.dispatchEvent(new Event("fde:course-resource-change"));
+export function openResourceCourse(subject,section){
+ window.fdeOpenCourse={title:subject,section};
+ page="Courses";render();window.scrollTo(0,0)
 }
 const table="course_resource_links";
 function node(tag,text,cls){
@@ -49,7 +67,7 @@ export async function materialForm(root,db,admin,owner){
  if(!select||!host)return;
  const names=new Set([...select.options].map(o=>o.text));
  function add(list){for(const c of list)if(c.title&&c.title.length<=80&&!names.has(c.title)){select.add(new Option(c.title));names.add(c.title)}}
- add(courses);
+ add([...courses,...additionalCourses,...roleCourses()]);
  if(window.fdeMaterialSubject){root.dataset.subject=window.fdeMaterialSubject;delete window.fdeMaterialSubject}
  if(root.dataset.subject){add([{title:root.dataset.subject}]);select.value=root.dataset.subject}
  select.onchange=()=>{root.dataset.subject=select.value};
@@ -57,26 +75,28 @@ export async function materialForm(root,db,admin,owner){
  const form=root.querySelector("#sb-upload-form"),kind=form.elements.kind,file=form.elements.file,url=form.elements.url;
  const creatorLabel=node("label","Person name (optional)"),creator=node("input");
  creator.type="text";creator.maxLength=100;creator.placeholder="Creator or channel owner";creatorLabel.append(creator);form.prepend(creatorLabel);
+ const shareLabel=node("label","Share link with signed-in students"),share=node("input");
+ share.type="checkbox";shareLabel.prepend(share);form.prepend(shareLabel);
  const cancel=action("Cancel edit",()=>finish());
  cancel.hidden=true;form.append(cancel);
  function finish(){
   delete form.dataset.editFile;delete form.dataset.editLink;
-  cancel.hidden=true;kind.disabled=false;form.elements.title.value=url.value=file.value=creator.value="";
+  cancel.hidden=true;kind.disabled=false;share.checked=false;form.elements.title.value=url.value=file.value=creator.value="";
   form.querySelector(".cr-status").textContent="";change()
  }
  function edit(x,isFile=false){
   finish();add([{title:x.subject}]);select.value=x.subject;
   form.elements.title.value=x.title;
   if(isFile){form.dataset.editFile=x.id;kind.value="File";kind.disabled=true}
-  else{form.dataset.editLink=x.id;kind.value=x.category;url.value=x.url;creator.value=x.creator_name||""}
+  else{form.dataset.editLink=x.id;kind.value=x.category;url.value=x.url;creator.value=x.creator_name||"";share.checked=x.owner_shared===true}
   cancel.hidden=false;change();form.scrollIntoView({block:"center"});form.elements.title.focus()
  }
  form.addEventListener("edit-file",e=>edit(e.detail,true));
  function change(){
-  const upload=kind.value==="File";creatorLabel.hidden=upload;
+  const upload=kind.value==="File";creatorLabel.hidden=upload;shareLabel.hidden=upload;
   file.required=upload&&!form.dataset.editFile;url.required=!upload;
   file.parentElement.hidden=!upload;url.parentElement.hidden=upload;
-  form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Save private link"):"Save changes";
+  form.querySelector("#sb-upload-button").textContent=cancel.hidden?(upload?"Share file":"Save to course"):"Save changes";
   form.querySelector(".cr-status").textContent=form.dataset.editFile?"Leave the file blank to keep the current upload.":""
  }
  for(const g of groups)kind.add(new Option(g,g));
@@ -88,11 +108,11 @@ export async function materialForm(root,db,admin,owner){
   list.replaceChildren();
   const term=root.querySelector("#sb-search").value.trim().toLowerCase();
   for(const x of links.filter(x=>[x.title,x.subject,x.category].join(" ").toLowerCase().includes(term))){
-   const row=node("div",null,"cr-item");row.append(external(x),node("small",x.subject+" · "+x.category));
+   const row=node("div",null,"cr-item");row.append(external(x),node("small",x.subject+" · "+x.category),action("Open course",()=>openResourceCourse(x.subject,x.category)));
    if(owner&&x.owner_id===owner)row.append(action("Edit link",()=>edit(x)));
    if(admin){
-    if(!x.approved&&!x.owner_shared)row.append(action("Approve",async()=>{await read(db.from(table).update({approved:true}).eq("id",x.id).select("id").single());await load()}));
-    row.append(action("Remove",async()=>{if(confirm("Remove this link?")){await read(db.from(table).delete().eq("id",x.id).select("id").single());await load()}}))
+    if(!x.approved&&!x.owner_shared)row.append(action("Approve",async()=>{await read(db.from(table).update({approved:true}).eq("id",x.id).select("id").single());resourceChanged();await load()}));
+    row.append(action("Remove",async()=>{if(confirm("Remove this link?")){await read(db.from(table).delete().eq("id",x.id).select("id").single());resourceChanged();await load()}}))
    }
    list.append(row)
   }
@@ -104,20 +124,23 @@ export async function materialForm(root,db,admin,owner){
   if(kind.value==="File")return;
   e.preventDefault();e.stopImmediatePropagation();
   const target=safeUrl(url.value),title=form.elements.title.value.trim(),submit=form.querySelector("#sb-upload-button"),msg=form.querySelector(".cr-status");
-  if(!target||!title){msg.textContent="Enter a title and a valid HTTPS URL without credentials.";return}
+  if(!target||!title||!select.value){msg.textContent="Choose a course, enter a title and a valid HTTPS URL.";return}
   submit.disabled=true;
   try{
-   const values={title,subject:select.value,category:kind.value,url:target,creator_name:creator.value.trim()||null,owner_shared:false};
+   const values={title,subject:select.value,category:kind.value,url:target,creator_name:creator.value.trim()||null,owner_shared:share.checked};
    const q=db.from(table);
    await read((form.dataset.editLink?q.update(values).eq("id",form.dataset.editLink).eq("owner_id",owner):q.insert(values)).select("id").single());
    finish();
-   msg.textContent="Private link saved to your account.";form.elements.title.value=url.value="";await load()
+   resourceChanged();
+   msg.textContent="Saved to "+values.subject+" → "+values.category+(values.owner_shared?" · Shared with signed-in students.":" · Private to your account.");
+   msg.append(" ",action("Open course",()=>openResourceCourse(values.subject,values.category)));
+   await load()
   }catch(err){msg.textContent=err.message||"Unable to submit link."}finally{submit.disabled=false}
  },true);
  await load()
 }
 
-export function courseTabs(detail,c,ctx,overview,room,info,practice){
+export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSection="Overview"){
  const tabs=node("div",null,"cr-tabs"),panes={Overview:overview,Practice:practice},buttons={};
  tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Course sections");
  detail.append(tabs,overview,practice);
@@ -133,12 +156,12 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
   }
  }
  for(const name of ["Overview","Roadmap",...groups.filter(name=>name!=="Roadmap"),"Practice"]){
-  buttons[name]=action(name,()=>select(name));tabs.append(buttons[name]);
+  buttons[name]=action(name,()=>{select(name);if(groups.includes(name))load()});tabs.append(buttons[name]);
   if(panes[name])continue;
   const pane=panes[name]=node("section",null,"cr-pane");
   pane.append(node("h3",name));detail.append(pane)
  }
- select("Overview");
+ select(panes[initialSection]?initialSection:"Overview");
  const roadmap=panes.Roadmap,live=room.querySelector(".course-learning-roadmap");
  if(live)roadmap.append(live);
  else{
@@ -178,7 +201,9 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
  }
  const status=node("p",null,"cr-message");status.setAttribute("role","status");
  detail.append(status);
+ let request=0;
  async function load(){
+  const version=++request;
   if(!ctx){status.textContent="Sign in to load shared materials.";return}
   status.textContent="Loading study materials…";
   const {db}=ctx;
@@ -186,25 +211,38 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
    rows(db,"study_materials","id,title,subject,category,storage_path,approved_at,owner_shared"),
    rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id")
   ]);
-  if(!detail.isConnected||!tabs.isConnected)return;
+  if(version!==request||!detail.isConnected||!tabs.isConnected||ctx.account!==window.placementTools?.learning?.()?.account)return;
   for(const box of Object.values(shared))box.replaceChildren();
-  for(const x of links.value||[])if(matches(c,x)&&groups.includes(x.category))shared[x.category].append(external(x));
-  for(const x of files.value||[]){
-   if(!matches(c,x))continue;
-   const target=x.category==="Video"?"Videos":x.category==="PDF"?"PDFs":"Notebooks";
-   const row=node("div",null,"cr-row");
-   row.append(node("span",x.title+(x.approved_at||x.owner_shared?"":" · Pending review")));
-   for(const download of [false,true])row.append(action(download?"Download":"View",async()=>{
-    const data=await read(db.storage.from("fde-study-materials").createSignedUrl(x.storage_path,90,download?{download:x.title}:undefined));
-    anchor("",data.signedUrl).click()
-   }));
-   shared[target].append(row)
+  const grouped=groupCourseResources(c,files.value||[],links.value||[]);
+  for(const [category,resources] of Object.entries(grouped)){
+   for(const {type,item:x} of resources){
+    if(type==="link"){shared[category].append(external(x));continue}
+    const row=node("div",null,"cr-row");
+    row.append(node("span",x.title+(x.approved_at||x.owner_shared?"":" · Pending review")));
+    for(const download of [false,true])row.append(action(download?"Download":"View",async()=>{
+     const data=await read(db.storage.from("fde-study-materials").createSignedUrl(x.storage_path,90,download?{download:x.title}:undefined));
+     anchor("",data.signedUrl).click()
+    }));
+    shared[category].append(row);
+   }
+   if(!resources.length&&files.status==="fulfilled"&&links.status==="fulfilled")
+    shared[category].append(node("p","No saved "+category.toLowerCase()+" for this course yet."));
   }
   status.replaceChildren();
   if(files.status==="rejected"||links.status==="rejected")status.append("Some materials could not load. ",action("Retry",load));
-  else if(!shared.Links.childElementCount)shared.Links.append(node("p","No shared links yet. Choose "+c.title+" in Study Materials to add one."))
+
  }
  load();
+ const refresh=()=>{if(tabs.isConnected)load();else cleanup()};
+ const cleanup=()=>{
+  window.removeEventListener("fde:course-resource-change",refresh);
+  window.removeEventListener("focus",refresh);
+  observer.disconnect();
+ };
+ const observer=new MutationObserver(()=>{if(!tabs.isConnected)cleanup()});
+ observer.observe(document.body,{childList:true,subtree:true});
+ window.addEventListener("fde:course-resource-change",refresh);
+ window.addEventListener("focus",refresh);
  const footer=node("div",null,"cr-footer");
  footer.append(node("span","Share a resource with this course"),action("Add in Study Materials ↗",()=>{
   window.fdeMaterialSubject=c.title;page="Study Materials";render();window.scrollTo(0,0)

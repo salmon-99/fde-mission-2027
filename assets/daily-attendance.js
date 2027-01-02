@@ -1,4 +1,4 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 const cfg=window.FDE_SUPABASE||{};
 const api=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"});

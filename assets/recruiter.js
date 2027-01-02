@@ -11,7 +11,7 @@ function field(root,label,type="text",choices=[]){
 }
 function action(label,fn){const b=node("button",label);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){message.textContent=e.message}finally{b.disabled=false}};return b}
 function checked(r){if(r.error)throw r.error;return r.data}
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 import {hiring} from "./hiring.js";
 const cfg=window.FDE_SUPABASE;
 const db=createClient(cfg.url,cfg.publishableKey);

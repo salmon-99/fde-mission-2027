@@ -1,4 +1,4 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 const cfg=window.FDE_SUPABASE||{};
 const db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 const host=document.getElementById("admin-attendance-calendar"),parent=document.getElementById("admin-content");
