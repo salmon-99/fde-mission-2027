@@ -1,6 +1,6 @@
 import {addLearningLinks} from "./course-learning-links.js";
 import {courses} from "./course-catalog.js";
-const groups=["Channels","Notebooks","PDFs","Videos","Links","Instagram"];
+const groups=["Channels","Notebooks","PDFs","Videos","Links","Instagram","Roadmap"];
 const aliases={js:["js","java script"],ts:["ts","type script"],react:["react","reactjs"],next:["nextjs"],spring:["spring"],rest:["rest api","restful api"],jpa:["jpa"],postgres:["postgres"],ai:["ai"],ml:["ml"],dl:["dl"],nn:["neural network"],llm:["llm","llms","large language model"],cv:["cv"]};
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g," ").trim();
 export function matches(c,item){
@@ -132,7 +132,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice){
    buttons[key].setAttribute("aria-pressed",String(key===name))
   }
  }
- for(const name of ["Overview","Roadmap",...groups,"Practice"]){
+ for(const name of ["Overview","Roadmap",...groups.filter(name=>name!=="Roadmap"),"Practice"]){
   buttons[name]=action(name,()=>select(name));tabs.append(buttons[name]);
   if(panes[name])continue;
   const pane=panes[name]=node("section",null,"cr-pane");
