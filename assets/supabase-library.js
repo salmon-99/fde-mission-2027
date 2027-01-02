@@ -1,4 +1,4 @@
-import {materialForm,resourceChanged,openResourceCourse} from "./course-resources.js?v=sync1";
+import {materialForm,resourceChanged,openResourceCourse} from "./course-resources.js?v=courseDirect1";
 import { createClient } from "./supabase-client.js";
 const conf=window.FDE_SUPABASE||{};
 const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(conf.url||"")&&!!conf.publishableKey&&!String(conf.publishableKey).includes("REPLACE_WITH");
