@@ -150,3 +150,14 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
 .cl-personal-dialog textarea{min-height:54px;resize:vertical}
 .cl-personal-actions{display:flex;flex-wrap:wrap;gap:8px}
 .cl-personal-plan{margin-top:16px;padding:12px;border:1px solid var(--pd-line,#d7e2ed);border-radius:10px}
+
+.course-library .cr-add{margin:10px 0;padding:9px 13px}
+.course-library .cr-editor-slot:empty{display:none}
+.course-library .cr-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:12px 0;padding:15px;border:1px solid var(--cl-line,#dbe4ee);border-radius:12px;background:var(--cl-surface,#fff)}
+.course-library .cr-field{display:grid;gap:5px;font-size:13px}
+.course-library .cr-field input:not([type=checkbox]),.course-library .cr-field select{box-sizing:border-box;width:100%;min-width:0;padding:9px;border:1px solid var(--cl-line,#dbe4ee);border-radius:8px}
+.course-library .cr-field input[type=checkbox]{width:auto;margin-right:8px}
+.course-library .cr-editor button{justify-self:start;padding:8px 12px}
+.course-library .cr-editor .cr-editor-message{grid-column:1/-1;margin:0}
+.course-library .cr-editor .cr-cancel{margin-top:-43px;margin-left:115px}
+@media(max-width:520px){.course-library .cr-editor{grid-template-columns:1fr}.course-library .cr-editor .cr-editor-message{grid-column:auto}}
