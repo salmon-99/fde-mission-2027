@@ -1,13 +1,11 @@
-import {materialForm} from "./course-resources.js?v=private4";
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {materialForm,resourceChanged,openResourceCourse} from "./course-resources.js?v=sync1";
+import { createClient } from "./supabase-client.js";
 const conf=window.FDE_SUPABASE||{};
 const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(conf.url||"")&&!!conf.publishableKey&&!String(conf.publishableKey).includes("REPLACE_WITH");
 const sb=configured?createClient(conf.url,conf.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const BUCKET="fde-study-materials", TABLE="study_materials";
 const MAX=50*1024*1024, accepted={"application/pdf":"PDF","image/jpeg":"Image","image/png":"Image","image/webp":"Image","video/mp4":"Video","video/webm":"Video"};
 const ext={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"};
-const ADMIN_EMAIL="salmonpamidi57@gmail.com";
-const isAdminUser=u=>String(u?.email||"").toLowerCase()===ADMIN_EMAIL;
 let materialReports=[], reportError="";
 const reportReasons={outdated:"Outdated material",broken:"Broken or unreadable file",duplicate:"Duplicate material"};
 let user=null,isAdmin=false,root=null,rows=[],filter="All",search="",notice="",error=false,busy=false,percent=0,preview=null,started=false,mode="signin";
@@ -23,24 +21,24 @@ function setupScreen(){return `<div class="sb-hero"><div class="sb-eyebrow">PRIV
 <p><a href="https://github.com/salmon-99/fde-mission-2027/blob/main/SUPABASE_SETUP.md" target="_blank" rel="noopener noreferrer">Open detailed setup instructions ↗</a></p>
 </div>`}
 function authScreen(){return `<div class="sb-hero"><div class="sb-eyebrow">PRIVATE USER STORAGE</div><h2>Study Materials</h2><p>Sign in to submit a material or browse approved resources.</p></div>
-<div class="sb-panel sb-auth"><h3>${mode==="reset"?"Reset password":mode==="signup"?"Create account":"Sign in"}</h3>
+<div class="sb-panel sb-auth"><h3>${mode==="reset"?"Reset password":"Sign in"}</h3>
 ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)}</div>`:""}
 <form id="sb-auth-form" class="sb-form">
 <label>Email<input type="email" autocomplete="email" name="email" placeholder="name@example.com" required></label>
-${mode==="reset"?"":`<label>Password<input type="password" name="password" minlength="6" required autocomplete="${mode==="signup"?"new-password":"current-password"}"></label>`}
-<button class="sb-btn" type="submit">${mode==="reset"?"Send password reset email":mode==="signup"?"Create account":"Sign in"}</button></form>
-<div class="sb-row" style="margin-top:12px"><button id="sb-switch" type="button" class="sb-btn alt">${mode==="signup"?"Already registered? Sign in":mode==="reset"?"Back to sign in":"Create account"}</button>
+${mode==="reset"?"":`<label>Password<input type="password" name="password" minlength="6" required autocomplete="current-password"></label>`}
+<button class="sb-btn" type="submit">${mode==="reset"?"Send password reset email":"Sign in"}</button></form>
+<div class="sb-row" style="margin-top:12px">${mode==="reset"?'<button id="sb-switch" type="button" class="sb-btn alt">Back to sign in</button>':""}
 ${mode==="signin"?'<button class="sb-btn alt" type="button" id="sb-reset">Forgot password?</button>':""}</div>
-<p class="sb-note">For a single-user site, after your account is created, disable new signups in Supabase Authentication settings. Private storage access is enforced by database and Storage policies, not by this page.</p></div>`}
+<p class="sb-note">New accounts are invited by an administrator. Private storage access is enforced by database and Storage policies, not by this page.</p></div>`}
 function dashboard(){
  const counts={PDF:rows.filter(x=>x.category==="PDF").length,Image:rows.filter(x=>x.category==="Image").length,Video:rows.filter(x=>x.category==="Video").length};
  return `<div class="sb-hero"><div class="sb-row"><div><div class="sb-eyebrow">${isAdmin?"ADMIN MATERIALS":"AUTHENTICATED CLOUD STORAGE"}</div><h2>Study Materials</h2><p>Select a course by name to share files and links inside it.</p></div><button id="sb-signout" class="sb-btn alt">Sign out</button></div></div>
 <div class="sb-row" style="margin-bottom:14px"><span class="sb-note">🔒 Signed in: <b>${esc(user.email)}</b></span><span class="sb-note">Signed-in students · 50 MB maximum per file</span></div>
 ${notice?`<div class="sb-notice ${error?"error":""}" role="status">${esc(notice)}</div>`:""}
 <div class="sb-grid"><div><section class="sb-panel"><h3>Add material</h3>
-<form id="sb-upload-form" class="sb-form"><p class="sb-note">Visible to signed-in students immediately after saving.</p>
+<form id="sb-upload-form" class="sb-form"><p class="sb-note">Choose a course and resource type. Saved resources appear automatically inside that course. Links are private unless you choose to share them; files are shared with signed-in students.</p>
 <label>Title<input type="text" maxlength="140" required name="title" placeholder="e.g. Java Streams Notes"></label>
-<label>Course or subject<select name="subject">${["Java","DSA","Spring Boot","Python","AI / ML","NLP","LLMs","RAG","Agentic AI","MCP","System Design","Cloud / DevOps","Projects","Other"].map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
+<label>Course or subject<select name="subject" required><option value="">Choose a course</option>${["Java","DSA","Spring Boot","Python","AI / ML","NLP","LLMs","RAG","Agentic AI","MCP","System Design","Cloud / DevOps","Projects","Other"].map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
 <label>Resource type<select name="kind"><option value="File">Upload file</option></select></label>
 <label hidden>HTTPS address<input type="url" name="url" maxlength="2048" placeholder="https://…"></label>
 <div class="cr-status" role="status"></div>
@@ -66,7 +64,7 @@ function reportPanel(){
 }
 function fileRow(x){const symbol={PDF:"📕",Image:"🖼️",Video:"🎬"}[x.category]||"📎";return `<div class="sb-file"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="sb-file-icon">${symbol}</span>
 <div><strong>${esc(x.title)}</strong><small>${esc(x.subject)} · ${esc(x.category)} · ${human(x.file_size)} · ${x.approved_at ? "Approved" : x.owner_shared ? "Shared" : "Pending review"}</small></div></div>
-<div class="sb-actions">${x.owner_id===user.id?`<button class="sb-btn alt" data-edit-file="${esc(x.id)}">Edit file</button>`:""}${(x.approved_at||x.owner_shared)?'<button class="sb-btn alt" data-collect="'+esc(x.id)+'">Collections</button>':""}<button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && (x.approved_at||x.owner_shared) ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at && !x.owner_shared ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
+<div class="sb-actions"><button class="sb-btn alt" data-open-course="${esc(x.id)}">Open course</button>${x.owner_id===user.id?`<button class="sb-btn alt" data-edit-file="${esc(x.id)}">Edit file</button>`:""}${(x.approved_at||x.owner_shared)?'<button class="sb-btn alt" data-collect="'+esc(x.id)+'">Collections</button>':""}<button class="sb-btn alt" data-view="${esc(x.id)}">View</button><button class="sb-btn alt" data-download="${esc(x.id)}">Download</button>${!isAdmin && (x.approved_at||x.owner_shared) ? `<button class="sb-btn alt" data-report-material="${esc(x.id)}">Report</button>` : ""}${isAdmin && !x.approved_at && !x.owner_shared ? `<button class="sb-btn" data-approve="${esc(x.id)}">Approve</button>` : ""}${isAdmin?`<button class="sb-btn del" data-delete="${esc(x.id)}">Delete</button>`:""}</div></div>`}
 let activeCollection="";
 function collections(){
  return state.materialCollections ||= [];
@@ -127,6 +125,7 @@ function refreshFiles(){const list=root?.querySelector("#sb-file-list");if(!list
  const selected=collections().find(group=>group.id===activeCollection);
  const subset=rows.filter(x=>(!selected||((x.approved_at||x.owner_shared)&&selected.files.includes(x.id)))&&(filter==="All"||x.category===filter)&&[x.title,x.subject].join(" ").toLowerCase().includes(search.toLowerCase()));
  list.innerHTML=subset.length?subset.map(fileRow).join(""):'<div class="sb-empty">No materials found. Upload a PDF or image to begin.</div>';
+ list.querySelectorAll("[data-open-course]").forEach(b=>b.onclick=()=>{const x=byId(b.dataset.openCourse);if(x)openResourceCourse(x.subject,x.category==="Video"?"Videos":x.category==="PDF"?"PDFs":"Notebooks")});
  list.querySelectorAll("[data-edit-file]").forEach(b=>b.onclick=()=>root.querySelector("#sb-upload-form").dispatchEvent(new CustomEvent("edit-file",{detail:byId(b.dataset.editFile)})));
  list.querySelectorAll("[data-collect]").forEach(button=>button.onclick=()=>editCollections(button));
  list.querySelectorAll("[data-report-material]").forEach(button=>button.onclick=()=>reportMaterial(button));
@@ -139,7 +138,7 @@ async function loadRows(){if(!sb||!user)return;
  const uid=user.id;
  const access=await sb.rpc("get_my_account_access");
  if(user?.id!==uid)return;
- if(!access.error)isAdmin=Boolean(access.data?.[0]?.is_admin);
+ isAdmin=!access.error&&Boolean(access.data?.[0]?.is_admin);
  const {data,error:e}=await sb.from(TABLE).select("id,title,subject,category,file_size,storage_path,created_at,approved_at,owner_id,owner_shared").order("created_at",{ascending:false}).limit(500);
  if(user?.id!==uid)return;
  if(e){msg(errText(e),true);return}
@@ -156,19 +155,19 @@ async function loadRows(){if(!sb||!user)return;
  draw();
 }
 async function begin(){if(!configured||started)return;started=true;
- sb.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==user?.id){user=session?.user||null;isAdmin=isAdminUser(user);rows=[];notice="";draw();if(user)setTimeout(()=>loadRows(),0)}});
+ sb.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==user?.id){user=session?.user||null;isAdmin=false;rows=[];notice="";draw();if(user)setTimeout(()=>loadRows(),0)}});
  const {data,error:e}=await sb.auth.getUser();if(e&&e.status!==400)console.warn("Supabase session:",e.message);
- if(data?.user&&!user){user=data.user;isAdmin=isAdminUser(user);draw();await loadRows()}else draw();
+ if(data?.user&&!user){user=data.user;isAdmin=false;draw();await loadRows()}else draw();
 }
 function draw(){const newRoot=currentRoot();if(!newRoot)return;root=newRoot;root.innerHTML=!configured?setupScreen():!user?authScreen():dashboard();bind();if(user)refreshFiles()}
 function bind(){if(!root)return;
  if(user&&root.querySelector("#sb-upload-form"))materialForm(root,sb,isAdmin,user.id);
  root.querySelector("#sb-auth-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),password=form.elements.password?.value,button=form.querySelector("button");button.disabled=true;
- try{let res;if(mode==="signup")res=await sb.auth.signUp({email,password});else if(mode==="reset")res=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});else res=await sb.auth.signInWithPassword({email,password});
- if(res.error)throw res.error;if(mode==="signup"&&!res.data.session)msg("Check your email to confirm your account, then sign in.");else if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;isAdmin=isAdminUser(user);draw();await loadRows();}}
+ try{let res;if(mode==="reset")res=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});else res=await sb.auth.signInWithPassword({email,password});
+ if(res.error)throw res.error;if(mode==="reset"){mode="signin";msg("Password reset email sent. Check your inbox.");}else if(!res.data.session)msg("Check your email to confirm your account.");else{user=res.data.user;isAdmin=false;draw();await loadRows();}}
  catch(ex){msg(errText(ex),true)}finally{button.disabled=false}
  });
- root.querySelector("#sb-switch")?.addEventListener("click",()=>{mode=mode==="signin"?"signup":"signin";notice="";draw()});
+ root.querySelector("#sb-switch")?.addEventListener("click",()=>{mode="signin";notice="";draw()});
  root.querySelector("#sb-reset")?.addEventListener("click",()=>{mode="reset";notice="";draw()});
  root.querySelector("#sb-signout")?.addEventListener("click",async()=>{try{await sb.rpc("log_my_auth_activity",{p_event_type:"logout"})}catch{}const {error}=await sb.auth.signOut();if(error)return msg(errText(error),true);user=null;isAdmin=false;rows=[];draw()});
  root.querySelector("#sb-search")?.addEventListener("input",e=>{search=e.target.value;refreshFiles()});
@@ -205,16 +204,16 @@ async function uploadFile(e){e.preventDefault();if(busy||!user)return;
  const ownerId=user.id;
  const form=e.currentTarget,src=form.elements.file.files[0],title=form.elements.title.value.trim(),subject=form.elements.subject.value;
  const editing=byId(form.dataset.editFile);
- if(editing&&editing.owner_id===ownerId&&title&&!src){
+ if(editing&&editing.owner_id===ownerId&&title&&subject&&!src){
   busy=true;
   try{
    const {error}=await sb.from(TABLE).update({title,subject,owner_shared:true}).eq("owner_id",ownerId).eq("id",editing.id).select("id").single();
    if(error)throw error;
-   busy=false;msg("Changes shared.");await loadRows()
+   busy=false;resourceChanged();msg("Changes saved to "+subject+".");await loadRows()
   }catch(err){busy=false;msg(errText(err),true)}
   return
  }
- if(!src||!title)return msg("Choose a file and enter its title.",true);
+ if(!src||!title||!subject)return msg("Choose a course and file, and enter its title.",true);
  const category=accepted[src.type];
  if(!category)return msg("Unsupported file type. Use PDF, JPG, PNG, WEBP, MP4 or WEBM.",true);
  if(src.size<=0||src.size>MAX)return msg("File must be between 1 byte and 50 MB.",true);
@@ -234,7 +233,7 @@ async function uploadFile(e){e.preventDefault();if(busy||!user)return;
    if(dbError)throw dbError;
    completed=false;
    if(editing)await sb.storage.from(BUCKET).remove([editing.storage_path]).catch(()=>{});
-   busy=false;msg("File shared with signed-in students.");await loadRows();
+   busy=false;resourceChanged();msg("File saved to "+subject+" and shared with signed-in students.");await loadRows();
  }catch(ex){if(completed&&path)await sb.storage.from(BUCKET).remove([path]);busy=false;msg(errText(ex),true)}
  finally{button.disabled=false;button.textContent="Upload to Supabase";p.hidden=true}
 }
@@ -245,7 +244,7 @@ async function approveFile(button){
  try{
    const {error}=await sb.rpc("approve_study_material",{p_id:material.id});
    if(error)throw error;
-   notice="Material approved.";error=false;
+   notice="Material approved.";error=false;resourceChanged();
    await loadRows();
  }catch(ex){msg(errText(ex),true)}
  finally{button.disabled=false}
@@ -270,7 +269,7 @@ function closePreview(){preview?.remove();preview=null}
 async function downloadFile(id){const x=byId(id);if(!x)return;try{const url=await signed(x,true);const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.download=x.title;document.body.appendChild(a);a.click();a.remove()}catch(ex){msg(errText(ex),true)}}
 async function removeFile(id){if(!isAdmin)return msg("Only the admin can delete study materials.",true);const x=byId(id);if(!x||!confirm("Permanently delete "+x.title+"?"))return;
  try{const {error:fileError}=await sb.storage.from(BUCKET).remove([x.storage_path]);if(fileError)throw fileError;
- const {error:dbError}=await sb.from(TABLE).delete().eq("id",x.id);if(dbError)throw dbError;rows=rows.filter(y=>y.id!==x.id);msg("File deleted.");await loadRows();}
+ const {error:dbError}=await sb.from(TABLE).delete().eq("id",x.id);if(dbError)throw dbError;rows=rows.filter(y=>y.id!==x.id);resourceChanged();msg("File deleted.");await loadRows();}
  catch(ex){msg(errText(ex),true)}
 }
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape")closePreview()});

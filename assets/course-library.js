@@ -1,7 +1,7 @@
 import {readCatalogSettings} from "./shared-catalog.js?v=1";
 import {additionalCourses} from "./additional-courses.js?v=1";
 import {roleCourses} from "./role-courses.js?v=1";
-import {courseTabs} from "./course-resources.js?v=roadmaptab1";
+import {courseTabs} from "./course-resources.js?v=sync1";
 import {courses as original,tracks} from "./course-catalog.js";
 if(!tracks.includes("Role-based courses"))tracks.push("Role-based courses");
 import {careerDoc} from "./career-doc.js";
@@ -206,7 +206,7 @@ export async function library(root,selected,cached){
   };
   dialog.showModal();name.focus()
  }
- function open(c){
+ function open(c,initialSection="Overview"){
   root.dataset.course=c.id;
   catalog.hidden=true;detail.hidden=false;detail.replaceChildren();
   const back=btn("← All courses",()=>{
@@ -277,7 +277,7 @@ export async function library(root,selected,cached){
   overview.append(el("h3","Syllabus"),list);
   practice.append(lessons,room,project,quiz,finish);
   if(ctx&&c.lessons)classroom(room,c,ctx);
-  courseTabs(detail,c,ctx,overview,room,info,practice);
+  courseTabs(detail,c,ctx,overview,room,info,practice,initialSection);
   const plan=personal(c),roadmap=[...detail.querySelectorAll(".cr-pane")].find(p=>p.querySelector("h3")?.textContent==="Roadmap");
   if(plan&&roadmap){
    const section=el("section",null,"cl-personal-plan"),list=el("ol");
@@ -289,7 +289,7 @@ export async function library(root,selected,cached){
   update();title.focus({preventScroll:true});root.scrollIntoView({block:"start"})
  }
  search.oninput=draw;draw();
- const c=courses.find(c=>c.id===selected);if(c)open(c)
+ const c=courses.find(c=>c.id===selected||selected?.title?.trim().toLowerCase()===c.title.trim().toLowerCase());if(c)open(c,selected?.section)
 }
 
 window.addEventListener("fde-learning-session",()=>{

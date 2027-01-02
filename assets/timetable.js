@@ -145,7 +145,7 @@ function mount(host,{db,account,admin}){
 let adminClient,adminAccount,adminAllowed=false;
 async function adminContext(){
  const cfg=window.FDE_SUPABASE;if(!cfg?.url||!cfg.publishableKey)return null;
- if(!adminClient){const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");adminClient=createClient(cfg.url,cfg.publishableKey)}
+ if(!adminClient){const {createClient}=await import("./supabase-client.js");adminClient=createClient(cfg.url,cfg.publishableKey)}
  const {data,error}=await adminClient.auth.getUser();if(error||!data.user)return null;
  const access=await adminClient.rpc("is_fde_admin");if(access.error||access.data!==true)return null;
  return {db:adminClient,account:data.user.id,admin:true}

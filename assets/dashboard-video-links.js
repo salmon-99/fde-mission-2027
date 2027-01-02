@@ -1,5 +1,6 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 import {courses} from "./course-catalog.js";
+import {groups} from "./course-resources.js?v=sync1";
 const cfg=window.FDE_SUPABASE||{};
 const db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 let filter="All",previewTab="Instagram",entries=[],request=0;
@@ -35,11 +36,11 @@ function icon(kind){
 }
 function button(label,fn){const b=el("button",label);b.type="button";b.onclick=fn;return b}
 function resourceRow(x){
- const href=x.category==="Videos"?videoUrl(x.url):x.category==="Instagram"?instagramUrl(x.url):safeUrl(x.url);if(!href)return null;
+ const href=(x.category==="Videos"?videoUrl(x.url):x.category==="Instagram"?instagramUrl(x.url):"")||safeUrl(x.url);if(!href)return null;
  const a=el("a",undefined,"rl-resource");a.href=href;a.target="_blank";a.rel="noopener noreferrer";
  const text=el("span",undefined,"rl-resource-title");text.append(el("span",x.title));
  if(x.creator_name)text.append(el("small",x.creator_name,"rl-creator"));
- const badge=x.category==="Videos"?"YouTube":x.category==="Instagram"?"Instagram":"Website";
+ const badge=x.category==="Videos"?"Video":x.category==="Instagram"?"Instagram":x.category;
  a.append(icon(x.category==="Videos"?"video":x.category==="Instagram"?"instagram":"globe"),text,el("span",badge,"rl-badge rl-badge-"+badge.toLowerCase()),icon("external"));
  return a;
 }
@@ -54,7 +55,7 @@ function fillPreview(root){
   else body.append(el("p","Open Courses for the full syllabus."));
   return;
  }
- const matched=entries.filter(x=>x.subject?.trim().toLowerCase()===name.trim().toLowerCase()&&(previewTab==="Links"||x.category===previewTab));
+ const matched=entries.filter(x=>x.subject?.trim().toLowerCase()===name.trim().toLowerCase()&&x.category===previewTab);
  for(const x of matched){const row=resourceRow(x);if(row)body.append(row)}
  if(!body.childElementCount)body.append(el("p","No saved "+(previewTab==="Videos"?"videos":"links")+" for this course yet.","rl-muted"));
 }
@@ -77,7 +78,7 @@ async function load(root){
  if(!db){list.replaceChildren(el("p","Connect Supabase to save resources.","rl-muted"));return}
  list.replaceChildren(el("p","Loading saved resources…","rl-muted"));
  try{
-  const {data,error}=await db.from("course_resource_links").select("title,subject,url,category,creator_name").in("category",["Videos","Links","Instagram"]).order("created_at",{ascending:false}).limit(200);
+  const {data,error}=await db.from("course_resource_links").select("title,subject,url,category,creator_name").in("category",groups).order("created_at",{ascending:false}).limit(200);
   if(id!==request||!root.isConnected)return;
   if(error)throw error;entries=data||[];fillSaved(root);
  }catch{
@@ -87,14 +88,14 @@ async function load(root){
 }
 function createPanel(){
  const root=el("section",undefined,"resource-workspace");root.id="dashboard-video-links";
- const header=el("header",undefined,"rl-header");header.append(el("h2","Course resource links"),el("p","Private resources · Only your account can see saved links."));root.append(header);
+ const header=el("header",undefined,"rl-header");header.append(el("h2","Course resource links"),el("p","Saved course links · Private unless explicitly shared. All categories appear inside the selected course."));root.append(header);
  const layout=el("div",undefined,"rl-layout"),left=el("div",undefined,"rl-left"),formCard=el("section",undefined,"rl-card"),saved=el("section",undefined,"rl-card"),preview=el("section",undefined,"rl-card rl-preview");
  layout.append(left,preview);left.append(formCard,saved);root.append(layout);
  formCard.append(el("h3","Add resource"));
  const form=el("form",undefined,"rl-form"),subject=el("select"),kind=el("select"),title=el("input"),creator=el("input"),url=el("input");
  subject.required=true;subject.add(new Option("Choose a course",""));courses.forEach(c=>subject.add(new Option(c.title,c.title)));
  subject.value="Spring Boot";
- kind.add(new Option("YouTube video","Videos"));kind.add(new Option("Website link","Links"));kind.add(new Option("Instagram channel","Instagram"));kind.value="Instagram";
+ for(const category of groups)kind.add(new Option(category,category));kind.value="Instagram";
  title.required=true;title.maxLength=120;title.placeholder="Resource title";creator.maxLength=100;creator.placeholder="Person or channel name (optional)";
  url.type="url";url.required=true;url.placeholder="https://www.instagram.com/username/";
  kind.onchange=()=>{url.placeholder=kind.value==="Videos"?"https://www.youtube.com/watch?v=…":kind.value==="Instagram"?"https://www.instagram.com/username/":"https://example.com"};
@@ -113,7 +114,7 @@ function createPanel(){
  const select=el("select",undefined,"rl-preview-course");select.setAttribute("aria-label","Preview course");
  courses.forEach(c=>select.add(new Option(c.title,c.title)));select.value="Spring Boot";
  const tabs=el("div",undefined,"rl-tabs");tabs.setAttribute("aria-label","Course content");
- for(const name of ["Overview","Videos","Links","Instagram"]){
+ for(const name of ["Overview",...groups]){
   const b=button(name,()=>{previewTab=name;fillPreview(root)});b.className="rl-tab";b.dataset.tab=name;tabs.append(b)
  }
  const previewBody=el("div",undefined,"rl-preview-body");preview.append(el("h3","Course content"),select,tabs,previewBody);
@@ -121,12 +122,12 @@ function createPanel(){
  subject.onchange=()=>{if(subject.value){if(![...select.options].some(o=>o.value===subject.value))select.add(new Option(subject.value,subject.value));select.value=subject.value;fillPreview(root)}};
  saved.append(el("h3","Saved course links"));
  const filters=el("div",undefined,"rl-filters");
- for(const [name,value] of [["All","All"],["Videos","Videos"],["Websites","Links"],["Instagram","Instagram"]]){
+ for(const [name,value] of [["All","All"],...groups.map(name=>[name,name])]){
   const b=button(name,()=>{filter=value;fillSaved(root)});b.className="rl-filter";b.dataset.filter=value;filters.append(b)
  }
  saved.append(filters,el("div",undefined,"rl-saved-list"));
  form.onsubmit=async e=>{
-  e.preventDefault();const href=kind.value==="Videos"?videoUrl(url.value):kind.value==="Instagram"?instagramUrl(url.value):safeUrl(url.value);
+  e.preventDefault();const href=(kind.value==="Videos"?videoUrl(url.value):kind.value==="Instagram"?instagramUrl(url.value):"")||safeUrl(url.value);
   if(kind.value==="Instagram"&&href==="https://www.instagram.com/example/"){status.textContent="Replace the example URL with a real Instagram profile before saving.";return}
   if(!href||!title.value.trim()||!subject.value){status.textContent=kind.value==="Videos"?"Enter a valid YouTube video URL, course and title.":kind.value==="Instagram"?"Enter a valid Instagram profile URL, course and title.":"Enter a valid HTTPS URL, course and title.";return}
   if(!db){status.textContent="Supabase is unavailable.";return}
@@ -136,7 +137,7 @@ function createPanel(){
    const {error}=await db.from("course_resource_links").insert({title:title.value.trim(),subject:subject.value,category:kind.value,url:href,creator_name:creator.value.trim()||null,owner_shared:false}).select("id").single();
    if(error)throw error;
    select.value=subject.value;previewTab=kind.value;filter="All";
-   title.value="";creator.value="";url.value="";status.textContent="Private link saved to your course content.";await load(root);
+   title.value="";creator.value="";url.value="";status.textContent="Private link saved to your course content.";window.dispatchEvent(new Event("fde:course-resource-change"));
   }catch(err){status.textContent=err.message||"Could not save link."}finally{save.disabled=false}
  };
  fillPreview(root);
@@ -146,6 +147,7 @@ function createPanel(){
  }).catch(()=>{});
  return root;
 }
+window.addEventListener("fde:course-resource-change",()=>{const panel=document.getElementById("dashboard-video-links");if(panel?.isConnected)load(panel)});
 function mount(){
  const view=document.getElementById("view"),admin=document.getElementById("admin-content");
  const student=view&&document.getElementById("title")?.textContent==="Dashboard"&&document.documentElement.classList.contains("fde-authenticated");

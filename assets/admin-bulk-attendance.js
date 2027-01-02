@@ -1,4 +1,4 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 const cfg=window.FDE_SUPABASE||{},db=cfg.url&&cfg.publishableKey?createClient(cfg.url,cfg.publishableKey):null;
 const host=document.getElementById("admin-bulk-attendance"),parent=document.getElementById("admin-content");
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};

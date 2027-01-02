@@ -36,7 +36,7 @@ The publishable/anon key is designed for frontend use. **Never put a `service_ro
 3. Confirm that **Database → Tables → public.study_materials** exists.
 4. Confirm **Storage → Buckets → fde-study-materials** exists, with **Public** disabled.
 
-The SQL creates the database, indexes, a private Storage bucket, and policies so regular users can read and upload only their own files. The admin account `salmonpamidi57@gmail.com` can view all material rows and is the only account allowed to delete material rows or stored files. Re-run the updated `supabase/setup.sql` (or apply `supabase/admin-study-materials.sql`) after signing up the admin account.
+Run `supabase/setup.sql` only for an initial installation. Then apply `supabase/admin-dashboard.sql` followed by `supabase/study-material-approval.sql` and the remaining feature migrations in their documented order. For an existing approval-enabled database, do not rerun initial setup. `supabase/admin-study-materials.sql` refreshes existing permissions without changing approval or student-sharing rules. Enabled delegated admins can read and delete materials; students can submit their own pending resources and read approved or intentionally shared resources.
 
 If you see an error when running the SQL, do not disable RLS to work around it. Share the exact error (without secrets).
 
@@ -136,3 +136,7 @@ In Supabase Dashboard → **Authentication → URL Configuration**, allow this r
 `https://salmon-99.github.io/fde-mission-2027/`
 
 Configure Supabase email delivery so invited users can receive the invite and set their password. Do not put a service-role key in `assets/supabase-config.js`, GitHub, or browser code. The function source is [supabase/functions/admin-create-user/index.ts](supabase/functions/admin-create-user/index.ts).
+
+
+### Course-resource synchronization
+Choose the exact course and resource type in Study Materials. Roadmap, Channels, Notebooks, PDFs, Videos, Links, and Instagram are read from the same resource table in Courses. Add a link privately or choose to share it with signed-in students. File uploads appear in the corresponding course tab. On an existing project which does not yet accept Roadmap links, apply only `supabase/roadmap-course-resources.sql`; it widens the allowed category without changing visibility rules or data.

@@ -3,7 +3,7 @@ import {strength} from "./launch.js";
    The browser UI requires a verified Supabase account before any page is shown.
    This is NOT a substitute for Supabase Storage/Postgres RLS policies.
 */
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 import {startUserActivityTracking} from "./activity-tracker.js";
 const cfg=window.FDE_SUPABASE||{};
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||"") &&
@@ -105,20 +105,19 @@ function paint(){
   const missing=!auth;
   gate.innerHTML=`<section class="fde-auth-card" aria-label="FDE website login">
     <span class="fde-auth-mark" aria-hidden="true">F</span><strong class="mission-kicker">FDE MISSION · 2027</strong>
-    <h1>${mode==="reset"?"Reset your password":mode==="update"?"Choose a new password":mode==="register"?"Create your account":"Welcome back"}</h1>
-    <p>${mode==="signin"?"Sign in to continue your placement preparation.":"Your learning workspace is protected by Supabase Authentication."}</p>
+    <h1>${mode==="reset"?"Reset your password":mode==="update"?"Choose a new password":"Welcome back"}</h1>
+    <p>${mode==="signin"?"Sign in to continue your placement preparation. New accounts are invited by an administrator.":"Your learning workspace is protected by Supabase Authentication."}</p>
     ${message?`<div role="alert" class="fde-auth-notice ${isError?"error":""}">${escapeText(message)}</div>`:""}
     ${missing?`<div class="fde-auth-notice error">Supabase browser configuration is missing. Check the public project URL and publishable key in assets/supabase-config.js.</div>`:
       `<form id="fde-auth-form">
         ${mode==="update"?`<label>New password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="New password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8"></label>`:
         `<label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-        ${mode==="signin"||mode==="register"?`<label>Password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="${mode==="register"?"new-password":"current-password"}" required placeholder="Your password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:""}`}
-        <button id="fde-auth-submit" type="submit" class="fde-auth-submit" ${pending?"disabled":""}>${pending?"Working…":mode==="reset"?"Send password reset email":mode==="update"?"Set new password":mode==="register"?"Create account":"Sign in"}</button>
+        ${mode==="signin"?`<label>Password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="current-password" required placeholder="Your password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:""}`}
+        <button id="fde-auth-submit" type="submit" class="fde-auth-submit" ${pending?"disabled":""}>${pending?"Working…":mode==="reset"?"Send password reset email":mode==="update"?"Set new password":"Sign in"}</button>
        </form>
-       ${mode==="signin"?`<button type="button" id="fde-register" class="fde-auth-switch">Create account</button>`:""}<button id="fde-auth-switch" type="button" class="fde-auth-switch">${mode==="signin"?"Forgot password?":"← Back to sign in"}</button>`}
+       <button id="fde-auth-switch" type="button" class="fde-auth-switch">${mode==="signin"?"Forgot password?":"← Back to sign in"}</button>`}
     <div class="fde-auth-badge">🔒 Private workspace · Supabase Authentication</div>
   </section>`;
-  gate.querySelector("#fde-register")?.addEventListener("click",()=>{mode="register";message="";paint();});
   gate.querySelector("#fde-auth-form")?.addEventListener("submit",submit);
   const newPassword=gate.querySelector('input[autocomplete="new-password"]');if(newPassword)strength(newPassword);
   gate.querySelector(".fde-password-toggle")?.addEventListener("click",e=>{
@@ -142,13 +141,7 @@ async function submit(e){
   if(mode==="update"&&(!f.elements.confirmPassword||password!==f.elements.confirmPassword.value)){notice("The passwords must match.",true);return}
   pending=true;message="";paint();
   try{
-    if(mode==="register"){
-      const {data,error}=await auth.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
-      if(error)throw error;
-      mode="signin";
-      if(data.session){recordLogin=true;await verify();}
-      else notice("Check your inbox for the confirmation link, then sign in.");
-    }else if(mode==="reset"){
+    if(mode==="reset"){
       const {error}=await auth.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
       if(error)throw error;
       mode="signin";notice("If the email is registered, a password reset link will arrive in your inbox.");

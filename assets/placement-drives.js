@@ -1,4 +1,4 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 
 const config = window.FDE_SUPABASE || {};
 const client = config.url && config.publishableKey

@@ -1,4 +1,4 @@
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 import {courses as core} from "./course-catalog.js";
 import {additionalCourses} from "./additional-courses.js?v=1";
 const cfg=window.FDE_SUPABASE||{};

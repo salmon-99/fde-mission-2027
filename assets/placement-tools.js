@@ -5,7 +5,7 @@ import {operations} from "./operations.js";
 import {workshop,workshopPages,optionalPages} from "./workshop.js";
 
 
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {createClient} from "./supabase-client.js";
 
 import {hiring} from "./hiring.js";
 import {campusTools} from "./campus.js";
@@ -2037,7 +2037,7 @@ function studentNav(){
     };
     // Group placement tools by the stage of the student journey.
     const placementStages=[
-      ["Preparation",["Placement Readiness","AI Analyzer","Placement Coach","Company Prep"]],
+      ["Preparation",["Placement Readiness","AI Analyzer","Resume Builder","Placement Coach","Company Prep"]],
       ["Drives & exams",["Placement Drives","Placement Calendar","Campus Registration","Campus Exams","Drive Rooms","Mock Placement Drive"]],
       ["Jobs & offers",["Internships","Opportunity Finder","Application Tracker","Offer Tracker"]]
     ];
@@ -2139,7 +2139,7 @@ function setupShell(){
     header.querySelector("h1").textContent=tr("Admin dashboard");
     const home=node("a",tr("Dashboard"));home.href="./";menu.append(home);
     const health=node("button",tr("System health"));
-    health.onclick=()=>{const section=document.getElementById("mission-health");if(section){section.open=true;section.scrollIntoView();}};
+    health.onclick=()=>{location.hash="admin-system-health";};
     toolbar.append(health);
     bell.onclick=()=>location.href="./#notifications";
   }
@@ -2278,7 +2278,7 @@ function mount(){
   const hub=deferred(insightPages,loadHub);
   const loadPulse=async()=> (await import("./pulse.js")).pulse({...options,admin,state,mobile,loadCenter,groups:categories.map(x=>x[0])});
   const live=deferred(pulsePages,loadPulse);
-  const loadStudio=async()=> (await import("./studio.js")).studio({...options,state,tr});
+  const loadStudio=async()=> (await import("./studio.js")).studio({...options,state:admin?{}:state,tr});
   const studio=deferred(studioPages,loadStudio);
   const loadBoost=async()=> (await import("./boost.js")).boost({...options,state});
   const careerBoost=deferred(boostPages,loadBoost);
@@ -2308,6 +2308,25 @@ function mount(){
   if(!interviewInfo&&view!==simulator&&(admin||page!=="Campus Exams"))root.append(action(tr("Refresh"),mount));
 
   if(admin){
+    let healthPanel=document.getElementById("admin-system-health");
+    if(!healthPanel){
+      healthPanel=node("section",null,"panel");healthPanel.id="admin-system-health";
+      healthPanel.classList.add("admin-page-hidden");
+      document.getElementById("admin-content").append(healthPanel);
+    }
+    healthPanel.replaceChildren();
+    const healthDetails=node("details");healthDetails.id="mission-health";
+    healthDetails.append(node("summary","System health checks"));
+    healthPanel.append(healthDetails);
+    let healthLoaded=false;
+    healthDetails.ontoggle=()=>{
+      if(healthDetails.open&&!healthLoaded&&account){
+        healthLoaded=true;
+        const content=node("div");healthDetails.append(content);
+        showLoading(content,systemHealth).catch(error=>failedView(content,error,systemHealth));
+      }
+    };
+    if(location.hash==="#admin-system-health")healthDetails.open=true;
     const shortcuts=node("div",null,"manage-shortcuts"),destinations=new Map();
     root.append(shortcuts);
     const storageKey="fde.adminLayout."+account,saved=JSON.parse(localStorage.getItem(storageKey)||"[]"),panels=node("div",null,"placement-admin-panels");
@@ -2389,7 +2408,7 @@ function mount(){
     };
     addPanels([["Operations center",ops.control],["Course management and certificates",async r=>{
      const m=await import("./learning.js?v=portfolio1");if(account===options.account&&r.isConnected)await m.courseAdmin(r,options)
-    }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],[tr("System health"),systemHealth],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
+    }],["Department rankings",adminPath("rankings")],["Suspicious activity alerts",adminPath("alerts")],["Monthly placement reports",adminPath("monthly")],["Bulk student management",adminPath("approvals")],["Approvals and inactivity alerts",work.approvals],["Admin audit history",work.audit],...release.panels,...plus.panels,...pro.panels,["Online users",hire.online],["Recruiter and faculty access",hire.permissions],["Student comparison",hire.compare],["Historical placement estimates",baselines],...campus.panels,["Database export",backupPanel],["Student feedback",ratings],["Targeted announcements",broadcastPanel],["Admin Report Center",reportCenter],["Manage contests",contests],["Attendance records",attendance],["Mentors and moderation",controls]]);
     for(const [title,section,items] of [
       ["Attendance","Attendance records",[["Add or edit attendance","register"]]],
       ["Courses","Course management and certificates",[["Target role","browse"],["See all courses","all-courses"],["Add course","create"],["Edit content","content"],["Edit syllabus","syllabus"],["Edit course & files","full"]]]
