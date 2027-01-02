@@ -165,11 +165,11 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
  const roadmap=panes.Roadmap,live=room.querySelector(".course-learning-roadmap");
  if(live)roadmap.append(live);
  else{
-  const list=node("ol"),status=node("p");
-  roadmap.append(status,list);
+  const list=node("ol"),progress=node("p");
+  roadmap.append(progress,list);
   function refreshRoadmap(){
    const completed=c.units.filter((_,i)=>!!state.checks["learn-"+c.id+"-"+i]).length;
-   status.textContent=completed+" of "+c.units.length+" topics completed";
+   progress.textContent=completed+" of "+c.units.length+" topics completed";
    list.replaceChildren(...c.units.map((unit,i)=>node("li",unit+(state.checks["learn-"+c.id+"-"+i]?" · Completed":""))));
   }
   buttons.Roadmap.addEventListener("click",refreshRoadmap);refreshRoadmap();
@@ -195,20 +195,116 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
   if(reference)panes.PDFs.append(reference)
  }
  addLearningLinks(panes,c,anchor);
- const shared={};
+ const editors={},shared={};
  for(const name of groups){
-  shared[name]=node("div");panes[name].append(shared[name]);
+  const add=node("button","Add resource","cr-add");
+  add.type="button";add.hidden=!ctx;add.onclick=()=>openEditor(name);
+  editors[name]=node("div",null,"cr-editor-slot");
+  shared[name]=node("div");
+  panes[name].append(add,editors[name],shared[name])
  }
  const status=node("p",null,"cr-message");status.setAttribute("role","status");
  detail.append(status);
- let request=0;
+ let request=0,isAdmin=false;
+ function field(labelText,input){
+  const label=node("label",labelText,"cr-field");label.append(input);return label
+ }
+ function openEditor(section,item=null,isFile=false){
+  if(!ctx)return;
+  const host=editors[section],form=node("form",null,"cr-editor");
+  const title=node("input");title.type="text";title.required=true;title.maxLength=140;title.placeholder="e.g. Spring Boot interview guide";
+  title.value=item?.title||"";
+  const mode=node("select");
+  mode.add(new Option("Add a link","Link"));
+  const supportsFile=["PDFs","Notebooks","Videos"].includes(section);
+  if(supportsFile)mode.add(new Option("Upload a file","File"));
+  mode.value=isFile?"File":"Link";
+  const url=node("input");url.type="url";url.maxLength=2048;url.placeholder="https://…";url.value=isFile?"":item?.url||"";
+  const file=node("input");file.type="file";
+  file.accept=section==="PDFs"?".pdf,application/pdf":section==="Videos"?".mp4,.webm,video/mp4,video/webm":".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+  const creator=node("input");creator.type="text";creator.maxLength=100;creator.placeholder="Creator or channel name";creator.value=item?.creator_name||"";
+  const share=node("input");share.type="checkbox";share.checked=item?item.owner_shared===true:true;
+  const titleField=field("Title",title),modeField=field("Resource format",mode);
+  const urlField=field("HTTPS link",url),fileField=field("Upload file",file),creatorField=field("Creator name (optional)",creator);
+  const shareField=field("Share with signed-in students",share);
+  const message=node("p",null,"cr-editor-message");message.setAttribute("role","status");
+  const saveButton=node("button",item?"Save changes":"Add resource");saveButton.type="submit";
+  const cancelButton=node("button","Cancel","cr-cancel");cancelButton.type="button";cancelButton.onclick=()=>host.replaceChildren();
+  function syncMode(){
+   const editingFile=!!item&&isFile,upload=!editingFile&&mode.value==="File";
+   modeField.hidden=!!item;
+   urlField.hidden=editingFile||upload;
+   fileField.hidden=!upload;
+   creatorField.hidden=editingFile||upload;
+   url.required=!editingFile&&!upload;
+   file.required=upload;
+  }
+  mode.onchange=syncMode;
+  syncMode();
+  form.append(titleField,modeField,urlField,fileField,creatorField,shareField,saveButton,cancelButton,message);
+  host.replaceChildren(form);
+  form.onsubmit=async event=>{
+   event.preventDefault();saveButton.disabled=true;message.textContent="";
+   const cleanTitle=title.value.trim();
+   if(!cleanTitle){message.textContent="Enter a title.";saveButton.disabled=false;return}
+   let uploadedPath=null;
+   try{
+    if(item&&isFile){
+     let query=ctx.db.from("study_materials").update({title:cleanTitle,subject:c.title,owner_shared:share.checked}).eq("id",item.id);
+     if(!isAdmin)query=query.eq("owner_id",ctx.account);
+     await read(query.select("id").single());
+    }else if(item){
+     const target=safeUrl(url.value);
+     if(!target)throw new Error("Enter a valid HTTPS link.");
+     const values={title:cleanTitle,subject:c.title,category:section,url:target,creator_name:creator.value.trim()||null,owner_shared:share.checked};
+     let query=ctx.db.from(table).update(values).eq("id",item.id);
+     if(!isAdmin)query=query.eq("owner_id",ctx.account);
+     await read(query.select("id").single());
+    }else if(mode.value==="File"){
+     const src=file.files[0];
+     if(!src)throw new Error("Choose a file to upload.");
+     const types={
+      "application/pdf":{category:"PDF",extension:"pdf",valid:["pdf"]},
+      "image/jpeg":{category:"Image",extension:"jpg",valid:["jpg","jpeg"]},
+      "image/png":{category:"Image",extension:"png",valid:["png"]},
+      "image/webp":{category:"Image",extension:"webp",valid:["webp"]},
+      "video/mp4":{category:"Video",extension:"mp4",valid:["mp4"]},
+      "video/webm":{category:"Video",extension:"webm",valid:["webm"]}
+     };
+     const meta=types[src.type];
+     if(!meta)throw new Error("Use a PDF, JPG, PNG, WEBP, MP4 or WEBM file.");
+     if(src.size<1||src.size>50*1024*1024)throw new Error("File must be between 1 byte and 50 MB.");
+     const extension=src.name.split(".").pop()?.toLowerCase();
+     if(!meta.valid.includes(extension))throw new Error("File extension does not match its content type.");
+     if(section==="PDFs"&&meta.category!=="PDF"||section==="Videos"&&meta.category!=="Video"||section==="Notebooks"&&meta.category!=="Image")
+      throw new Error("Choose a file type that matches the "+section.toLowerCase()+" section.");
+     uploadedPath=ctx.account+"/"+crypto.randomUUID()+"."+meta.extension;
+     const {error:uploadError}=await ctx.db.storage.from("fde-study-materials").upload(uploadedPath,src,{contentType:src.type,upsert:false,cacheControl:"3600"});
+     if(uploadError)throw uploadError;
+     await read(ctx.db.from("study_materials").insert({title:cleanTitle,subject:c.title,category:meta.category,file_size:src.size,content_type:src.type,storage_path:uploadedPath,owner_shared:share.checked,owner_id:ctx.account}).select("id").single());
+     uploadedPath=null;
+    }else{
+     const target=safeUrl(url.value);
+     if(!target)throw new Error("Enter a valid HTTPS link.");
+     await read(ctx.db.from(table).insert({title:cleanTitle,subject:c.title,category:section,url:target,creator_name:creator.value.trim()||null,owner_shared:share.checked}).select("id").single());
+    }
+    host.replaceChildren();
+    resourceChanged();
+    await load();
+    status.textContent=item?"Resource updated in "+section+".":"Resource added to "+section+".";
+   }catch(error){
+    if(uploadedPath)await ctx.db.storage.from("fde-study-materials").remove([uploadedPath]);
+    message.textContent=error.message||"Unable to save this resource.";
+   }finally{saveButton.disabled=false}
+  }
+ }
  async function load(){
   const version=++request;
   if(!ctx){status.textContent="Sign in to load shared materials.";return}
   status.textContent="Loading study materials…";
   const {db}=ctx;
   const [files,links]=await Promise.allSettled([
-   rows(db,"study_materials","id,title,subject,category,storage_path,approved_at,owner_shared"),
+   rows(db,"study_materials","id,title,subject,category,storage_path,approved_at,owner_shared,owner_id"),
    rows(db,table,"id,title,subject,category,url,creator_name,approved,owner_shared,owner_id")
   ]);
   if(version!==request||!detail.isConnected||!tabs.isConnected||ctx.account!==window.placementTools?.learning?.()?.account)return;
@@ -216,9 +312,14 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
   const grouped=groupCourseResources(c,files.value||[],links.value||[]);
   for(const [category,resources] of Object.entries(grouped)){
    for(const {type,item:x} of resources){
-    if(type==="link"){shared[category].append(external(x));continue}
+    if(type==="link"){
+     const row=node("div",null,"cr-item");row.append(external(x));
+     if(x.owner_id===ctx.account||isAdmin)row.append(action("Edit",()=>openEditor(category,x,false)));
+     shared[category].append(row);continue
+    }
     const row=node("div",null,"cr-row");
     row.append(node("span",x.title+(x.approved_at||x.owner_shared?"":" · Pending review")));
+    if(x.owner_id===ctx.account||isAdmin)row.append(action("Edit",()=>openEditor(category,x,true)));
     for(const download of [false,true])row.append(action(download?"Download":"View",async()=>{
      const data=await read(db.storage.from("fde-study-materials").createSignedUrl(x.storage_path,90,download?{download:x.title}:undefined));
      anchor("",data.signedUrl).click()
@@ -230,9 +331,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
   }
   status.replaceChildren();
   if(files.status==="rejected"||links.status==="rejected")status.append("Some materials could not load. ",action("Retry",load));
-
  }
- load();
  const refresh=()=>{if(tabs.isConnected)load();else cleanup()};
  const cleanup=()=>{
   window.removeEventListener("fde:course-resource-change",refresh);
@@ -243,9 +342,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
  observer.observe(document.body,{childList:true,subtree:true});
  window.addEventListener("fde:course-resource-change",refresh);
  window.addEventListener("focus",refresh);
- const footer=node("div",null,"cr-footer");
- footer.append(node("span","Share a resource with this course"),action("Add in Study Materials ↗",()=>{
-  window.fdeMaterialSubject=c.title;page="Study Materials";render();window.scrollTo(0,0)
- }));
- detail.append(footer)
+ detail.append(node("div","Manage resources here, inside this course.","cr-footer"));
+ if(ctx)read(ctx.db.rpc("is_fde_admin")).then(value=>{isAdmin=value===true;if(isAdmin)load()}).catch(()=>{});
+ load();
 }
