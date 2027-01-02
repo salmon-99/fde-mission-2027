@@ -232,7 +232,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
   const cancelButton=node("button","Cancel","cr-cancel");cancelButton.type="button";cancelButton.onclick=()=>host.replaceChildren();
   function syncMode(){
    const editingFile=!!item&&isFile,upload=!editingFile&&mode.value==="File";
-   modeField.hidden=!!item;
+   modeField.hidden=!!item||!supportsFile;
    urlField.hidden=editingFile||upload;
    fileField.hidden=!upload;
    creatorField.hidden=editingFile||upload;
@@ -276,7 +276,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
      if(src.size<1||src.size>50*1024*1024)throw new Error("File must be between 1 byte and 50 MB.");
      const extension=src.name.split(".").pop()?.toLowerCase();
      if(!meta.valid.includes(extension))throw new Error("File extension does not match its content type.");
-     if(section==="PDFs"&&meta.category!=="PDF"||section==="Videos"&&meta.category!=="Video"||section==="Notebooks"&&meta.category!=="Image")
+     if((section==="PDFs"&&meta.category!=="PDF")||(section==="Videos"&&meta.category!=="Video")||(section==="Notebooks"&&meta.category!=="Image"))
       throw new Error("Choose a file type that matches the "+section.toLowerCase()+" section.");
      uploadedPath=ctx.account+"/"+crypto.randomUUID()+"."+meta.extension;
      const {error:uploadError}=await ctx.db.storage.from("fde-study-materials").upload(uploadedPath,src,{contentType:src.type,upsert:false,cacheControl:"3600"});
@@ -319,7 +319,7 @@ export function courseTabs(detail,c,ctx,overview,room,info,practice,initialSecti
     }
     const row=node("div",null,"cr-row");
     row.append(node("span",x.title+(x.approved_at||x.owner_shared?"":" · Pending review")));
-    if(x.owner_id===ctx.account||isAdmin)row.append(action("Edit",()=>openEditor(category,x,true)));
+    if(x.owner_id===ctx.account)row.append(action("Edit",()=>openEditor(category,x,true)));
     for(const download of [false,true])row.append(action(download?"Download":"View",async()=>{
      const data=await read(db.storage.from("fde-study-materials").createSignedUrl(x.storage_path,90,download?{download:x.title}:undefined));
      anchor("",data.signedUrl).click()
