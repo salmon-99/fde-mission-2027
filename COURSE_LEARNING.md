@@ -40,4 +40,4 @@ Run node tests/course-plus.mjs from the project root for chapter and caption che
 
 ## Roadmap links in Study Materials
 
-After `public.course_resource_links` exists, run [supabase/roadmap-course-resources.sql](supabase/roadmap-course-resources.sql) once in the Supabase SQL Editor. It enables the Roadmap link category and grants the Study Materials form access to creator metadata for existing projects.
+After `public.course_resource_links` exists, run [supabase/roadmap-course-resources.sql](supabase/roadmap-course-resources.sql) once in the Supabase SQL Editor. It enables the Roadmap and Instagram link categories, grants the Study Materials form access to creator metadata, and lets signed-in students read links marked as shared. New links are shared by default; turn off the share option to keep a link private. Saved resources appear under the selected course and matching section, including Channels, Videos, Links and Roadmap.
