@@ -159,5 +159,5 @@ html[data-theme=dark] main:has(.course-library) :is(#theme-toggle,#fde-export,#f
 .course-library .cr-field input[type=checkbox]{width:auto;margin-right:8px}
 .course-library .cr-editor button{justify-self:start;padding:8px 12px}
 .course-library .cr-editor .cr-editor-message{grid-column:1/-1;margin:0}
-.course-library .cr-editor .cr-cancel{margin-top:-43px;margin-left:115px}
+.course-library .cr-editor .cr-cancel{margin:0}
 @media(max-width:520px){.course-library .cr-editor{grid-template-columns:1fr}.course-library .cr-editor .cr-editor-message{grid-column:auto}}
