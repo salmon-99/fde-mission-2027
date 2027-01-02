@@ -1,7 +1,8 @@
 -- FDE Mission 2027: admin-only delete access for study materials.
--- Run in Supabase Dashboard → SQL Editor after the admin account exists.
--- Regular users keep read/upload access to their own files. The admin email can
--- read all material rows and delete any material row or private Storage object.
+-- Run AFTER supabase/admin-dashboard.sql in Supabase Dashboard → SQL Editor.
+-- Regular users keep read/upload access to their own files. Any enabled admin
+-- recognized by public.is_fde_admin() can read/delete all material rows/files.
+-- This keeps delegated-admin permissions consistent with the admin dashboard.
 
 revoke all privileges on table public.study_materials from anon;
 grant select, insert, delete on table public.study_materials to authenticated;
@@ -15,7 +16,7 @@ create policy "Users read their own material rows"
 on public.study_materials for select to authenticated
 using (
   owner_id = (select auth.uid())
-  or lower(coalesce((select auth.jwt() ->> 'email'),'')) = 'salmonpamidi57@gmail.com'
+  or public.is_fde_admin()
 );
 
 drop policy if exists "Users insert their own material rows" on public.study_materials;

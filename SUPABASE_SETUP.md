@@ -36,7 +36,7 @@ The publishable/anon key is designed for frontend use. **Never put a `service_ro
 3. Confirm that **Database → Tables → public.study_materials** exists.
 4. Confirm **Storage → Buckets → fde-study-materials** exists, with **Public** disabled.
 
-The SQL creates the database, indexes, a private Storage bucket, and policies so regular users can read and upload only their own files. The admin account `salmonpamidi57@gmail.com` can view all material rows and is the only account allowed to delete material rows or stored files. Re-run the updated `supabase/setup.sql` (or apply `supabase/admin-study-materials.sql`) after signing up the admin account.
+The SQL creates the database, indexes, a private Storage bucket, and policies so regular users can read and upload only their own files. Initially, the primary administrator `salmonpamidi57@gmail.com` can view all material rows and delete material rows or stored files. After applying `supabase/admin-dashboard.sql`, run `supabase/admin-study-materials.sql` to extend these permissions to all enabled delegated administrators.
 
 If you see an error when running the SQL, do not disable RLS to work around it. Share the exact error (without secrets).
 
@@ -114,6 +114,7 @@ Generated quiz attempts are included in cross-device progress sync after applyin
 
 1. Sign in with `salmonpamidi57@gmail.com`. The admin link appears in the header.
 2. Open [supabase/admin-dashboard.sql](supabase/admin-dashboard.sql), copy the entire latest file, and run it in Supabase Dashboard → SQL Editor. It is safe to re-run after future updates.
+3. Then open [supabase/admin-study-materials.sql](supabase/admin-study-materials.sql) and run it. This updates study-material and private Storage policies to use the same `is_fde_admin()` role check as the admin dashboard, so enabled delegated admins receive the intended permissions.
 3. The dashboard shows account totals/status, synced checklist completion, per-user progress trends, sign-ins/account-growth charts, inactive users, and overdue daily checklist items.
 4. Search users and filter by role, access, or invitation status. Invitation expiry is estimated as 7 days after an invite. Search/filter activity and use **Load older activity** to page through history. Export activity/progress as CSV; **Print / Save PDF** opens the print dialog.
 5. Publish announcements for signed-in users and see reader counts. Each user can mark an announcement as read.
