@@ -115,10 +115,9 @@ function paint(){
         ${mode==="signin"||mode==="register"?`<label>Password<span class="fde-password-field"><input id="fde-password-input" name="password" type="password" autocomplete="${mode==="register"?"new-password":"current-password"}" required placeholder="Your password"><button type="button" class="fde-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password">Show</button></span></label>`:""}`}
         <button id="fde-auth-submit" type="submit" class="fde-auth-submit" ${pending?"disabled":""}>${pending?"Working…":mode==="reset"?"Send password reset email":mode==="update"?"Set new password":mode==="register"?"Create account":"Sign in"}</button>
        </form>
-       ${mode==="signin"?`<button type="button" id="fde-register" class="fde-auth-switch">Create account</button>`:""}<button id="fde-auth-switch" type="button" class="fde-auth-switch">${mode==="signin"?"Forgot password?":"← Back to sign in"}</button>`}
+       <button id="fde-auth-switch" type="button" class="fde-auth-switch">${mode==="signin"?"Forgot password?":"← Back to sign in"}</button>`}
     <div class="fde-auth-badge">🔒 Private workspace · Supabase Authentication</div>
   </section>`;
-  gate.querySelector("#fde-register")?.addEventListener("click",()=>{mode="register";message="";paint();});
   gate.querySelector("#fde-auth-form")?.addEventListener("submit",submit);
   const newPassword=gate.querySelector('input[autocomplete="new-password"]');if(newPassword)strength(newPassword);
   gate.querySelector(".fde-password-toggle")?.addEventListener("click",e=>{
